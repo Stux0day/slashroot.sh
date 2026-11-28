@@ -48,7 +48,13 @@ const animations = `
 }`;
 ---
 
-<div class="bruit" aria-hidden="true" style={`--lignes-visibles:${visibles}; --duree:${duree}s`}>
+{/* data-fond : obstacle pour le fond animé de l'accueil (src/lib/fond.ts). */}
+<div
+  class="bruit"
+  aria-hidden="true"
+  data-fond="bloc"
+  style={`--lignes-visibles:${visibles}; --duree:${duree}s`}
+>
   {/* La fenêtre porte la hauteur et le masque ; la ligne de saisie reste en
       dehors pour ne pas être estompée pendant qu'elle s'écrit. */}
   <div class="bruit__fenetre">

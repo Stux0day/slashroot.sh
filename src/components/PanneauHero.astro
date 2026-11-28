@@ -1,0 +1,25 @@
+---
+// Panneau ajouté sous la fenêtre systemctl de l'accueil, sur ordinateur et
+// tablette. Il se choisit dans src/data/site.ts (`panneauHero`, voir le
+// README) ; chacun vit dans src/components/panneaux/.
+//
+// Comme pour les fonds animés (Fond.astro), seul le panneau choisi est
+// inclus : les scripts des autres ne sont pas chargés. Chaque panneau porte
+// data-fond="bloc" : avec le duel du hero (fondHero, ArenaHero.astro), les
+// disques rebondissent dessus au lieu de passer dessous.
+import { panneauHero } from '../data/site';
+import DuelDisques from './panneaux/DuelDisques.astro';
+import DuelMotos from './panneaux/DuelMotos.astro';
+import Horloge from './panneaux/Horloge.astro';
+import Supervision from './panneaux/Supervision.astro';
+
+const panneaux = {
+  disques: DuelDisques,
+  motos: DuelMotos,
+  supervision: Supervision,
+  horloge: Horloge,
+};
+const Panneau = panneauHero === 'aucun' ? null : panneaux[panneauHero];
+---
+
+{Panneau && <Panneau />}

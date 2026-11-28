@@ -1,0 +1,619 @@
+---
+// Panneau « motos » de l'accueil, sous la fenêtre systemctl (voir
+// src/components/PanneauHero.astro) : un duel de motos de lumière dans une
+// arène quadrillée. Deux motos — flynn, à l'encre du texte, et daemon, à la
+// couleur d'accent — avancent case par case, tirent un mur de lumière derrière
+// elles et tournent à angle droit. Chacune cherche l'espace libre le plus
+// vaste et, quand l'autre est proche, file lui couper la route. La première
+// qui heurte un mur, le sien comme celui de l'autre ou le bord de l'arène,
+// s'écrase : éclair, voxels, son mur s'éteint, l'autre marque le point, et une
+// nouvelle manche repart. Choc frontal : manche nulle.
+//
+// Le dessin des motos et des murs reprend celui du fond « motos » du téléphone
+// (src/components/fonds/Motos.astro).
+//
+// Purement décoratif (aria-hidden). Couleurs du thème, relues à chaque bascule
+// jour/nuit. L'animation s'arrête quand le panneau sort de l'écran ; si le
+// système demande moins d'animations, il reste une image fixe, prise en pleine
+// manche.
+---
+
+<div class="unit encart encart--motos" aria-hidden="true" data-fond="bloc">
+  <div class="unit__barre"><span class="unit__prompt">$</span> ./motos --duel</div>
+  <canvas class="combat__arene"></canvas>
+  <p class="combat__score">
+    <span>flynn <b data-points>0</b></span>
+    <span>manche <b data-manche>1</b></span>
+    <span><b class="combat__daemon" data-points>0</b> daemon</span>
+  </p>
+</div>
+
+<script>
+  import { transparent } from '../../lib/fond';
+
+  /** Taille d'une case de l'arène, en px CSS. */
+  const CASE = 6;
+  /** Cases parcourues par seconde. */
+  const CADENCE = 14;
+  const PAS = 1 / CADENCE;
+  /** Secondes entre un accident et la manche suivante. */
+  const PAUSE = 1.8;
+  /** Cases explorées au plus pour juger de l'espace libre derrière un virage. */
+  const PORTEE = 240;
+  /** En deçà de cette distance, en cases, une moto décide à chaque case : c'est
+   *  la mêlée, elle cherche à couper la route de l'autre. */
+  const MELEE = 12;
+  /** Écart entre deux lignes du quadrillage, en cases. */
+  const MAILLE = 4;
+  const VIE_VOXEL = 0.9;
+  const VIE_ECLAIR = 0.35;
+
+  type Teinte = '--text' | '--signal';
+  type Point = { x: number; y: number };
+  type Moto = {
+    teinte: Teinte;
+    /** Valeur inscrite dans la grille sur les cases de son mur. */
+    marque: number;
+    /** Case actuelle et case précédente, pour glisser de l'une à l'autre. */
+    x: number;
+    y: number;
+    px: number;
+    py: number;
+    /** Direction : dx et dy valent -1, 0 ou 1, l'un des deux exactement nul. */
+    dx: number;
+    dy: number;
+    /** Cases où elle a tourné, départ compris : les angles de son mur. */
+    coins: Point[];
+    vivante: boolean;
+    /** De 1 à 0 : le mur qui s'éteint après un accident. */
+    extinction: number;
+    /** Cases avant la prochaine décision de pilotage, hors mêlée. */
+    prochaine: number;
+  };
+  type Voxel = { x: number; y: number; vx: number; vy: number; age: number; teinte: Teinte };
+  type Eclair = { x: number; y: number; age: number; teinte: Teinte };
+
+  const entier = (min: number, max: number) => min + Math.floor(Math.random() * (max - min + 1));
+
+  function lancer(racine: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+    const points = [...racine.querySelectorAll<HTMLElement>('[data-points]')];
+    const manche = racine.querySelector<HTMLElement>('[data-manche]');
+    const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const couleurs: Record<string, string> = {};
+    let jour = false;
+
+    // Arène : L × H cases, centrées dans le canevas.
+    let largeur = 0;
+    let hauteur = 0;
+    let dpr = 1;
+    let L = 0;
+    let H = 0;
+    let ox = 0;
+    let oy = 0;
+    let grille = new Uint8Array(0);
+    // Exploration de l'espace libre : marques de passage et file réutilisées.
+    let vu = new Uint32Array(0);
+    let file = new Int32Array(0);
+    let generation = 0;
+    let quadrillage: HTMLCanvasElement | null = null;
+
+    const nouvelle = (teinte: Teinte, marque: number): Moto => ({
+      teinte,
+      marque,
+      x: 0,
+      y: 0,
+      px: 0,
+      py: 0,
+      dx: 1,
+      dy: 0,
+      coins: [],
+      vivante: false,
+      extinction: 0,
+      prochaine: 0,
+    });
+    const motos = [nouvelle('--text', 1), nouvelle('--signal', 2)];
+    const scores = [0, 0];
+    let numeroManche = 1;
+    let accumule = 0;
+    /** Secondes restantes avant la manche suivante ; 0 pendant le jeu. */
+    let pause = 0;
+    let voxels: Voxel[] = [];
+    let eclairs: Eclair[] = [];
+
+    // ---------- Arène ----------
+
+    const centre = (x: number, y: number): Point => ({
+      x: ox + (x + 0.5) * CASE,
+      y: oy + (y + 0.5) * CASE,
+    });
+
+    const libre = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < L && y < H && grille[y * L + x] === 0;
+
+    /** Nombre de cases libres atteignables depuis (x, y), PORTEE au plus. */
+    const espace = (x0: number, y0: number) => {
+      if (!libre(x0, y0)) return 0;
+      generation++;
+      let tete = 0;
+      let queue = 0;
+      let n = 0;
+      const visiter = (j: number) => {
+        if (grille[j] === 0 && vu[j] !== generation) {
+          vu[j] = generation;
+          file[queue++] = j;
+        }
+      };
+      visiter(y0 * L + x0);
+      while (tete < queue && n < PORTEE) {
+        const i = file[tete++];
+        n++;
+        const x = i % L;
+        const y = (i - x) / L;
+        if (x > 0) visiter(i - 1);
+        if (x < L - 1) visiter(i + 1);
+        if (y > 0) visiter(i - L);
+        if (y < H - 1) visiter(i + L);
+      }
+      return n;
+    };
+
+    /** Le quadrillage du sol, dessiné une fois hors écran puis recopié. */
+    const dessinerQuadrillage = () => {
+      if (!largeur) return;
+      quadrillage ??= document.createElement('canvas');
+      quadrillage.width = canvas.width;
+      quadrillage.height = canvas.height;
+      const q = quadrillage.getContext('2d');
+      if (!q) return;
+      q.setTransform(dpr, 0, 0, dpr, 0, 0);
+      q.clearRect(0, 0, largeur, hauteur);
+      q.strokeStyle = couleurs['--rule'];
+      q.lineWidth = 1;
+      q.beginPath();
+      const ligneX = (x: number) => {
+        const px = Math.round(ox + x * CASE) + 0.5;
+        q.moveTo(px, oy);
+        q.lineTo(px, oy + H * CASE);
+      };
+      const ligneY = (y: number) => {
+        const py = Math.round(oy + y * CASE) + 0.5;
+        q.moveTo(ox, py);
+        q.lineTo(ox + L * CASE, py);
+      };
+      for (let x = 0; x < L; x += MAILLE) ligneX(x);
+      for (let y = 0; y < H; y += MAILLE) ligneY(y);
+      ligneX(L);
+      ligneY(H);
+      q.stroke();
+    };
+
+    const lireCouleurs = () => {
+      const style = getComputedStyle(document.documentElement);
+      for (const nom of ['--text', '--signal', '--void', '--rule']) {
+        couleurs[nom] = style.getPropertyValue(nom).trim();
+      }
+      jour = document.documentElement.dataset.theme === 'clair';
+      dessinerQuadrillage();
+    };
+
+    /** Mesure le canevas et y cale l'arène. Faux si le panneau est masqué. */
+    const dimensionner = () => {
+      const r = canvas.getBoundingClientRect();
+      largeur = r.width;
+      hauteur = r.height;
+      if (!largeur || !hauteur) return false;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(largeur * dpr);
+      canvas.height = Math.round(hauteur * dpr);
+      // Une demi-case de marge au moins tout autour.
+      L = Math.floor((largeur - CASE) / CASE);
+      H = Math.floor((hauteur - CASE) / CASE);
+      ox = (largeur - L * CASE) / 2;
+      oy = (hauteur - H * CASE) / 2;
+      grille = new Uint8Array(L * H);
+      vu = new Uint32Array(L * H);
+      file = new Int32Array(L * H);
+      dessinerQuadrillage();
+      return true;
+    };
+
+    // ---------- Manches ----------
+
+    /** Les murs s'effacent ; les motos repartent face à face, à hauteur
+     *  variable, chacune à un sixième de l'arène de son bord. */
+    const nouvelleManche = () => {
+      grille.fill(0);
+      const ecart = Math.max(1, Math.floor(H / 4));
+      const partir = (m: Moto, x: number, dx: number) => {
+        const y = Math.floor(H / 2) + entier(-ecart, ecart);
+        Object.assign(m, {
+          x,
+          y,
+          px: x,
+          py: y,
+          dx,
+          dy: 0,
+          coins: [{ x, y }],
+          vivante: true,
+          extinction: 1,
+          prochaine: entier(3, 10),
+        });
+        grille[y * L + x] = m.marque;
+      };
+      partir(motos[0], Math.floor(L / 6), 1);
+      partir(motos[1], L - 1 - Math.floor(L / 6), -1);
+      pause = 0;
+      accumule = 0;
+      voxels = [];
+      eclairs = [];
+      if (manche) manche.textContent = String(numeroManche);
+    };
+
+    /** Pilotage : tout droit, à gauche ou à droite, parmi les cases libres.
+     *  L'espace libre derrière le virage pèse le plus ; s'y ajoutent la
+     *  poursuite (un point devant l'autre, pour lui couper la route), une
+     *  légère préférence pour la ligne droite, et du hasard. Hors mêlée, la
+     *  moto ne décide que toutes les 3 à 10 cases : trajectoires en escalier
+     *  plutôt qu'en zigzag. */
+    const decider = (m: Moto, autre: Moto) => {
+      const proche = autre.vivante && Math.abs(autre.x - m.x) + Math.abs(autre.y - m.y) < MELEE;
+      m.prochaine--;
+      if (libre(m.x + m.dx, m.y + m.dy) && m.prochaine > 0 && !proche) return;
+      m.prochaine = entier(3, 10);
+
+      const cx = autre.x + autre.dx * 5;
+      const cy = autre.y + autre.dy * 5;
+      let meilleur = -Infinity;
+      let choix: [number, number] | null = null;
+      const options: [number, number][] = [
+        [m.dx, m.dy],
+        [m.dy, -m.dx],
+        [-m.dy, m.dx],
+      ];
+      for (const [dx, dy] of options) {
+        const nx = m.x + dx;
+        const ny = m.y + dy;
+        if (!libre(nx, ny)) continue;
+        let score = (espace(nx, ny) / PORTEE) * 4;
+        if (autre.vivante) {
+          const avant = Math.abs(cx - m.x) + Math.abs(cy - m.y);
+          const apres = Math.abs(cx - nx) + Math.abs(cy - ny);
+          score += (avant - apres) * (proche ? 0.9 : 0.3);
+        }
+        if (dx === m.dx && dy === m.dy) score += 0.3;
+        score += Math.random() * 0.8;
+        if (score > meilleur) {
+          meilleur = score;
+          choix = [dx, dy];
+        }
+      }
+      if (!choix || (choix[0] === m.dx && choix[1] === m.dy)) return;
+      m.coins.push({ x: m.x, y: m.y });
+      [m.dx, m.dy] = choix;
+    };
+
+    /** Accident : éclair, voxels, et le mur commence à s'éteindre. */
+    const ecraser = (m: Moto) => {
+      m.vivante = false;
+      m.px = m.x;
+      m.py = m.y;
+      const p = centre(m.x, m.y);
+      eclairs.push({ x: p.x, y: p.y, age: 0, teinte: m.teinte });
+      for (let i = 0; i < 18; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const vitesse = 40 + Math.random() * 120;
+        voxels.push({
+          x: p.x,
+          y: p.y,
+          vx: Math.cos(angle) * vitesse,
+          vy: Math.sin(angle) * vitesse,
+          age: 0,
+          teinte: m.teinte,
+        });
+      }
+    };
+
+    /** Une case : les deux motos décident, puis avancent ensemble. */
+    const pas = () => {
+      const [a, b] = motos;
+      if (a.vivante) decider(a, b);
+      if (b.vivante) decider(b, a);
+      const cibles = motos.map((m) => ({ x: m.x + m.dx, y: m.y + m.dy }));
+      const heurte = motos.map((m, i) => m.vivante && !libre(cibles[i].x, cibles[i].y));
+      // Choc frontal : la même case visée, ou les deux motos qui se croisent.
+      if (a.vivante && b.vivante) {
+        const memeCase = cibles[0].x === cibles[1].x && cibles[0].y === cibles[1].y;
+        const croisement =
+          cibles[0].x === b.x && cibles[0].y === b.y && cibles[1].x === a.x && cibles[1].y === a.y;
+        if (memeCase || croisement) {
+          heurte[0] = true;
+          heurte[1] = true;
+        }
+      }
+      motos.forEach((m, i) => {
+        if (!m.vivante) return;
+        if (heurte[i]) {
+          ecraser(m);
+          return;
+        }
+        m.px = m.x;
+        m.py = m.y;
+        m.x = cibles[i].x;
+        m.y = cibles[i].y;
+        grille[m.y * L + m.x] = m.marque;
+      });
+      if (heurte[0] || heurte[1]) {
+        // Une seule à terre : l'autre marque. Les deux : manche nulle.
+        if (heurte[0] !== heurte[1]) {
+          const gagnante = heurte[0] ? 1 : 0;
+          scores[gagnante]++;
+          points[gagnante].textContent = String(scores[gagnante]);
+        }
+        numeroManche++;
+        pause = PAUSE;
+      }
+    };
+
+    const avancer = (dt: number) => {
+      if (pause > 0) {
+        pause -= dt;
+        for (const m of motos) {
+          if (!m.vivante) m.extinction = Math.max(0, m.extinction - dt / (PAUSE * 0.7));
+        }
+        if (pause <= 0) nouvelleManche();
+      } else {
+        accumule += dt;
+        while (accumule >= PAS && pause <= 0) {
+          pas();
+          accumule -= PAS;
+        }
+        if (pause > 0) accumule = 0;
+      }
+      eclairs = eclairs.filter((e) => (e.age += dt) < VIE_ECLAIR);
+      voxels = voxels.filter((v) => {
+        v.age += dt;
+        v.x += v.vx * dt;
+        v.y += v.vy * dt;
+        v.vx *= 0.96;
+        v.vy *= 0.96;
+        return v.age < VIE_VOXEL;
+      });
+    };
+
+    // ---------- Dessin ----------
+
+    /** Position de la moto, glissée de sa case précédente à l'actuelle. */
+    const tete = (m: Moto, t: number) => centre(m.px + (m.x - m.px) * t, m.py + (m.y - m.py) * t);
+
+    /** Le mur : halo, cœur coloré et filament vif, jusqu'à la moto. */
+    const dessinerMur = (m: Moto, t: number) => {
+      const neon = couleurs[m.teinte];
+      const vif = jour ? neon : couleurs['--text'];
+      ctx.beginPath();
+      m.coins.forEach((c, i) => {
+        const p = centre(c.x, c.y);
+        if (i === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      const h = tete(m, m.vivante ? t : 1);
+      ctx.lineTo(h.x, h.y);
+      ctx.lineJoin = 'miter';
+      ctx.lineCap = 'square';
+      ctx.strokeStyle = neon;
+      ctx.globalAlpha = 0.16 * m.extinction;
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.globalAlpha = 0.9 * m.extinction;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.strokeStyle = vif;
+      ctx.globalAlpha = 0.75 * m.extinction;
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    };
+
+    /** La moto, dans son repère (vers l'avant selon x) : faisceau du phare,
+     *  halo, carénage plein à la couleur du fond, liserés, roues et phare. */
+    const dessinerMoto = (m: Moto, t: number) => {
+      const neon = couleurs[m.teinte];
+      const vif = jour ? neon : couleurs['--text'];
+      const p = tete(m, t);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.atan2(m.dy, m.dx));
+
+      const portee = 30;
+      const faisceau = ctx.createLinearGradient(6, 0, portee, 0);
+      faisceau.addColorStop(0, neon);
+      faisceau.addColorStop(1, transparent(neon));
+      ctx.fillStyle = faisceau;
+      ctx.globalAlpha = 0.22;
+      ctx.beginPath();
+      ctx.moveTo(6, -1.5);
+      ctx.lineTo(portee, -6);
+      ctx.lineTo(portee, 6);
+      ctx.lineTo(6, 1.5);
+      ctx.closePath();
+      ctx.fill();
+
+      const carene = () => {
+        ctx.beginPath();
+        ctx.moveTo(-10, -2.2);
+        ctx.lineTo(1, -3.4);
+        ctx.quadraticCurveTo(7, -3, 7, 0);
+        ctx.quadraticCurveTo(7, 3, 1, 3.4);
+        ctx.lineTo(-10, 2.2);
+        ctx.closePath();
+      };
+      ctx.strokeStyle = neon;
+      ctx.lineWidth = 5;
+      ctx.globalAlpha = 0.25;
+      carene();
+      ctx.stroke();
+      ctx.fillStyle = couleurs['--void'];
+      ctx.globalAlpha = 1;
+      carene();
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      carene();
+      ctx.stroke();
+
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(3.6, 0, 2.3, 0, Math.PI * 2);
+      ctx.moveTo(-5.2, 0);
+      ctx.arc(-7.5, 0, 2.3, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = vif;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(1, 0);
+      ctx.stroke();
+      ctx.fillStyle = vif;
+      ctx.beginPath();
+      ctx.arc(6.4, 0, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const dessiner = (t: number) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (quadrillage) ctx.drawImage(quadrillage, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const m of motos) if (m.extinction > 0) dessinerMur(m, t);
+      for (const m of motos) if (m.vivante) dessinerMoto(m, t);
+      for (const v of voxels) {
+        ctx.fillStyle = couleurs[v.teinte];
+        ctx.globalAlpha = 1 - v.age / VIE_VOXEL;
+        ctx.fillRect(v.x - 1.5, v.y - 1.5, 3, 3);
+      }
+      for (const e of eclairs) {
+        const p = e.age / VIE_ECLAIR;
+        ctx.fillStyle = jour ? couleurs[e.teinte] : couleurs['--text'];
+        ctx.globalAlpha = (1 - p) * 0.7;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, 4 + 14 * p, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    // ---------- Cycle de vie ----------
+
+    let image = 0;
+    let precedent = 0;
+    let visible = false;
+
+    const boucle = (instant: number) => {
+      // Plafonné : au retour d'un onglet en arrière-plan, rien ne saute.
+      const dt = Math.min((instant - precedent) / 1000, 0.05);
+      precedent = instant;
+      avancer(dt);
+      dessiner(pause > 0 ? 1 : accumule / PAS);
+      image = requestAnimationFrame(boucle);
+    };
+
+    const arreter = () => {
+      cancelAnimationFrame(image);
+      image = 0;
+    };
+
+    const demarrer = () => {
+      if (image || !visible || mouvementReduit.matches || !largeur) return;
+      precedent = performance.now();
+      image = requestAnimationFrame(boucle);
+    };
+
+    /** Sans animation : une manche jouée en silence jusqu'au milieu, puis
+     *  dessinée une fois. Les scores restent à zéro. */
+    const imageFixe = () => {
+      for (let essai = 0; essai < 6; essai++) {
+        nouvelleManche();
+        for (let i = 0; i < 110 && pause <= 0; i++) pas();
+        if (pause <= 0) break;
+      }
+      scores.fill(0);
+      points.forEach((p) => (p.textContent = '0'));
+      numeroManche = 1;
+      if (manche) manche.textContent = '1';
+      pause = 0;
+      voxels = [];
+      eclairs = [];
+      dessiner(1);
+    };
+
+    const preparer = () => {
+      if (!dimensionner()) return;
+      if (mouvementReduit.matches) imageFixe();
+      else {
+        nouvelleManche();
+        dessiner(0);
+      }
+    };
+
+    lireCouleurs();
+    new MutationObserver(() => {
+      lireCouleurs();
+      if (!image && largeur) dessiner(1);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // Redimensionné, le panneau repart d'une manche neuve (les scores restent).
+    new ResizeObserver(() => {
+      arreter();
+      preparer();
+      demarrer();
+    }).observe(canvas);
+
+    new IntersectionObserver(([entree]) => {
+      visible = entree.isIntersecting;
+      if (visible) demarrer();
+      else arreter();
+    }).observe(canvas);
+
+    mouvementReduit.addEventListener('change', () => {
+      arreter();
+      preparer();
+      demarrer();
+    });
+  }
+
+  const racine = document.querySelector<HTMLElement>('.encart--motos');
+  const canvas = racine?.querySelector<HTMLCanvasElement>('.combat__arene');
+  const ctx = canvas?.getContext('2d');
+  if (racine && canvas && ctx) lancer(racine, canvas, ctx);
+</script>
+
+<style>
+  /* Hauteur fixe : l'arène se cale dessus, sa largeur suit la fenêtre. */
+  .combat__arene {
+    display: block;
+    width: 100%;
+    height: 13rem;
+  }
+
+  .combat__score {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.55rem 1.15rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+  }
+
+  /* Chaque score à la couleur de sa moto. */
+  .combat__score b {
+    font-weight: 500;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .combat__score .combat__daemon {
+    color: var(--signal);
+  }
+</style>

@@ -1,0 +1,149 @@
+---
+// Panneau « horloge » de l'accueil, sous la fenêtre systemctl (voir
+// src/components/PanneauHero.astro) : l'horloge de tmux clock-mode, en gros
+// chiffres de blocs, à l'heure du fuseau de `identite` (src/data/site.ts),
+// avec la ville et la date dessous, et la barre d'état de tmux. Mise à jour à
+// chaque minute pile.
+//
+// Décoratif (aria-hidden) : l'heure n'est pas une information du site. Sans
+// JavaScript, les chiffres restent éteints et la date absente.
+import { identite, nomDuSite } from '../../data/site';
+
+/** Nom de la session tmux : le nom du site sans son extension. */
+const session = nomDuSite.split('.')[0];
+/** Un chiffre : 3 colonnes × 5 lignes de « pixels ». */
+const CASES = 15;
+---
+
+<div class="unit encart encart--horloge" aria-hidden="true" data-fond="bloc" data-fuseau={identite.fuseau}>
+  <div class="unit__barre"><span class="unit__prompt">$</span> tmux clock-mode</div>
+  <div class="horloge__corps">
+    <div class="horloge__chiffres">
+      {[0, 1].map(() => <span class="horloge__chiffre" data-chiffre>{Array.from({ length: CASES }, () => <i />)}</span>)}
+      <span class="horloge__chiffre horloge__chiffre--deux-points">
+        {[0, 1, 0, 1, 0].map((allume) => <i class:list={[allume === 1 && 'allume']} />)}
+      </span>
+      {[0, 1].map(() => <span class="horloge__chiffre" data-chiffre>{Array.from({ length: CASES }, () => <i />)}</span>)}
+    </div>
+    <p class="horloge__date">{identite.ville}<span data-date></span></p>
+  </div>
+  <div class="horloge__tmux">
+    <span>[{session}] 0:systemctl <b>1:clock*</b></span>
+    <span data-statut></span>
+  </div>
+</div>
+
+<script>
+  /** Les chiffres de tmux clock-mode, ligne par ligne : 1 = case allumée. */
+  const MOTIFS: Record<string, string> = {
+    '0': '111101101101111',
+    '1': '001001001001001',
+    '2': '111001111100111',
+    '3': '111001111001111',
+    '4': '101101111001001',
+    '5': '111100111001111',
+    '6': '111100111101111',
+    '7': '111001001001001',
+    '8': '111101111101111',
+    '9': '111101111001111',
+  };
+
+  function lancer(racine: HTMLElement) {
+    const fuseau = racine.dataset.fuseau || 'Europe/Paris';
+    const chiffres = [...racine.querySelectorAll<HTMLElement>('[data-chiffre]')];
+    const date = racine.querySelector<HTMLElement>('[data-date]');
+    const statut = racine.querySelector<HTMLElement>('[data-statut]');
+    const heure = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: fuseau,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    const jour = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: fuseau,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+    const court = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: fuseau,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    const afficher = () => {
+      const maintenant = new Date();
+      const hhmm = heure.format(maintenant).replace(/\D/g, '');
+      chiffres.forEach((chiffre, i) => {
+        const motif = MOTIFS[hhmm[i]] ?? MOTIFS['0'];
+        [...chiffre.children].forEach((caseHorloge, j) => {
+          caseHorloge.classList.toggle('allume', motif[j] === '1');
+        });
+      });
+      if (date) date.textContent = ` · ${jour.format(maintenant)}`;
+      if (statut) statut.textContent = `${heure.format(maintenant)} · ${court.format(maintenant)}`;
+      // Prochaine mise à jour juste après le changement de minute.
+      window.setTimeout(afficher, 60_000 - (maintenant.getTime() % 60_000) + 50);
+    };
+    afficher();
+  }
+
+  const racine = document.querySelector<HTMLElement>('.encart--horloge');
+  if (racine) lancer(racine);
+</script>
+
+<style>
+  .horloge__corps {
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    padding: 1.5rem 1.15rem 1.25rem;
+  }
+
+  .horloge__chiffres {
+    display: flex;
+    gap: 0.9rem;
+  }
+
+  /* Chaque « pixel » est une case carrée : le dessin ne dépend d'aucune
+     police, contrairement aux caractères █ d'un vrai terminal. */
+  .horloge__chiffre {
+    display: grid;
+    grid-template-columns: repeat(3, 0.8rem);
+    grid-auto-rows: 0.8rem;
+    gap: 2px;
+  }
+
+  .horloge__chiffre--deux-points {
+    grid-template-columns: 0.8rem;
+  }
+
+  .horloge__chiffre i.allume {
+    background: var(--signal);
+  }
+
+  .horloge__date {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+  }
+
+  /* La barre d'état de tmux, au pied de la fenêtre. */
+  .horloge__tmux {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 0.8rem;
+    background: var(--rule);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text);
+  }
+
+  .horloge__tmux b {
+    font-weight: 400;
+    color: var(--signal);
+  }
+</style>

@@ -21,10 +21,12 @@
 import { stack } from '../../data/site';
 ---
 
-<section id="stack" class="bloc">
-  <p class="bloc__label"># stack</p>
+{/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
+    fond animé de l'accueil (src/lib/fond.ts). */}
+<section id="stack" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"># stack</p>
   <div class="bloc__corps">
-    <ol class="pile">
+    <ol class="pile" data-fond="bloc">
       {
         stack.map((ligne) => (
           <li class="couche">

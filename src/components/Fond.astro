@@ -1,0 +1,48 @@
+---
+// Fond animé de la page d'accueil, sur téléphone. L'animation se choisit
+// dans src/data/site.ts (`fondAnime`) ; chacune vit dans src/components/fonds/
+// et s'appuie sur le moteur commun de src/lib/fond.ts.
+//
+// Ce composant pose le canevas, commun à toutes, puis n'inclut que
+// l'animation choisie : les scripts des autres ne sont pas chargés.
+//
+// Le canevas couvre toute la hauteur de la page (posée par le moteur) et
+// défile avec elle, sous le contenu (z-index -1) et sans fond : la couleur
+// de la page reste celle du thème. Purement décoratif : aria-hidden, aucun
+// pointeur.
+import { fondAnime } from '../data/site';
+import Motos from './fonds/Motos.astro';
+
+const animations = {
+  motos: Motos,
+};
+const Animation = fondAnime === 'aucun' ? null : animations[fondAnime];
+---
+
+{
+  Animation && (
+    <>
+      <canvas class="fond" aria-hidden="true" />
+      <Animation />
+    </>
+  )
+}
+
+<style>
+  .fond {
+    display: none;
+  }
+
+  /* La requête doit rester identique à TELEPHONE dans src/lib/fond.ts. */
+  @media (max-width: 640px) {
+    .fond {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: -1;
+      display: block;
+      width: 100%;
+      pointer-events: none;
+    }
+  }
+</style>

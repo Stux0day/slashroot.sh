@@ -13,6 +13,13 @@ export interface Travail {
   tags: string[];
 }
 
+/** Nom du site : affiché dans la barre du haut, à droite du logo, et repris
+ *  dans le titre des pages d'articles et le flux RSS (SITE_TITLE, voir
+ *  src/consts.ts). C'est un nom de domaine : sa casse est conservée telle
+ *  quelle. À reporter à la main dans public/site.webmanifest, qui ne peut pas
+ *  l'importer. */
+export const nomDuSite = 'slashroot.sh';
+
 /** Dossiers de la barre supérieure.
  *  `id` = nom du répertoire dans src/content/blog/ (sans accent ni majuscule,
  *  il finit dans l'URL). `libelle` = ce qui s'affiche.
@@ -26,11 +33,69 @@ export const dossiers: { id: string; libelle: string }[] = [
   { id: 'divers', libelle: '_DIVERS' },
 ];
 
+/** Fond animé de la page d'accueil, sur téléphone. Une seule valeur à
+ *  changer pour passer de l'un à l'autre :
+ *    'motos'    course de motos de lumière, façon Tron : elles parcourent la
+ *               page, tirent un mur de lumière derrière elles et tournent à
+ *               angle droit sur les éléments ;
+ *    'aucun'    pas de fond animé : une seule moto de lumière file alors sur
+ *               la ligne qui ferme le hero.
+ *  Les animations vivent dans src/components/fonds/. */
+export const fondAnime: 'motos' | 'aucun' = 'motos';
+
+/** Effet du grand titre de l'accueil ({"_system engineer"}). Une seule
+ *  valeur à changer (voir le README, « Apparence de l'accueil ») :
+ *    'ombre'     ombre pixel : chaque lettre est doublée d'une ombre franche,
+ *                décalée d'un pixel de la police, sans aucun flou ;
+ *    'balayage'  balayage CRT : des lignes sombres traversent les lettres,
+ *                comme sur un vieil écran cathodique. */
+export const effetTitre: 'ombre' | 'balayage' = 'ombre';
+
+/** Disposition du hero de l'accueil, sur ordinateur. Une seule valeur à
+ *  changer (voir le README, « Apparence de l'accueil ») :
+ *    'base'        le flux de journal sous le titre ; à droite, la fenêtre
+ *                  systemctl et le bouton du CV sous elle ;
+ *    'superposee'  le bouton du CV sous le titre ; à droite, deux fenêtres
+ *                  superposées : systemctl devant, le journal derrière, décalé
+ *                  vers la droite et le bas. */
+export const dispositionHero: 'base' | 'superposee' = 'base';
+
+/** Fond animé du hero de l'accueil, sur ordinateur et tablette (sur
+ *  téléphone, c'est `fondAnime` qui joue). Une seule valeur à changer (voir
+ *  le README, « Apparence de l'accueil ») :
+ *    'disques'  duel au disque lumineux joué dans le hero lui-même : le filet
+ *               qui le sépare de la stack devient le sol de l'arène, où se
+ *               tiennent les deux combattants, et leurs disques ricochent sur
+ *               le titre, le journal, la fenêtre et le bouton ;
+ *    'aucun'    pas de duel : le hero reste immobile.
+ *  Le duel existe aussi en encart sous la fenêtre (`panneauHero` ci-dessous) :
+ *  pour revenir à l'encart, mettre ici 'aucun' et 'disques' là-bas. */
+export const fondHero: 'disques' | 'aucun' = 'disques';
+
+/** Panneau ajouté sous la fenêtre systemctl de l'accueil, sur ordinateur et
+ *  tablette (sur téléphone, il est masqué : le fond animé y suffit). Une
+ *  seule valeur à changer (voir le README, « Apparence de l'accueil ») :
+ *    'disques'      duel au disque lumineux dans une arène, de part et
+ *                   d'autre d'une ligne électrisée, avec le score ;
+ *    'motos'        duel de motos de lumière dans une arène, avec le score ;
+ *    'supervision'  moniteur façon btop : courbes cpu, réseau et disque,
+ *                   jauge de mémoire, charge et uptime ;
+ *    'horloge'      l'horloge de tmux clock-mode, à l'heure de
+ *                   `identite.fuseau` ;
+ *    'aucun'        pas de panneau.
+ *  Il se combine avec le duel du hero (`fondHero`) : les disques rebondissent
+ *  aussi sur le panneau. Les panneaux vivent dans src/components/panneaux/. */
+export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'aucun' = 'aucun';
+
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :
- *  n'écrire ici que le texte. */
+ *  n'écrire ici que le texte. Il s'affiche sur deux lignes, coupé à l'espace
+ *  le plus proche du milieu ; sans espace, il tient sur une seule.
+ *  `nom` est le mot de l'intro écrit en clair sur le reste, en gris : il doit
+ *  y figurer tel quel, sinon rien n'est mis en avant. */
 export const banniere = {
   intro: " hi, i'm flynnhub, a ...",
+  nom: 'flynnhub',
   titre: '_system engineer',
 };
 
@@ -40,6 +105,8 @@ export const identite = {
   role: 'Ingénieur système',
   depuis: '2019',
   ville: 'Lille, France',
+  /** Fuseau horaire de la ville : l'heure du panneau « horloge ». */
+  fuseau: 'Europe/Paris',
   statut: 'Ouvert aux opportunités',
   email: 'contact@ton-domaine.fr',
   github: 'https://github.com/Stux0day',

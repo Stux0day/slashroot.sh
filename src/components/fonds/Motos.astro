@@ -1,0 +1,636 @@
+---
+// Fond « motos » : une course de motos de lumière, en manches, entre deux
+// motos — une aux couleurs de l'accent, une blanche.
+//
+// Chaque moto — carénage sombre à liserés de néon, deux roues lumineuses, un
+// phare qui éclaire devant elle — roule à l'horizontale ou à la verticale et
+// tire derrière elle un mur de lumière. Elle longe les éléments du site et
+// tourne à angle droit à leur contact, avec une étincelle.
+//
+// Une manche part côte à côte, dans le même sens. Ensuite, tous les
+// quelques dizaines de pixels, chaque moto décide d'aller tout droit, à
+// gauche ou à droite, en penchant vers un point devant sa rivale pour lui
+// couper la route, et vers l'écran pour que la course reste visible. De
+// temps en temps, un turbo l'emporte.
+//
+// Les murs de lumière font obstacle, les siens comme ceux de l'autre : une
+// moto qui en approche tourne au dernier moment. Prise au piège, elle
+// s'écrase — éclair, voxels — et son mur s'éteint. Une fois l'épave éteinte,
+// une nouvelle manche repart, murs effacés, côte à côte. Elle repart aussi
+// à l'écran quand la course s'en est trop éloignée au défilement.
+//
+// Canevas et moteur : voir src/components/Fond.astro et src/lib/fond.ts.
+---
+
+<script>
+  import {
+    type Animation,
+    type Boite,
+    type Point,
+    type Scene,
+    canevasDuFond,
+    etincelle,
+    lancerFond,
+    transparent,
+  } from '../../lib/fond';
+
+  /** Écart entre les deux motos au départ d'une manche, et longueur de
+   *  voie libre exigée devant elles. */
+  const ECART_DEPART = 22;
+  const ELAN = 90;
+  /** Vitesse, en px CSS par seconde : chaque moto tire la sienne. */
+  const VITESSE_MIN = 115;
+  const VITESSE_MAX = 155;
+  /** Longueur du mur de lumière, en px CSS. */
+  const TRAINEE = 340;
+  /** Distance à laquelle une moto longe un élément sans le toucher. */
+  const MARGE = 8;
+  /** Distance en deçà de laquelle une moto touche un mur de lumière. */
+  const CONTACT_MUR = 4;
+  /** Longueur de son propre mur, juste derrière elle, qu'une moto ignore :
+   *  sans quoi elle le toucherait dès son premier virage. */
+  const SILLAGE_PROPRE = 16;
+  /** Distance parcourue entre deux décisions de pilotage : tout droit,
+   *  gauche ou droite. Courte, pour des trajectoires en escalier plutôt
+   *  que de longues lignes droites. */
+  const TRONCON_MIN = 40;
+  const TRONCON_MAX = 140;
+  /** Longueur de voie libre exigée pour un virage décidé. */
+  const VOIE = 28;
+  /** Poursuite : avance que la moto prend sur sa rivale (elle vise devant,
+   *  pour lui couper la route) et poids de la poursuite face au hasard dans
+   *  ses décisions. */
+  const AVANCE_CHASSE = 60;
+  const POIDS_CHASSE = 1.2;
+  /** Poids de l'attirance vers l'écran, quand la moto en est sortie ou en
+   *  approche le bord à moins de BORD_ECRAN. */
+  const ATTRACTION = 1.4;
+  const BORD_ECRAN = 70;
+  /** Turbo : probabilité par seconde, durée, multiplicateur de vitesse. */
+  const TURBO_CHANCE = 0.15;
+  const TURBO_DUREE = 0.7;
+  const TURBO = 1.7;
+  /** Largeur des bandes le long des bords de l'écran : une moto ne s'y
+   *  engage à la verticale que faute de mieux. */
+  const BORDURE = 30;
+  /** Au-delà de cette distance au centre de l'écran, en hauteurs d'écran,
+   *  la course est jugée perdue de vue : une nouvelle manche repart à
+   *  l'écran. */
+  const ELOIGNEMENT = 1;
+  /** Durées, en secondes : étincelle, éclair d'accident, voxels, temps
+   *  avant de réapparaître, et matérialisation. */
+  const VIE_ANNEAU = 0.45;
+  const VIE_ECLAIR = 0.35;
+  const VIE_VOXEL = 0.9;
+  const EPAVE = 1.2;
+  const APPARITION = 0.4;
+  /** Délai sans aucune moto à l'écran avant de relancer la course. */
+  const ABSENCE = 1.5;
+
+  type Couleur = '--signal' | '--text';
+  type Moto = {
+    x: number;
+    y: number;
+    /** dx et dy valent -1, 0 ou 1, l'un des deux exactement nul. */
+    dx: number;
+    dy: number;
+    vitesse: number;
+    /** Distance avant la prochaine décision de pilotage. */
+    prochaineDecision: number;
+    /** Secondes restantes de turbo ; 0 hors turbo. */
+    turbo: number;
+    /** Coins du mur, du plus ancien au plus récent. */
+    coins: Point[];
+    teinte: Couleur;
+    /** Progression de la matérialisation, de 0 à 1. */
+    apparition: number;
+    /** Secondes restantes d'épave après un accident ; 0 si elle roule. */
+    epave: number;
+    /** Faux tant qu'elle n'a pas trouvé de place où apparaître. */
+    active: boolean;
+  };
+  /** Un pan de mur de lumière, d'axe horizontal ou vertical. */
+  type Pan = { ax: number; ay: number; bx: number; by: number };
+  type Anneau = { x: number; y: number; age: number; teinte: Couleur };
+  type Voxel = { x: number; y: number; vx: number; vy: number; age: number; teinte: Couleur };
+  type Eclair = { x: number; y: number; age: number; teinte: Couleur };
+
+  const DIRECTIONS = [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ];
+
+  const entre = (min: number, max: number) => min + Math.random() * (max - min);
+
+  const motos: Moto[] = [];
+  let anneaux: Anneau[] = [];
+  let voxels: Voxel[] = [];
+  let eclairs: Eclair[] = [];
+  /** Murs de lumière de l'image en cours : ceux de chaque moto, au complet
+   *  pour les autres, et sans le bout tout juste tracé pour elle-même. */
+  let murs = new Map<Moto, { entiers: Pan[]; propres: Pan[] }>();
+  let sansMoto = 0;
+
+  // ---------- Murs de lumière ----------
+
+  /** Parcourt le mur d'une moto depuis sa tête, sur au plus TRAINEE, en
+   *  appelant `visiter` sur chaque tronçon avec la distance parcourue à son
+   *  début. Rend l'indice du plus ancien coin encore utile. */
+  const parcourirMur = (
+    m: Moto,
+    visiter: (a: Point, b: Point, depuis: number, longueur: number) => void,
+  ) => {
+    const points = [...m.coins, { x: m.x, y: m.y }];
+    let parcouru = 0;
+    let dernierUtile = 0;
+    for (let i = points.length - 1; i > 0 && parcouru < TRAINEE; i--) {
+      const a = points[i];
+      const b = points[i - 1];
+      const longueur = Math.min(Math.abs(b.x - a.x) + Math.abs(b.y - a.y), TRAINEE - parcouru);
+      visiter(a, b, parcouru, longueur);
+      parcouru += longueur;
+      dernierUtile = i - 1;
+    }
+    return dernierUtile;
+  };
+
+  /** Relève les murs de toutes les motos qui roulent. */
+  const releverMurs = () => {
+    murs = new Map();
+    for (const m of motos) {
+      if (!m.active || m.epave > 0) continue;
+      const entiers: Pan[] = [];
+      const propres: Pan[] = [];
+      const dernierUtile = parcourirMur(m, (a, b, depuis, longueur) => {
+        const total = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) || 1;
+        const vers = (t: number) => ({
+          x: a.x + ((b.x - a.x) * t) / total,
+          y: a.y + ((b.y - a.y) * t) / total,
+        });
+        const fin = vers(longueur);
+        entiers.push({ ax: a.x, ay: a.y, bx: fin.x, by: fin.y });
+        // Pour la moto elle-même, le mur ne commence qu'à SILLAGE_PROPRE.
+        if (depuis + longueur > SILLAGE_PROPRE) {
+          const debut = vers(Math.max(0, SILLAGE_PROPRE - depuis));
+          propres.push({ ax: debut.x, ay: debut.y, bx: fin.x, by: fin.y });
+        }
+      });
+      // Les virages au-delà de TRAINEE ne servent plus : on les oublie ici,
+      // pour toutes les motos, dessinées ou non.
+      m.coins.splice(0, dernierUtile);
+      murs.set(m, { entiers, propres });
+    }
+  };
+
+  const distanceAuPan = (x: number, y: number, p: Pan) => {
+    const ex = x < Math.min(p.ax, p.bx) ? Math.min(p.ax, p.bx) - x : x > Math.max(p.ax, p.bx) ? x - Math.max(p.ax, p.bx) : 0;
+    const ey = y < Math.min(p.ay, p.by) ? Math.min(p.ay, p.by) - y : y > Math.max(p.ay, p.by) ? y - Math.max(p.ay, p.by) : 0;
+    return Math.hypot(ex, ey);
+  };
+
+  /** Vrai si le point touche un mur de lumière — le sien compris, moins le
+   *  bout qu'elle vient de tracer. */
+  const toucheUnMur = (m: Moto, x: number, y: number) => {
+    for (const [proprietaire, { entiers, propres }] of murs) {
+      const pans = proprietaire === m ? propres : entiers;
+      for (const p of pans) if (distanceAuPan(x, y, p) < CONTACT_MUR) return true;
+    }
+    return false;
+  };
+
+  // ---------- Conduite ----------
+
+  /** Vrai si la voie est libre sur toute la longueur demandée : ni élément
+   *  du site, ni mur de lumière. */
+  const voieLibre = (
+    scene: Scene,
+    m: Moto,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    longueur: number,
+  ) => {
+    for (let s = 4; s <= longueur; s += 4) {
+      const px = x + dx * s;
+      const py = y + dy * s;
+      if (!scene.libre(px, py) || toucheUnMur(m, px, py)) return false;
+    }
+    return true;
+  };
+
+  /** Pose la moto en (x, y), lancée dans la direction donnée, et lance sa
+   *  matérialisation. */
+  const poser = (m: Moto, x: number, y: number, dx: number, dy: number) => {
+    m.x = x;
+    m.y = y;
+    m.dx = dx;
+    m.dy = dy;
+    m.coins = [{ x, y }];
+    m.vitesse = entre(VITESSE_MIN, VITESSE_MAX);
+    m.prochaineDecision = entre(TRONCON_MIN, TRONCON_MAX);
+    m.turbo = 0;
+    m.apparition = 0;
+    m.epave = 0;
+    m.active = true;
+    anneaux.push({ x, y, age: 0, teinte: m.teinte });
+  };
+
+  /** Pose la moto au hasard dans un espace libre entre haut et bas, lancée
+   *  dans une direction où la voie est dégagée. */
+  const placer = (scene: Scene, m: Moto, haut: number, bas: number) => {
+    for (let essai = 0; essai < 60; essai++) {
+      const x = Math.random() * scene.largeur;
+      const y = haut + Math.random() * (bas - haut);
+      if (!scene.libre(x, y) || toucheUnMur(m, x, y)) continue;
+      const possibles = DIRECTIONS.filter(([dx, dy]) => voieLibre(scene, m, x, y, dx, dy, VOIE));
+      if (possibles.length === 0) continue;
+      const [dx, dy] = possibles[Math.floor(Math.random() * possibles.length)];
+      poser(m, x, y, dx, dy);
+      return true;
+    }
+    m.active = false;
+    return false;
+  };
+
+  /** Nouvelle manche : les murs s'effacent, et les deux motos repartent à
+   *  l'écran, côte à côte dans le même sens, sur une portion dégagée. Faute
+   *  de place pour un départ côte à côte, chacune part de son côté. */
+  const nouvelleManche = (scene: Scene) => {
+    const { haut, bas } = scene.ecran();
+    for (const m of motos) {
+      m.coins = [];
+      m.active = false;
+      m.epave = 0;
+    }
+    murs = new Map();
+    sansMoto = 0;
+
+    for (let essai = 0; essai < 80; essai++) {
+      const sens = Math.random() < 0.5 ? 1 : -1;
+      const x = sens > 0 ? entre(12, scene.largeur * 0.4) : entre(scene.largeur * 0.6, scene.largeur - 12);
+      const y = entre(haut + 30, bas - 30 - ECART_DEPART);
+      const voies = [y, y + ECART_DEPART];
+      const degage = voies.every(
+        (v) => scene.libre(x, v) && voieLibre(scene, motos[0], x, v, sens, 0, ELAN),
+      );
+      if (!degage) continue;
+      motos.forEach((m, i) => poser(m, x, voies[i], sens, 0));
+      return;
+    }
+    for (const m of motos) placer(scene, m, haut, bas);
+  };
+
+  /** Tourne d'un quart de tour, du côté où la voie est libre sur
+   *  `longueur` (au hasard si les deux le sont). Avec `demiTour`, revient
+   *  sur ses pas en dernier recours — devant un élément du site seulement :
+   *  devant un mur de lumière, ce serait rentrer dans le sien. */
+  const tourner = (scene: Scene, m: Moto, longueur: number, demiTour: boolean) => {
+    const cotes = [
+      [m.dy, -m.dx],
+      [-m.dy, m.dx],
+    ].filter(([dx, dy]) => voieLibre(scene, m, m.x, m.y, dx, dy, longueur));
+    let choix = cotes[Math.floor(Math.random() * cotes.length)];
+    if (!choix && demiTour && voieLibre(scene, m, m.x, m.y, -m.dx, -m.dy, longueur)) {
+      choix = [-m.dx, -m.dy];
+    }
+    if (!choix) return false;
+    m.coins.push({ x: m.x, y: m.y });
+    [m.dx, m.dy] = choix;
+    return true;
+  };
+
+  /** L'autre moto, si elle roule. */
+  const rivale = (m: Moto) => motos.find((autre) => autre !== m && autre.active && autre.epave <= 0);
+
+  /** Décision de pilotage, tous les TRONCON_MIN à TRONCON_MAX : tout droit,
+   *  à gauche ou à droite, parmi les voies libres. Le hasard compte, mais
+   *  la moto penche vers un point devant sa rivale, pour lui couper la
+   *  route, vers l'écran quand elle s'en éloigne, et rechigne à longer les
+   *  bords latéraux. */
+  const decider = (scene: Scene, m: Moto) => {
+    m.prochaineDecision = entre(TRONCON_MIN, TRONCON_MAX);
+    const cible = rivale(m);
+    let visee: { x: number; y: number } | null = null;
+    if (cible) {
+      const vx = cible.x + cible.dx * AVANCE_CHASSE - m.x;
+      const vy = cible.y + cible.dy * AVANCE_CHASSE - m.y;
+      const n = Math.hypot(vx, vy) || 1;
+      visee = { x: vx / n, y: vy / n };
+    }
+    // Sortie de l'écran, ou près d'en sortir : elle penche pour y revenir.
+    const { haut, bas } = scene.ecran();
+    const versEcran = m.y < haut + BORD_ECRAN ? 1 : m.y > bas - BORD_ECRAN ? -1 : 0;
+
+    let choix: number[] | null = null;
+    let meilleur = -Infinity;
+    for (const [dx, dy] of [
+      [m.dx, m.dy],
+      [m.dy, -m.dx],
+      [-m.dy, m.dx],
+    ]) {
+      if (!voieLibre(scene, m, m.x, m.y, dx, dy, VOIE)) continue;
+      let score = Math.random();
+      if (visee) score += POIDS_CHASSE * (dx * visee.x + dy * visee.y);
+      score += ATTRACTION * dy * versEcran;
+      if (dy !== 0 && (m.x < BORDURE || m.x > scene.largeur - BORDURE)) score -= 0.8;
+      if (score > meilleur) {
+        meilleur = score;
+        choix = [dx, dy];
+      }
+    }
+    if (!choix || (choix[0] === m.dx && choix[1] === m.dy)) return;
+    m.coins.push({ x: m.x, y: m.y });
+    [m.dx, m.dy] = choix;
+  };
+
+  /** Accident : éclair, voxels, et le mur s'éteint. */
+  const ecraser = (m: Moto) => {
+    m.epave = EPAVE;
+    eclairs.push({ x: m.x, y: m.y, age: 0, teinte: m.teinte });
+    for (let i = 0; i < 16; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const vitesse = entre(40, 160);
+      voxels.push({
+        x: m.x,
+        y: m.y,
+        vx: Math.cos(angle) * vitesse,
+        vy: Math.sin(angle) * vitesse,
+        age: 0,
+        teinte: m.teinte,
+      });
+    }
+  };
+
+  /** Avance par petits pas pour ne jamais entrer dans un élément ni dans un
+   *  mur. Devant un élément, elle tourne avec une étincelle ; devant un
+   *  mur, elle tourne si elle peut, et s'écrase sinon. */
+  const avancer = (scene: Scene, m: Moto, dt: number) => {
+    const { haut, bas } = scene.ecran();
+    if (!scene.libre(m.x, m.y)) {
+      // La mise en page a bougé sous elle : elle repart ailleurs à l'écran.
+      placer(scene, m, haut, bas);
+      return;
+    }
+    m.apparition = Math.min(1, m.apparition + dt / APPARITION);
+    m.turbo = Math.max(0, m.turbo - dt);
+    if (m.turbo <= 0 && Math.random() < TURBO_CHANCE * dt) m.turbo = TURBO_DUREE;
+
+    let reste = m.vitesse * (m.turbo > 0 ? TURBO : 1) * dt;
+    let virages = 0;
+    while (reste > 0) {
+      const pas = Math.min(reste, 2);
+      const nx = m.x + m.dx * pas;
+      const ny = m.y + m.dy * pas;
+      // On regarde un peu devant soi pour les murs : à cette vitesse, un
+      // mur se voit avant d'être touché.
+      const mur = toucheUnMur(m, m.x + m.dx * (pas + 6), m.y + m.dy * (pas + 6));
+      if (scene.libre(nx, ny) && !mur) {
+        m.x = nx;
+        m.y = ny;
+        reste -= pas;
+        if ((m.prochaineDecision -= pas) <= 0) decider(scene, m);
+        continue;
+      }
+      // Esquive d'un mur : 12 px de voie suffisent, sans demi-tour. Contact
+      // d'un élément : 8 px, demi-tour permis.
+      if (++virages > 3 || !tourner(scene, m, mur ? 12 : 8, !mur)) {
+        if (mur) ecraser(m);
+        else placer(scene, m, haut, bas);
+        return;
+      }
+      if (!mur) anneaux.push({ x: m.x, y: m.y, age: 0, teinte: m.teinte });
+    }
+  };
+
+  // ---------- Dessin ----------
+
+  /** Le mur de lumière, depuis la moto, par tronçons de plus en plus
+   *  transparents : halo, cœur coloré et filament vif. `force` l'éteint
+   *  après un accident. Rend la zone touchée. */
+  const dessinerMur = (scene: Scene, m: Moto, force: number): Boite => {
+    const { ctx } = scene;
+    const neon = scene.couleurs[m.teinte];
+    const vif = scene.jour ? neon : '#fff';
+    const zone = { g: m.x, h: m.y, d: m.x, b: m.y };
+
+    ctx.lineCap = 'square';
+    parcourirMur(m, (a, b, depuis, longueur) => {
+      const total = Math.abs(b.x - a.x) + Math.abs(b.y - a.y) || 1;
+      for (let s = 0; s < longueur; s += 8) {
+        const fin = Math.min(s + 8, longueur);
+        const x1 = a.x + ((b.x - a.x) * s) / total;
+        const y1 = a.y + ((b.y - a.y) * s) / total;
+        const x2 = a.x + ((b.x - a.x) * fin) / total;
+        const y2 = a.y + ((b.y - a.y) * fin) / total;
+        const f = (1 - (depuis + s) / TRAINEE) * force;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = neon;
+        ctx.globalAlpha = f * 0.16;
+        ctx.lineWidth = 8;
+        ctx.stroke();
+        ctx.globalAlpha = f * 0.85;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.strokeStyle = vif;
+        ctx.globalAlpha = f * 0.8;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        zone.g = Math.min(zone.g, x2);
+        zone.h = Math.min(zone.h, y2);
+        zone.d = Math.max(zone.d, x2);
+        zone.b = Math.max(zone.b, y2);
+      }
+    });
+    return { g: zone.g - 6, h: zone.h - 6, d: zone.d + 6, b: zone.b + 6 };
+  };
+
+  /** La moto, dans son repère : vers l'avant selon x. Faisceau du phare,
+   *  halo, carénage plein dans la couleur du fond, liserés, roues et
+   *  phare. */
+  const dessinerMoto = (scene: Scene, m: Moto): Boite => {
+    const { ctx } = scene;
+    const neon = scene.couleurs[m.teinte];
+    const vif = scene.jour ? neon : '#fff';
+    const alpha = m.apparition;
+
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(Math.atan2(m.dy, m.dx));
+
+    // En turbo, le faisceau s'allonge et le halo s'avive.
+    const turbo = m.turbo > 0 ? 1 : 0;
+    const portee = 34 + 18 * turbo;
+
+    // Le faisceau du phare, qui s'évanouit devant elle.
+    const faisceau = ctx.createLinearGradient(6, 0, portee, 0);
+    faisceau.addColorStop(0, neon);
+    faisceau.addColorStop(1, transparent(neon));
+    ctx.fillStyle = faisceau;
+    ctx.globalAlpha = (0.22 + 0.15 * turbo) * alpha;
+    ctx.beginPath();
+    ctx.moveTo(6, -1.5);
+    ctx.lineTo(portee, -7);
+    ctx.lineTo(portee, 7);
+    ctx.lineTo(6, 1.5);
+    ctx.closePath();
+    ctx.fill();
+
+    const carene = () => {
+      ctx.beginPath();
+      ctx.moveTo(-10, -2.2);
+      ctx.lineTo(1, -3.4);
+      ctx.quadraticCurveTo(7, -3, 7, 0);
+      ctx.quadraticCurveTo(7, 3, 1, 3.4);
+      ctx.lineTo(-10, 2.2);
+      ctx.closePath();
+    };
+
+    // Halo, puis carénage plein et liseré.
+    ctx.strokeStyle = neon;
+    ctx.lineWidth = 5 + 3 * turbo;
+    ctx.globalAlpha = (0.25 + 0.2 * turbo) * alpha;
+    carene();
+    ctx.stroke();
+    ctx.fillStyle = scene.couleurs['--void'];
+    ctx.globalAlpha = alpha;
+    carene();
+    ctx.fill();
+    ctx.lineWidth = 1.1;
+    carene();
+    ctx.stroke();
+
+    // Roues : deux anneaux lumineux.
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(3.6, 0, 2.3, 0, Math.PI * 2);
+    ctx.moveTo(-5.2, 0);
+    ctx.arc(-7.5, 0, 2.3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Ligne de cockpit et phare.
+    ctx.strokeStyle = vif;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(-4, 0);
+    ctx.lineTo(1, 0);
+    ctx.stroke();
+    ctx.fillStyle = vif;
+    ctx.beginPath();
+    ctx.arc(6.4, 0, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+    return { g: m.x - 54, h: m.y - 54, d: m.x + 54, b: m.y + 54 };
+  };
+
+  // ---------- Animation ----------
+
+  const course: Animation = {
+    initialiser(scene) {
+      for (const teinte of ['--signal', '--text'] as const) {
+        motos.push({
+          x: 0,
+          y: 0,
+          dx: 1,
+          dy: 0,
+          vitesse: VITESSE_MIN,
+          prochaineDecision: TRONCON_MAX,
+          turbo: 0,
+          coins: [],
+          teinte,
+          apparition: 0,
+          epave: 0,
+          active: false,
+        });
+      }
+      nouvelleManche(scene);
+    },
+
+    image(scene, dt) {
+      const { haut, bas } = scene.ecran();
+
+      releverMurs();
+      let finDeManche = false;
+      for (const m of motos) {
+        if (!m.active) {
+          placer(scene, m, haut, bas);
+        } else if (m.epave > 0) {
+          m.epave -= dt;
+          if (m.epave <= 0) finDeManche = true;
+        } else {
+          avancer(scene, m, dt);
+        }
+      }
+      // L'épave s'est éteinte : nouvelle manche.
+      if (finDeManche) nouvelleManche(scene);
+
+      eclairs = eclairs.filter((e) => (e.age += dt) < VIE_ECLAIR);
+      anneaux = anneaux.filter((a) => (a.age += dt) < VIE_ANNEAU);
+      voxels = voxels.filter((v) => {
+        v.age += dt;
+        v.x += v.vx * dt;
+        v.y += v.vy * dt;
+        v.vx *= 0.96;
+        v.vy *= 0.96;
+        return v.age < VIE_VOXEL;
+      });
+
+      // Course perdue de vue — aucune moto à l'écran depuis ABSENCE, ou une
+      // moto partie trop loin, au défilement ou de son propre fait : une
+      // nouvelle manche repart à l'écran.
+      const visibles = motos.filter((m) => m.active && m.y > haut && m.y < bas).length;
+      sansMoto = visibles > 0 ? 0 : sansMoto + dt;
+      const milieu = (haut + bas) / 2;
+      const perdue = motos.some(
+        (m) =>
+          m.active && m.epave <= 0 && Math.abs(m.y - milieu) > ELOIGNEMENT * scene.hauteur,
+      );
+      if (sansMoto > ABSENCE || perdue) nouvelleManche(scene);
+
+      // On ne dessine que ce qui peut paraître à l'écran.
+      const { ctx } = scene;
+      const zones: Boite[] = [];
+      for (const m of motos) {
+        if (!m.active || m.y < haut - TRAINEE || m.y > bas + TRAINEE) continue;
+        if (m.epave > 0) {
+          zones.push(dessinerMur(scene, m, m.epave / EPAVE));
+        } else {
+          zones.push(dessinerMur(scene, m, m.apparition));
+          zones.push(dessinerMoto(scene, m));
+        }
+      }
+
+      for (const v of voxels) {
+        ctx.fillStyle = scene.couleurs[v.teinte];
+        ctx.globalAlpha = 1 - v.age / VIE_VOXEL;
+        ctx.fillRect(v.x - 1.5, v.y - 1.5, 3, 3);
+        zones.push({ g: v.x - 3, h: v.y - 3, d: v.x + 3, b: v.y + 3 });
+      }
+      // Éclair d'accident : un disque vif qui s'éteint en grandissant.
+      for (const e of eclairs) {
+        const p = e.age / VIE_ECLAIR;
+        ctx.fillStyle = scene.jour ? scene.couleurs[e.teinte] : '#fff';
+        ctx.globalAlpha = (1 - p) * 0.7;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, 4 + 14 * p, 0, Math.PI * 2);
+        ctx.fill();
+        zones.push({ g: e.x - 20, h: e.y - 20, d: e.x + 20, b: e.y + 20 });
+      }
+      for (const a of anneaux) {
+        ctx.strokeStyle = scene.couleurs[a.teinte];
+        zones.push(etincelle(ctx, a.x, a.y, a.age / VIE_ANNEAU));
+      }
+      return zones;
+    },
+  };
+
+  const canvas = canevasDuFond();
+  if (canvas) lancerFond(canvas, course, MARGE);
+</script>

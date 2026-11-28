@@ -28,7 +28,8 @@ const NOMS: Record<string, string> = {
 };
 ---
 
-<footer class="pied">
+{/* data-fond : obstacle pour le fond animé de l'accueil (src/lib/fond.ts). */}
+<footer class="pied" data-fond="bloc">
   <span>&copy; {new Date().getFullYear()} {identite.nom}</span>
   <nav class="pied__contact" aria-label="Profils">
     {

@@ -7,8 +7,11 @@ import { Font } from 'astro:assets';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import ArenaHero from '../components/ArenaHero.astro';
 import Bruit from '../components/Bruit.astro';
+import Fond from '../components/Fond.astro';
 import Footer from '../components/Footer.astro';
+import PanneauHero from '../components/PanneauHero.astro';
 // La section stack, sortie de cette page parce qu'elle a beaucoup bougé et
 // qu'elle a son propre CSS. Elle rend elle-même sa <section id="stack">, avec
 // l'étiquette et l'ancre visée par la barre du haut.
@@ -18,16 +21,65 @@ import Topbar from '../components/Topbar.astro';
 
 // --- Contenu éditorial : voir src/data/site.ts --------------------------
 import { SITE_DESCRIPTION, VERSION_FAVICON } from '../consts';
-import { banniere, certifs, identite, travaux } from '../data/site';
+import {
+  banniere,
+  certifs,
+  dispositionHero,
+  effetTitre,
+  fondAnime,
+  fondHero,
+  identite,
+  travaux,
+} from '../data/site';
 
 // Jetons de thème, reset et boutons : source unique.
 import '../styles/global.css';
 
-// Le bouton « Télécharger le CV » n'apparaît que si le fichier existe : un lien
-// mort en tête de page coûte plus qu'un bouton absent. Déposer le PDF dans
-// public/cv.pdf pour le faire apparaître ; en attendant, c'est le lien vers les
-// articles qui tient le rôle d'appel principal.
-const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
+// Le bouton « Télécharger le CV » est l'appel principal du hero et pointe sur
+// public/cv.pdf. Tant que ce fichier manque, il mène à une 404 : la console du
+// serveur le signale, en développement comme au build, pour qu'un lien mort ne
+// parte pas en ligne sans qu'on le sache.
+if (!existsSync(join(process.cwd(), 'public', 'cv.pdf'))) {
+  console.warn('[accueil] public/cv.pdf est absent : le bouton « Télécharger le CV » mène à une 404.');
+}
+
+// --- Bannière -------------------------------------------------------------
+// Intro : le nom est découpé du reste pour être écrit en clair sur le gris.
+const posNom = banniere.intro.indexOf(banniere.nom);
+
+// Titre sur deux lignes, coupé à l'espace le plus proche du milieu :
+// « _system engineer » donne « {"_system » puis « engineer"} ». Sans espace,
+// il tient sur une ligne. Chaque ligne porte sa ponctuation de code : {" ouvre
+// la première, "} ferme la dernière.
+const milieu = banniere.titre.length / 2;
+const coupe = banniere.titre
+  .split('')
+  .flatMap((c, i) => (c === ' ' ? [i] : []))
+  .reduce((a, b) => (a === -1 || Math.abs(b - milieu) < Math.abs(a - milieu) ? b : a), -1);
+const morceaux =
+  coupe === -1 ? [banniere.titre] : [banniere.titre.slice(0, coupe), banniere.titre.slice(coupe + 1)];
+
+// Frappe au chargement, ligne après ligne, au même pas qu'un caractère tapé :
+// chaque ligne attend que la précédente soit écrite. Durées et retards sont
+// calculés ici et passés au CSS, qui ne fait que les appliquer.
+const PAS_FRAPPE_MS = 55;
+let retardMs = 250;
+const lignesTitre = morceaux.map((texte, i) => {
+  const avant = i === 0 ? '{"' : '';
+  const apres = i === morceaux.length - 1 ? '"}' : '';
+  const nbCar = avant.length + texte.length + apres.length;
+  const ligne = { texte, avant, apres, nbCar, retardMs };
+  retardMs += nbCar * PAS_FRAPPE_MS;
+  return ligne;
+});
+// Les lignes après la première sont décalées de RETRAIT caractères, comme le
+// contenu d'un bloc de code entre ses accolades : « engineer » s'aligne sous
+// « _system », juste après {".
+const RETRAIT = 2;
+// La taille du titre se cale sur sa ligne la plus longue, sans le retrait :
+// cette ligne n'occupe qu'environ 70 % de la colonne (voir .banniere__titre),
+// la marge restante absorbe le décalage.
+const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
 ---
 
 <!doctype html>
@@ -57,53 +109,149 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
   </head>
 
   <body>
+    {/* Fond animé, sur téléphone seulement (voir src/components/Fond.astro).
+        Les éléments marqués data-fond lui font obstacle, et les sections
+        marquées data-fond-filet portent une ligne de séparation. */}
+    <Fond />
     <Topbar />
 
     <main>
-      <!-- HERO : titre en police pixel sur toute la largeur, puis le flux de
-           journal à gauche et la sortie systemctl à droite -->
-      <section class="hero">
-        <header class="hero__entete">
-          <p class="banniere__intro">
-            <span class="banniere__ponct">//</span>
-            {banniere.intro}
-          </p>
-          {/* --nb-car : nombre de signes affichés (le titre plus {" et "}), pour
-              que l'animation de frappe avance d'un caractère à chaque pas. */}
-          <h1 class="banniere__titre" style={`--nb-car: ${banniere.titre.length + 4}`}>
-            <span class="banniere__ponct" aria-hidden="true">{'{"'}</span>
-            {banniere.titre}
-            <span class="banniere__ponct" aria-hidden="true">{'"}'}</span>
-          </h1>
-        </header>
-        <div class="hero__titre">
-          <Bruit />
-          <div class="hero__actions">
-            {cvPresent && <a class="btn btn--primaire" href="/cv.pdf" download>Télécharger le CV</a>}
-            <a class:list={['btn', { 'btn--primaire': !cvPresent }]} href="/blog/">Lire les articles</a>
-          </div>
-        </div>
+      <!-- HERO : deux dispositions, au choix dans src/data/site.ts
+           (dispositionHero, voir le README) :
+           - base : l'identité et le flux de journal à gauche ; à droite, la
+             fenêtre systemctl et le bouton du CV sous elle ;
+           - superposee : l'identité et le bouton du CV à gauche ; à droite, la
+             fenêtre systemctl devant et le journal derrière, décalé.
+           hero--sobre : un fond animé tourne déjà, la ligne qui ferme le hero
+           reste un filet ordinaire (voir le style sur téléphone).
+           hero--arene : le duel au disque se joue dans le hero (fondHero),
+           sur ordinateur et tablette. -->
+      <section
+        class:list={[
+          'hero',
+          `hero--${dispositionHero}`,
+          fondAnime !== 'aucun' && 'hero--sobre',
+          fondHero !== 'aucun' && 'hero--arene',
+        ]}
+        data-fond-filet
+      >
+        {/* L'arène : un canevas derrière le contenu, et le score posé sur le
+            filet du bas. En position absolue, hors de la grille du hero. */}
+        {fondHero === 'disques' && <ArenaHero />}
 
-        <div class="unit" role="img" aria-label={`Statut : ${identite.role}, ${identite.statut}`}>
-          <div class="unit__barre">
-            <span class="unit__prompt">$</span> systemctl status {identite.service}
-          </div>
-          <pre class="unit__sortie"><span class="ln"><span class="dot" aria-hidden="true"></span> <b>{identite.service}</b> — {identite.role}</span>
+        <header class="hero__entete">
+          <p class="banniere__intro" data-fond="texte">
+            <span class="banniere__ponct">//</span>
+            {
+              posNom === -1 ? (
+                banniere.intro
+              ) : (
+                <>
+                  {banniere.intro.slice(0, posNom)}
+                  <span class="banniere__nom">{banniere.nom}</span>
+                  {banniere.intro.slice(posNom + banniere.nom.length)}
+                </>
+              )
+            }
+          </p>
+          {/* --nb-car-max : signes de la ligne la plus longue, sur laquelle se
+              cale la taille du titre. Par ligne, --nb-car fait avancer la frappe
+              d'un caractère à chaque pas. L'espace entre les lignes n'a aucun
+              effet visuel (ce sont des blocs) : il sépare les deux mots dans le
+              nom que lisent les lecteurs d'écran. */}
+          {/* banniere__titre--ombre ou --balayage : l'effet du titre, choisi
+              dans src/data/site.ts (effetTitre, voir le README). */}
+          <h1
+            class:list={['banniere__titre', `banniere__titre--${effetTitre}`]}
+            data-fond="texte"
+            style={`--nb-car-max: ${nbCarLigneMax}; --retrait: ${RETRAIT}`}
+          >
+            {
+              lignesTitre.map((l, i) => (
+                <>
+                  {i > 0 && ' '}
+                  <span
+                    class="banniere__ligne"
+                    style={`--nb-car: ${l.nbCar}; --duree: ${l.nbCar * PAS_FRAPPE_MS}ms; --retard: ${l.retardMs}ms`}
+                  >
+                    {l.avant && <span class="banniere__ponct" aria-hidden="true">{l.avant}</span>}
+                    {l.texte}
+                    {l.apres && <span class="banniere__ponct" aria-hidden="true">{l.apres}</span>}
+                  </span>
+                </>
+              ))
+            }
+          </h1>
+
+          {/* Le flux de journal et le bouton du CV changent de colonne selon la
+              disposition : une seule des deux branches est rendue, de ce côté
+              comme de l'autre. Le flux est décoratif (aria-hidden). */}
+          {dispositionHero === 'base' && <Bruit visibles={5} />}
+          {
+            dispositionHero === 'superposee' && (
+              <div class="hero__actions">
+                <a class="btn btn--primaire" href="/cv.pdf" download data-fond="bloc">
+                  Télécharger le CV
+                </a>
+              </div>
+            )
+          }
+        </header>
+
+        <div class="hero__terminal">
+          {/* Les fenêtres : systemctl et, en disposition superposée, le flux de
+              journal posé derrière elle (voir le style « Disposition
+              superposee »). Le cadre qui les enveloppe borne ce décalage. */}
+          <div class="hero__fenetres">
+            {/* La fenêtre se lit comme une image légendée : un lecteur d'écran
+                reçoit le statut en une phrase, pas la sortie de systemctl. */}
+            <div
+              class="unit unit--hero"
+              role="img"
+              aria-label={`Statut : ${identite.role}, ${identite.statut}`}
+              data-fond="bloc"
+            >
+              {/* La barre porte la commande, la sortie suit directement. Une
+                  barre « flynn@bastion: ~ » au-dessus d'une ligne
+                  « $ systemctl… » faisait deux invites pour une seule
+                  commande. */}
+              <div class="unit__barre">
+                <span class="unit__prompt">$</span> systemctl status {identite.service}
+              </div>
+              <pre class="unit__sortie"><span class="ln"><span class="dot" aria-hidden="true"></span> <b>{identite.service}</b> — {identite.role}</span>
 <span class="ln">     Loaded: <span class="v">loaded</span> (/etc/systemd/system/{identite.service}; <span class="v">enabled</span>)</span>
 <span class="ln">     Active: <span class="live">active (running)</span> since {identite.depuis}</span>
 <span class="ln">   Location: <span class="v">{identite.ville}</span></span>
 <span class="ln">     Status: <span class="v">"{identite.statut}"</span></span>
 <span class="ln">      Tasks: <span class="v">infra, automatisation, sécurité, observabilité</span></span></pre>
+            </div>
+            {dispositionHero === 'superposee' && <Bruit visibles={5} />}
+          </div>
+
+          {/* Le panneau choisi dans src/data/site.ts (panneauHero) : duel au
+              disque, duel de motos, supervision ou horloge. Masqué sur
+              téléphone. */}
+          <PanneauHero />
+
+          {
+            dispositionHero === 'base' && (
+              <div class="hero__actions">
+                <a class="btn btn--primaire" href="/cv.pdf" download data-fond="bloc">
+                  Télécharger le CV
+                </a>
+              </div>
+            )
+          }
         </div>
       </section>
 
       <Stack />
 
       <!-- TRAVAUX -->
-      <section id="travaux" class="bloc">
-        <p class="bloc__label"># travaux</p>
+      <section id="travaux" class="bloc" data-fond-filet>
+        <p class="bloc__label" data-fond="texte"># travaux</p>
         <div class="bloc__corps">
-          <div class="grille">
+          <div class="grille" data-fond="bloc">
             {
               travaux.map((t) => (
                 <article class="panneau">
@@ -135,10 +283,10 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
           un bloc vide vaut moins que pas de bloc. */}
       {
         certifs.length > 0 && (
-          <section id="certifs" class="bloc">
-            <p class="bloc__label"># certifs</p>
+          <section id="certifs" class="bloc" data-fond-filet>
+            <p class="bloc__label" data-fond="texte"># certifs</p>
             <div class="bloc__corps">
-              <ul class="certifs">
+              <ul class="certifs" data-fond="bloc">
                 {certifs.map((c) => (
                   <li class="certif">
                     <span class="certif__annee">{c.annee}</span>
@@ -169,54 +317,104 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
       /* ---------- Titre du hero ---------- */
       /* Seul endroit du site en VT323 : une police pixel n'a qu'une graisse
          et fatigue vite en lecture suivie, mais elle porte bien un titre.
-         Tailles calées sur une demi-largeur, le titre partageant la ligne
-         avec le bloc systemctl. */
+         Les tailles se calent sur la largeur de la colonne de gauche (100cqi,
+         voir .hero__entete), qui partage la ligne avec la fenêtre de
+         terminal. */
+
+      /* L'intro se lit comme un commentaire de code : toute la ligne en gris,
+         pour que le titre reste la seule chose en rouge, et le nom seul en
+         clair. En rouge, elle concurrençait le titre. */
       .banniere__intro {
-        margin: 0 0 0.1em;
-        color: var(--signal);
+        margin: 0 0 0.15em;
+        color: var(--dim);
         font-family: var(--font-vt323), var(--mono);
-        font-size: clamp(1.05rem, 1.7vw, 1.6rem);
+        font-size: clamp(1.15rem, 100cqi / 25, 1.95rem);
         letter-spacing: 0.06em;
         text-transform: uppercase;
       }
 
-      /* Le titre a sa propre ligne, sur toute la largeur du hero : coincé dans
-         une demi-colonne, il plafonnait à 67 px pour tenir sur une ligne.
-         Taille retenue : ~86 px à 1440 px de large, 92 px au plus. À 130 px,
-         il écrasait le reste de la page.
-         VT323 occupe 0,42 em par caractère, soit 8,4 em pour les 20 signes de
-         {"_system engineer"} : il tient sur une ligne à toutes les largeurs,
-         le plancher de 2,2rem compris (mobile). */
+      .banniere__nom {
+        color: var(--text);
+      }
+
+      /* Le titre sur deux lignes, comme une affiche : sur une seule, il
+         laissait la colonne de gauche presque vide à côté de la fenêtre de
+         terminal. Taille calée sur la ligne la plus longue (--nb-car-max) :
+         elle occupe environ 70 % de la colonne (VT323 fait un peu moins de
+         0,42 em par caractère, lettrage compris). Environ 120 px à 1440 px de
+         large, pas plus au-delà ; plancher à 2,2rem (mobile). */
       .banniere__titre {
         margin: 0;
         color: var(--signal);
         font-family: var(--font-vt323), var(--mono);
         font-weight: 400;
-        font-size: clamp(2.2rem, 6vw, 5.75rem);
-        line-height: 0.95;
+        font-size: clamp(2.2rem, 100cqi / (var(--nb-car-max) * 0.6), 7.5rem);
+        line-height: 0.9;
         letter-spacing: 0.02em;
       }
 
-      /* De nuit, un halo très léger et immobile autour des lettres : assez pour
-         que le titre ne paraisse pas terne, pas assez pour faire néon. Ni
-         curseur ni lueur vive — la page anime déjà le flux de journal, la
-         saisie des commandes et le point d'état. De jour, aucun effet : sur
-         fond clair, un halo ne ferait que flouter les lettres. */
-      :root[data-theme='sombre'] .banniere__titre {
-        text-shadow: 0 0 0.45em color-mix(in srgb, var(--signal) 22%, transparent);
+      /* ---------- Effet du titre ----------
+         Choisi dans src/data/site.ts (effetTitre, voir le README). Pas de halo
+         flou : à 120 px, même un rayon court (0,14 em, soit 17 px) bavait
+         autour des lettres pixel et les rendait floues. */
+
+      /* Ombre pixel (par défaut) : chaque lettre est doublée d'une ombre
+         franche, décalée d'un pixel de la police (≈ 0,06 em) vers le bas et la
+         droite, dans sa propre teinte assombrie — rouge sombre sous le rouge,
+         gris sombre sous les accolades. Aucun flou, dans les deux thèmes. */
+      .banniere__titre--ombre,
+      .banniere__titre--ombre .banniere__ponct {
+        text-shadow: 0.06em 0.06em 0 color-mix(in srgb, currentColor 32%, var(--void));
       }
 
-      /* Frappe au chargement : le titre s'écrit caractère par caractère, comme
-         tapé dans un terminal, puis reste immobile — une seule fois, rien ne
-         boucle ni ne clignote. La boîte du titre épouse son texte
-         (fit-content) et VT323 est à chasse fixe : chaque pas de steps()
-         découvre donc exactement un caractère. Les marges négatives du
-         clip-path laissent passer le halo au-dessus, en dessous et à gauche.
-         Sans fill-mode forwards : une fois fini, plus rien n'est découpé.
+      /* Balayage CRT : des lignes de balayage traversent les lettres, comme
+         sur un vieil écran cathodique, avec une lueur très courte de nuit. Les
+         lignes sont un calque rayé, à la couleur du fond de page, posé sur
+         chaque ligne du titre : sur le fond, il ne se voit pas ; il ne raye
+         que les lettres. Pas fixe en pixels, comme le pas d'un tube : il ne
+         grossit pas avec le titre. */
+      :root[data-theme='sombre'] .banniere__titre--balayage {
+        text-shadow: 0 0 4px color-mix(in srgb, var(--signal) 25%, transparent);
+      }
+
+      .banniere__titre--balayage .banniere__ligne {
+        position: relative;
+      }
+
+      .banniere__titre--balayage .banniere__ligne::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+          to bottom,
+          transparent 0 4px,
+          color-mix(in srgb, var(--void) 60%, transparent) 4px 6px
+        );
+        pointer-events: none;
+      }
+
+      /* Frappe au chargement : chaque ligne s'écrit caractère par caractère,
+         comme tapée dans un terminal, la seconde une fois la première finie
+         (durée et retard calculés dans l'en-tête de la page), puis le titre
+         reste immobile — une seule fois, rien ne boucle ni ne clignote. Chaque
+         ligne épouse son texte (fit-content) et VT323 est à chasse fixe :
+         chaque pas de steps() découvre donc exactement un caractère. Les
+         marges négatives du clip-path laissent passer l'effet du titre (ombre
+         ou lueur) au-dessus, en dessous et à gauche. Sans fill-mode
+         forwards : une fois fini, plus rien n'est découpé.
          prefers-reduced-motion (global.css) l'achève instantanément. */
-      .banniere__titre {
+      .banniere__ligne {
+        display: block;
         width: fit-content;
-        animation: banniere-frappe 1.1s steps(var(--nb-car), end) 0.25s backwards;
+        animation: banniere-frappe var(--duree) steps(var(--nb-car), end) var(--retard) backwards;
+      }
+
+      /* Tabulation : les lignes suivantes sont décalées de --retrait
+         caractères (2, fixé dans l'en-tête de la page), lettrage de 0,02em
+         compris, comme le contenu d'un bloc de code. « engineer » s'aligne
+         ainsi sous le « _ » de « _system ». */
+      .banniere__ligne + .banniere__ligne {
+        margin-left: calc(var(--retrait) * (1ch + 0.02em));
       }
 
       @keyframes banniere-frappe {
@@ -230,7 +428,7 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
       }
 
       @media print {
-        .banniere__titre {
+        .banniere__ligne {
           animation: none;
         }
       }
@@ -242,31 +440,24 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
       }
 
       /* ---------- Hero ---------- */
+      /* Deux colonnes inégales : l'identité à gauche, la fenêtre de terminal à
+         droite. 6/5 laisse à la fenêtre, un cran plus grande que la fiche
+         systemctl d'origine, de quoi tenir sa ligne « Loaded » à 1440 px.
+         minmax(0, …) : sans lui, une ligne du journal trop longue élargirait
+         sa colonne au lieu d'être rognée, et déséquilibrerait la grille. */
       .hero {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: clamp(1.75rem, 3.5vw, 3rem) clamp(2rem, 5vw, 4rem);
+        grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+        gap: clamp(1.75rem, 3.5vw, 3rem) clamp(2rem, 4.5vw, 4rem);
         align-items: center;
         padding: clamp(3.5rem, 9vw, 7rem) var(--marge);
         border-bottom: 1px solid var(--rule);
       }
 
-      /* Première ligne de la grille : l'intro et le titre, sur les deux colonnes. */
+      /* Conteneur de requête : c'est sur sa largeur que se cale le titre. */
       .hero__entete {
-        grid-column: 1 / -1;
         min-width: 0;
-      }
-
-      /* Sans min-width, une ligne de bruit trop longue élargirait la colonne
-         au lieu d'être rognée, et déséquilibrerait la grille. */
-      .hero__titre {
-        min-width: 0;
-      }
-
-      /* Le flux ouvre désormais sa colonne : sa marge du haut, prévue pour le
-         séparer du titre, n'a plus lieu d'être. */
-      .hero .hero__titre .bruit {
-        margin-top: 0;
+        container-type: inline-size;
       }
 
       .hero__actions {
@@ -274,6 +465,117 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
         flex-wrap: wrap;
         gap: 0.75rem;
         margin-top: 2rem;
+      }
+
+      /* Côte à côte avec la fenêtre, l'identité s'écarte de la marge : collée
+         au bord, elle laissait un grand vide avant la colonne de droite. Le
+         décalage croît avec la largeur (≈ 40 px à 1100 px, 72 px à 1440 px,
+         112 px au plus). Une marge sur chaque enfant plutôt qu'un padding sur
+         .hero__entete : c'est le conteneur sur lequel se cale le titre, et son
+         padding rapetisserait le titre d'autant. Le flux de journal (base) a
+         son propre sélecteur, plus lourd que le style de Bruit.astro qui fixe
+         ses marges. Empilés, l'identité et la fenêtre restent alignés sur la
+         marge. */
+      @media (min-width: 1101px) {
+        .hero__entete > *,
+        .hero .hero__entete > .bruit {
+          margin-left: clamp(0px, 10vw - 4.5rem, 7rem);
+        }
+      }
+
+      /* La colonne de droite : la fenêtre, puis le bouton du CV (base) ou le
+         flux de journal (superposée). Sans min-width, une ligne du flux trop
+         longue élargirait la colonne au lieu d'être rognée. */
+      .hero__terminal {
+        min-width: 0;
+      }
+
+      /* Base : le bouton du CV sous la fenêtre. Le flux, lui, suit le titre
+         dans la colonne de gauche avec son propre dessin (filet à gauche,
+         invite sous un filet). */
+      .hero--base .hero__terminal .hero__actions {
+        margin-top: 1.5rem;
+      }
+
+      /* L'encart sous les fenêtres (duel au disque, duel de motos,
+         supervision ou horloge, voir
+         panneauHero dans src/data/site.ts) : même écart qu'entre deux
+         fenêtres. « encart » et non « panneau », déjà pris par les cartes des
+         travaux. */
+      .hero .encart {
+        margin-top: 1rem;
+      }
+
+      /* ---------- Arène du hero ----------
+         Le duel au disque joué dans le hero (fondHero dans src/data/site.ts,
+         voir src/components/ArenaHero.astro). Le hero devient le repère du
+         canevas et du score, et ouvre son propre contexte d'empilement : le
+         canevas, en z-index -1, passe derrière le contenu sans passer sous le
+         fond de la page. Sur téléphone, l'arène est masquée et le hero reste
+         tel quel. */
+      @media (min-width: 641px) {
+        .hero--arene {
+          position: relative;
+          isolation: isolate;
+        }
+      }
+
+      /* ---------- Fenêtre systemctl du hero ---------- */
+      /* Le dessin de la fiche systemctl partagée (global.css) — la commande
+         dans la barre, la sortie dessous —, un cran plus grand : 0,8125rem,
+         soit 13 px, contre 0,78rem. C'est le bloc principal de la colonne de
+         droite. À 1440 px, la ligne « Loaded » tient sur une ligne. */
+      .unit--hero .unit__barre,
+      .hero .encart .unit__barre {
+        padding: 0.75rem 1.15rem;
+        font-size: 0.8125rem;
+      }
+
+      .unit--hero .unit__sortie {
+        padding: 1.2rem 1.15rem 1.1rem;
+        font-size: 0.8125rem;
+      }
+
+      /* ---------- Disposition « superposee » ----------
+         Le flux de journal devient une seconde fenêtre, posée derrière celle de
+         systemctl et décalée de 2,5rem vers la droite et vers le bas, comme
+         deux terminaux ouverts l'un sur l'autre. Le cadre des fenêtres réserve
+         cette place (padding) ; le flux, en absolu, la remplit et pousse son
+         contenu vers le bas (flex-end) : on en voit la fin, l'invite comprise,
+         sous la fenêtre de devant. Le panneau éventuel suit le cadre, sans se
+         glisser sous le flux. Les sélecteurs pèsent plus lourd que les styles
+         de Bruit.astro, qu'ils écrasent. */
+      .hero--superposee .hero__fenetres {
+        position: relative;
+        padding: 0 2.5rem 9.5rem 0;
+      }
+
+      .hero--superposee .unit--hero {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* L'ombre détache la fenêtre de devant : le fond de page de nuit, une
+         encre légère de jour. */
+      :root[data-theme='sombre'] .hero--superposee .unit--hero {
+        box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--void) 90%, transparent);
+      }
+
+      :root[data-theme='clair'] .hero--superposee .unit--hero {
+        box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--text) 22%, transparent);
+      }
+
+      .hero--superposee .hero__fenetres .bruit {
+        position: absolute;
+        z-index: 0;
+        inset: 2.5rem 0 0 2.5rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        margin: 0;
+        padding: 0.9rem 1rem 0.8rem;
+        border: 1px solid var(--rule);
+        background: var(--panel);
       }
 
       /* ---------- Panneaux de travaux ---------- */
@@ -405,10 +707,121 @@ const cvPresent = existsSync(join(process.cwd(), 'public', 'cv.pdf'));
         white-space: nowrap;
       }
 
+      /* Passage de la moto de lumière sous le hero, sur téléphone et sans fond
+         animé (voir plus bas). */
+      @keyframes moto-lumiere {
+        0% {
+          transform: translateX(-100%);
+        }
+
+        65%,
+        100% {
+          transform: translateX(100vw);
+        }
+      }
+
       /* ---------- Adaptatif ---------- */
-      @media (max-width: 900px) {
+      /* Sous 1100 px, la fenêtre de terminal passerait sous 400 px de large et
+         couperait la plupart de ses lignes : l'identité et la colonne de
+         droite s'empilent. La fenêtre garde alors une largeur de terminal
+         plutôt que de s'étirer sur toute une tablette.
+         En disposition de base, le bouton du CV remonte au-dessus des
+         fenêtres : sous elles, sur téléphone, il finissait loin sous le pli.
+         display: contents fait des fenêtres, du panneau et du bouton des
+         éléments de la grille du hero, que `order` peut alors réordonner ;
+         l'écart de la grille remplace alors leurs marges. */
+      @media (max-width: 1100px) {
         .hero {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .hero__fenetres,
+        .hero .encart {
+          max-width: 46rem;
+        }
+
+        .hero--base .hero__terminal {
+          display: contents;
+        }
+
+        .hero--base .hero__terminal .hero__actions {
+          order: 1;
+          margin-top: 0;
+        }
+
+        .hero--base .hero__fenetres {
+          order: 2;
+        }
+
+        .hero--base .encart {
+          order: 3;
+          margin-top: 0;
+        }
+      }
+
+      /* Téléphone : l'encart disparaît, le fond animé suffit (et un second
+         duel de motos y ferait doublon). En disposition superposée, 2,5rem de
+         décalage sur 350 px, c'est trop serré : le flux redevient un panneau
+         sous la fenêtre. */
+      @media (max-width: 640px) {
+        .hero .encart {
+          display: none;
+        }
+
+        .hero--superposee .hero__fenetres {
+          padding: 0;
+        }
+
+        .hero--superposee .hero__fenetres .bruit {
+          position: static;
+          margin-top: 1rem;
+        }
+      }
+
+      @media (max-width: 640px) {
+        /* Sans fond animé (fondAnime = 'aucun' dans src/data/site.ts), le
+           filet qui ferme le hero laisse place à une ligne d'accent, sur
+           laquelle passe une moto de lumière. Avec un fond animé
+           (.hero--sobre), le filet reste ordinaire : deux animations l'une sur
+           l'autre se brouillaient. overflow:hidden retient la moto dans le
+           hero quand elle entre et sort de l'écran. */
+        .hero:not(.hero--sobre) {
+          position: relative;
+          overflow: hidden;
+          border-bottom: 0;
+        }
+
+        /* La piste : un trait d'accent qui s'éteint vers les bords. */
+        .hero:not(.hero--sobre)::before {
+          content: '';
+          position: absolute;
+          right: 0;
+          bottom: 0;
+          left: 0;
+          height: 1px;
+          background: linear-gradient(
+            90deg,
+            transparent,
+            color-mix(in srgb, var(--signal) 60%, transparent),
+            transparent
+          );
+        }
+
+        /* La moto : une tête claire suivie d'une traînée d'accent, qui
+           traverse la piste de gauche à droite puis marque une pause (le
+           dernier tiers du cycle, déjà hors champ). Elle part de -100 % de sa
+           propre largeur et finit à 100vw, soit juste au-delà du bord droit. */
+        .hero:not(.hero--sobre)::after {
+          content: '';
+          position: absolute;
+          bottom: -0.5px;
+          left: 0;
+          width: 40%;
+          height: 2px;
+          background: linear-gradient(90deg, transparent, var(--signal) 85%, var(--text));
+          box-shadow: 0 0 8px var(--signal);
+          transform: translateX(-100%);
+          animation: moto-lumiere 5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
         }
       }
 

@@ -1,0 +1,596 @@
+---
+// Panneau « disques » de l'accueil, sous la fenêtre systemctl (voir
+// src/components/PanneauHero.astro) : un duel au disque lumineux dans une
+// arène quadrillée, de part et d'autre d'une ligne électrisée. En haut,
+// daemon, à la couleur d'accent ; en bas, flynn, à l'encre du texte. Chacun,
+// sur sa plateforme lumineuse, arme son disque au-dessus de l'épaule puis le
+// projette : le disque tourne sur lui-même, file en laissant un ruban de
+// lumière, rebondit en gerbes d'étincelles sur les bords de l'arène, puis
+// revient dans la main de son lanceur.
+//
+// Touché, l'adversaire pare — un bouclier s'allume devant lui — ou se
+// désagrège en tranches qui glissent et s'effacent : le lanceur marque le
+// point, et le vaincu réapparaît, reconstruit de haut en bas par une ligne de
+// balayage.
+//
+// Le dessin des combattants, des disques et des effets est partagé avec
+// l'arène du hero (src/components/ArenaHero.astro) : src/lib/duel.ts. Ici ne
+// vivent que l'arène et la simulation.
+//
+// Purement décoratif (aria-hidden). Couleurs du thème, relues à chaque bascule
+// jour/nuit. L'animation s'arrête quand le panneau sort de l'écran ; si le
+// système demande moins d'animations, il reste une image fixe.
+---
+
+<div class="unit encart encart--disques" aria-hidden="true" data-fond="bloc">
+  <div class="unit__barre"><span class="unit__prompt">$</span> ./disques --duel</div>
+  <canvas class="duel__arene"></canvas>
+  <p class="duel__score">
+    <span>flynn <b data-points="flynn">0</b></span>
+    <span>manche <b data-manche>1</b></span>
+    <span><b class="duel__daemon" data-points="daemon">0</b> daemon</span>
+  </p>
+</div>
+
+<script>
+  import {
+    type Anneau,
+    type Couleur,
+    type Fantome,
+    type Gerbe,
+    type Pinceau,
+    type Point,
+    type Voxel,
+    BUSTE,
+    MAIN,
+    desagregation,
+    dessinerCombattant,
+    dessinerDisque,
+    dessinerEffets,
+    dessinerFantome,
+    entre,
+    jaillir,
+    vieillir,
+    vif,
+  } from '../../lib/duel';
+  import { transparent } from '../../lib/fond';
+
+  /** Vitesse d'un disque lancé, puis de retour, en px CSS par seconde. */
+  const VITESSE_LANCER = 250;
+  const VITESSE_RETOUR = 310;
+  /** Vitesse de rotation d'un disque, en radians par seconde. */
+  const ROTATION = 18;
+  /** Au-delà de ce temps de vol ou de ce nombre de rebonds, le disque rentre. */
+  const VOL_MAX = 1.6;
+  const REBONDS_MAX = 3;
+  /** Délai entre deux lancers, en secondes : de CADENCE à 2 × CADENCE. */
+  const CADENCE = 1.1;
+  /** Durées des poses, en secondes. */
+  const ARMER = 0.3;
+  const LANCER = 0.25;
+  const PARER = 0.3;
+  const APPARITION = 0.55;
+  /** Probabilité qu'un combattant touché pare le disque. */
+  const PARADE = 0.55;
+  /** Distance du disque au buste en deçà de laquelle il y a contact. Plus
+   *  large que sur le fond du téléphone (12) : ici le score s'affiche, il faut
+   *  que des points tombent. */
+  const PORTEE = 15;
+  /** Dispersion de la visée, en radians, de part et d'autre de la cible. */
+  const DISPERSION = 0.15;
+  /** Temps passé désagrégé avant de réapparaître, en secondes. */
+  const DESAGREGATION = 1.1;
+  /** Impulsion de lumière le long de la ligne, en px CSS par seconde. */
+  const IMPULSION = 320;
+  /** Nombre de positions gardées pour le ruban d'un disque. */
+  const SILLAGE = 14;
+  /** Distance minimale d'un combattant aux bords gauche et droit. */
+  const BORD = 30;
+  /** Écart horizontal recherché entre les deux combattants : le disque part
+   *  alors en diagonale et rebondit, au lieu de filer à la verticale. */
+  const ECART = 90;
+  /** Écart entre deux lignes du quadrillage, en px CSS. */
+  const MAILLE = 24;
+  /** Où la main rattrape le disque au retour, par rapport aux pieds. */
+  const PRISE = { x: 8, y: 19 };
+
+  type Combattant = {
+    nom: 'flynn' | 'daemon';
+    teinte: Couleur;
+    /** Côté de la ligne : en haut ou en bas de l'arène. */
+    haut: boolean;
+    /** Pieds en (x, y). */
+    x: number;
+    y: number;
+    /** 1 s'il regarde vers la droite, -1 vers la gauche. */
+    face: number;
+    aDisque: boolean;
+    /** Secondes avant d'armer le prochain lancer. */
+    recharge: number;
+    /** Secondes restantes de chaque pose ; 0 hors de la pose. */
+    armer: number;
+    lancer: number;
+    parer: number;
+    /** Progression de la matérialisation, de 0 à 1 ; 1 une fois debout. */
+    apparition: number;
+    /** Secondes restantes avant de réapparaître ; 0 s'il est là. */
+    absent: number;
+    /** Pas de côté en cours, et délai avant le suivant. */
+    pas: { de: number; vers: number; t: number } | null;
+    prochainPas: number;
+  };
+  type Disque = {
+    x: number;
+    y: number;
+    /** Direction, de norme 1. */
+    vx: number;
+    vy: number;
+    angle: number;
+    lanceur: Combattant;
+    vol: number;
+    rebonds: number;
+    retour: boolean;
+    sillage: Point[];
+  };
+
+  function lancer(racine: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+    const points = new Map(
+      [...racine.querySelectorAll<HTMLElement>('[data-points]')].map((el) => [el.dataset.points, el]),
+    );
+    const manche = racine.querySelector<HTMLElement>('[data-manche]');
+    const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const p: Pinceau = { ctx, couleurs: {}, jour: false };
+
+    let largeur = 0;
+    let hauteur = 0;
+    let dpr = 1;
+    /** Hauteur de la ligne électrisée : le milieu de l'arène. */
+    let ligne = 0;
+    let quadrillage: HTMLCanvasElement | null = null;
+
+    const nouveau = (nom: Combattant['nom'], teinte: Couleur, haut: boolean): Combattant => ({
+      nom,
+      teinte,
+      haut,
+      x: 0,
+      y: 0,
+      face: 1,
+      aDisque: true,
+      recharge: entre(0.6, 1.4),
+      armer: 0,
+      lancer: 0,
+      parer: 0,
+      apparition: 1,
+      absent: 0,
+      pas: null,
+      prochainPas: entre(2, 4),
+    });
+    const combattants = [nouveau('daemon', '--signal', true), nouveau('flynn', '--text', false)];
+    const scores: Record<Combattant['nom'], number> = { flynn: 0, daemon: 0 };
+    let numeroManche = 1;
+    let disques: Disque[] = [];
+    let effets = {
+      gerbes: [] as Gerbe[],
+      anneaux: [] as Anneau[],
+      voxels: [] as Voxel[],
+      fantomes: [] as Fantome[],
+    };
+    let impulsion = -100;
+    let pauseImpulsion = 0;
+
+    const adversaire = (c: Combattant) => (c === combattants[0] ? combattants[1] : combattants[0]);
+
+    // ---------- Arène ----------
+
+    /** Le quadrillage du sol, dessiné une fois hors écran puis recopié. */
+    const dessinerQuadrillage = () => {
+      if (!largeur) return;
+      quadrillage ??= document.createElement('canvas');
+      quadrillage.width = canvas.width;
+      quadrillage.height = canvas.height;
+      const q = quadrillage.getContext('2d');
+      if (!q) return;
+      q.setTransform(dpr, 0, 0, dpr, 0, 0);
+      q.clearRect(0, 0, largeur, hauteur);
+      q.strokeStyle = p.couleurs['--rule'];
+      q.lineWidth = 1;
+      q.beginPath();
+      const ox = (largeur % MAILLE) / 2;
+      const oy = (hauteur % MAILLE) / 2;
+      for (let x = ox; x <= largeur; x += MAILLE) {
+        q.moveTo(Math.round(x) + 0.5, 0);
+        q.lineTo(Math.round(x) + 0.5, hauteur);
+      }
+      for (let y = oy; y <= hauteur; y += MAILLE) {
+        q.moveTo(0, Math.round(y) + 0.5);
+        q.lineTo(largeur, Math.round(y) + 0.5);
+      }
+      q.stroke();
+    };
+
+    const lireCouleurs = () => {
+      const style = getComputedStyle(document.documentElement);
+      for (const nom of ['--text', '--signal', '--void', '--rule']) {
+        p.couleurs[nom] = style.getPropertyValue(nom).trim();
+      }
+      p.jour = document.documentElement.dataset.theme === 'clair';
+      dessinerQuadrillage();
+    };
+
+    /** Hauteur des pieds : chaque combattant centré dans sa moitié de
+     *  l'arène (sa silhouette va de 34 px au-dessus des pieds à 10 px
+     *  dessous, reflet de la plateforme compris). */
+    const piedsDe = (c: Combattant) => (c.haut ? ligne / 2 + 12 : ligne + (hauteur - ligne) / 2 + 12);
+
+    /** Pose le combattant dans sa moitié, loin de son adversaire si possible,
+     *  et lance sa matérialisation. */
+    const placer = (c: Combattant) => {
+      const autre = adversaire(c);
+      let x = entre(BORD, largeur - BORD);
+      for (let essai = 0; essai < 40; essai++) {
+        if (autre.absent > 0 || Math.abs(x - autre.x) >= ECART) break;
+        x = entre(BORD, largeur - BORD);
+      }
+      Object.assign(c, {
+        x,
+        y: piedsDe(c),
+        pas: null,
+        apparition: 0,
+        armer: 0,
+        lancer: 0,
+        parer: 0,
+        absent: 0,
+        aDisque: true,
+        recharge: entre(0.6, 1.2),
+      });
+    };
+
+    /** Mesure le canevas et y cale l'arène. Faux si le panneau est masqué. */
+    const dimensionner = () => {
+      const r = canvas.getBoundingClientRect();
+      largeur = r.width;
+      hauteur = r.height;
+      if (!largeur || !hauteur) return false;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(largeur * dpr);
+      canvas.height = Math.round(hauteur * dpr);
+      ligne = hauteur / 2;
+      disques = [];
+      for (const c of combattants) c.absent = 1;
+      for (const c of combattants) placer(c);
+      dessinerQuadrillage();
+      return true;
+    };
+
+    // ---------- Combat ----------
+
+    /** Le combattant se désagrège : sa silhouette part en tranches, des
+     *  voxels s'en échappent, et l'adversaire marque le point. */
+    const desagreger = (c: Combattant) => {
+      const { fantome, voxels } = desagregation(c);
+      effets.fantomes.push(fantome);
+      effets.voxels.push(...voxels);
+      c.absent = DESAGREGATION;
+      c.aDisque = false;
+      c.armer = 0;
+
+      const vainqueur = adversaire(c);
+      scores[vainqueur.nom]++;
+      const sortie = points.get(vainqueur.nom);
+      if (sortie) sortie.textContent = String(scores[vainqueur.nom]);
+      numeroManche++;
+      if (manche) manche.textContent = String(numeroManche);
+    };
+
+    const projeter = (c: Combattant) => {
+      const cible = adversaire(c);
+      const depart = { x: c.x + c.face * 13, y: c.y - MAIN };
+      const angle =
+        Math.atan2(cible.y - BUSTE - depart.y, cible.x - depart.x) + entre(-DISPERSION, DISPERSION);
+      disques.push({
+        ...depart,
+        vx: Math.cos(angle),
+        vy: Math.sin(angle),
+        angle: 0,
+        lanceur: c,
+        vol: 0,
+        rebonds: 0,
+        retour: false,
+        sillage: [],
+      });
+      c.aDisque = false;
+      c.lancer = LANCER;
+    };
+
+    const avancerCombattant = (c: Combattant, dt: number) => {
+      if (c.absent > 0) {
+        c.absent -= dt;
+        if (c.absent <= 0) placer(c);
+        return;
+      }
+      c.apparition = Math.min(1, c.apparition + dt / APPARITION);
+      c.lancer = Math.max(0, c.lancer - dt);
+      c.parer = Math.max(0, c.parer - dt);
+      const autre = adversaire(c);
+      if (autre.absent <= 0) c.face = autre.x >= c.x ? 1 : -1;
+
+      // Pas de côté : un glissé rapide, pour que le duel ne soit pas figé.
+      if (c.pas) {
+        c.pas.t = Math.min(1, c.pas.t + dt / 0.4);
+        const e = 1 - (1 - c.pas.t) ** 2;
+        c.x = c.pas.de + (c.pas.vers - c.pas.de) * e;
+        if (c.pas.t >= 1) c.pas = null;
+      } else if (c.armer <= 0 && (c.prochainPas -= dt) <= 0) {
+        c.prochainPas = entre(2.5, 4.5);
+        const vers = c.x + (Math.random() < 0.5 ? -1 : 1) * entre(40, 90);
+        if (vers >= BORD && vers <= largeur - BORD) c.pas = { de: c.x, vers, t: 0 };
+      }
+
+      // Armer, puis lancer : le disque monte au-dessus de l'épaule et
+      // s'illumine avant de partir.
+      if (c.armer > 0) {
+        c.armer -= dt;
+        if (c.armer <= 0) {
+          c.armer = 0;
+          if (autre.absent <= 0) projeter(c);
+        }
+      } else if (c.aDisque && c.apparition >= 1 && autre.absent <= 0 && !c.pas && (c.recharge -= dt) <= 0) {
+        c.armer = ARMER;
+      }
+    };
+
+    /** Fait voler le disque par petits pas, rebondir sur les bords de
+     *  l'arène — la ligne électrisée, elle, se franchit — et toucher
+     *  l'adversaire. Faux s'il a disparu. */
+    const avancerDisque = (d: Disque, dt: number) => {
+      d.angle += ROTATION * dt;
+      d.sillage.push({ x: d.x, y: d.y });
+      if (d.sillage.length > SILLAGE) d.sillage.shift();
+      const lanceur = d.lanceur;
+
+      if (d.retour) {
+        // Le lanceur n'est plus là pour le rattraper : le disque s'éteint.
+        if (lanceur.absent > 0) {
+          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte: lanceur.teinte });
+          return false;
+        }
+        // Retour en ligne droite vers la main, comme rappelé.
+        const mx = lanceur.x + lanceur.face * PRISE.x - d.x;
+        const my = lanceur.y - PRISE.y - d.y;
+        const distance = Math.hypot(mx, my);
+        if (distance < 10) {
+          lanceur.aDisque = true;
+          lanceur.recharge = entre(CADENCE, CADENCE * 2);
+          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte: lanceur.teinte });
+          return false;
+        }
+        const pas = Math.min(distance, VITESSE_RETOUR * dt);
+        d.x += (mx / distance) * pas;
+        d.y += (my / distance) * pas;
+        return true;
+      }
+
+      let reste = VITESSE_LANCER * dt;
+      while (reste > 0) {
+        const pas = Math.min(reste, 3);
+        reste -= pas;
+        const nx = d.x + d.vx * pas;
+        const ny = d.y + d.vy * pas;
+        let rebond = false;
+        if ((nx < 4 && d.vx < 0) || (nx > largeur - 4 && d.vx > 0)) {
+          d.vx = -d.vx;
+          rebond = true;
+        }
+        if ((ny < 4 && d.vy < 0) || (ny > hauteur - 4 && d.vy > 0)) {
+          d.vy = -d.vy;
+          rebond = true;
+        }
+        if (rebond) {
+          d.rebonds++;
+          effets.gerbes.push(...jaillir(d.x, d.y, lanceur.teinte, 5));
+        } else {
+          d.x = nx;
+          d.y = ny;
+        }
+      }
+
+      const cible = adversaire(lanceur);
+      if (
+        cible.absent <= 0 &&
+        cible.apparition >= 1 &&
+        Math.hypot(d.x - cible.x, d.y - (cible.y - BUSTE)) < PORTEE
+      ) {
+        if (Math.random() < PARADE) {
+          cible.parer = PARER;
+          cible.armer = 0;
+          effets.gerbes.push(...jaillir(d.x, d.y, cible.teinte, 9));
+        } else {
+          desagreger(cible);
+        }
+        d.retour = true;
+      }
+
+      d.vol += dt;
+      if (d.vol > VOL_MAX || d.rebonds > REBONDS_MAX) d.retour = true;
+      return true;
+    };
+
+    const avancer = (dt: number) => {
+      for (const c of combattants) avancerCombattant(c, dt);
+      disques = disques.filter((d) => avancerDisque(d, dt));
+      effets = vieillir(effets, dt);
+
+      // L'impulsion parcourt la ligne, puis attend avant de repartir.
+      if (pauseImpulsion > 0) pauseImpulsion -= dt;
+      else {
+        impulsion += IMPULSION * dt;
+        if (impulsion > largeur + 90) {
+          impulsion = -90;
+          pauseImpulsion = entre(0.8, 2.2);
+        }
+      }
+    };
+
+    // ---------- Dessin ----------
+
+    /** La ligne électrisée : faisceau d'un bord à l'autre, et une impulsion de
+     *  lumière qui la parcourt de temps en temps. */
+    const dessinerLigne = () => {
+      ctx.strokeStyle = p.couleurs['--signal'];
+      ctx.globalAlpha = 0.18;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(0, ligne);
+      ctx.lineTo(largeur, ligne);
+      ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (impulsion > -90 && impulsion < largeur + 90) {
+        const lumiere = vif(p, '--signal');
+        const degrade = ctx.createLinearGradient(impulsion - 80, 0, impulsion, 0);
+        degrade.addColorStop(0, transparent(lumiere));
+        degrade.addColorStop(1, lumiere);
+        ctx.strokeStyle = degrade;
+        ctx.globalAlpha = 0.9;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(impulsion - 80, ligne);
+        ctx.lineTo(impulsion, ligne);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const dessiner = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (quadrillage) ctx.drawImage(quadrillage, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dessinerLigne();
+      for (const f of effets.fantomes) dessinerFantome(p, f);
+      for (const c of combattants) {
+        if (c.absent > 0) continue;
+        dessinerCombattant(p, {
+          x: c.x,
+          y: c.y,
+          face: c.face,
+          teinte: c.teinte,
+          bras: c.parer > 0 ? 'parer' : c.lancer > 0 ? 'lancer' : c.armer > 0 ? 'armer' : 'garde',
+          disque: c.armer > 0 ? 'main' : c.aDisque ? 'dos' : null,
+          apparition: c.apparition,
+          bouclier: c.parer / PARER,
+          depuis: c.pas ? c.pas.de : null,
+        });
+      }
+      for (const d of disques) dessinerDisque(p, d.x, d.y, d.angle, d.lanceur.teinte, d.sillage);
+      dessinerEffets(p, effets);
+    };
+
+    // ---------- Cycle de vie ----------
+
+    let image = 0;
+    let precedent = 0;
+    let visible = false;
+
+    const boucle = (instant: number) => {
+      // Plafonné : au retour d'un onglet en arrière-plan, rien ne saute.
+      const dt = Math.min((instant - precedent) / 1000, 0.05);
+      precedent = instant;
+      avancer(dt);
+      dessiner();
+      image = requestAnimationFrame(boucle);
+    };
+
+    const arreter = () => {
+      cancelAnimationFrame(image);
+      image = 0;
+    };
+
+    const demarrer = () => {
+      if (image || !visible || mouvementReduit.matches || !largeur) return;
+      precedent = performance.now();
+      image = requestAnimationFrame(boucle);
+    };
+
+    /** Sans animation : le duel joué en silence le temps d'un premier lancer,
+     *  pour que l'image fixe montre un disque en vol. Le score revient à zéro. */
+    const imageFixe = () => {
+      for (let i = 0; i < 100; i++) avancer(1 / 60);
+      scores.flynn = 0;
+      scores.daemon = 0;
+      points.forEach((el) => (el.textContent = '0'));
+      numeroManche = 1;
+      if (manche) manche.textContent = '1';
+      dessiner();
+    };
+
+    const preparer = () => {
+      if (!dimensionner()) return;
+      if (mouvementReduit.matches) imageFixe();
+      else dessiner();
+    };
+
+    const relancer = () => {
+      arreter();
+      preparer();
+      demarrer();
+    };
+
+    lireCouleurs();
+    new MutationObserver(() => {
+      lireCouleurs();
+      if (!image && largeur) dessiner();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // Redimensionné, le duel reprend avec les combattants replacés (les
+    // scores restent).
+    new ResizeObserver(relancer).observe(canvas);
+
+    new IntersectionObserver(([entree]) => {
+      visible = entree.isIntersecting;
+      if (visible) demarrer();
+      else arreter();
+    }).observe(canvas);
+
+    mouvementReduit.addEventListener('change', relancer);
+  }
+
+  const racine = document.querySelector<HTMLElement>('.encart--disques');
+  const canvas = racine?.querySelector<HTMLCanvasElement>('.duel__arene');
+  const ctx = canvas?.getContext('2d');
+  if (racine && canvas && ctx) lancer(racine, canvas, ctx);
+</script>
+
+<style>
+  /* Hauteur fixe : l'arène se cale dessus, sa largeur suit la fenêtre. */
+  .duel__arene {
+    display: block;
+    width: 100%;
+    height: 13rem;
+  }
+
+  .duel__score {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.55rem 1.15rem;
+    border-top: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--dim);
+  }
+
+  /* Chaque score à la couleur de son combattant. */
+  .duel__score b {
+    font-weight: 500;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .duel__score .duel__daemon {
+    color: var(--signal);
+  }
+</style>

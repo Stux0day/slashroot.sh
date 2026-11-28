@@ -54,6 +54,101 @@ Un thème renseigne ces variables, dans ses deux variantes :
   le `@import` de `global.css` dessus. Les thèmes existants respectent le contraste WCAG AA (4.5:1) : vérifie
   `--signal` et `--dim` sur `--void` et sur `--panel`, dans les deux variantes.
 
+## 🖥️ Apparence de l'accueil
+
+Cinq réglages, chacun **une seule valeur** à changer dans [`src/data/site.ts`](src/data/site.ts). Le serveur de
+dev recharge la page tout seul.
+
+| Réglage           | Valeurs                                            | Par défaut | Ce que ça change                                |
+| :---------------- | :------------------------------------------------- | :--------- | :---------------------------------------------- |
+| `effetTitre`      | `'ombre'`, `'balayage'`                            | `'ombre'`  | l'effet du grand titre `{"_system engineer"}`   |
+| `dispositionHero` | `'base'`, `'superposee'`                           | `'base'`   | la disposition du haut de page, sur ordinateur  |
+| `fondHero`        | `'disques'`, `'aucun'`                             | `'disques'` | le duel joué dans le haut de page, sur ordinateur et tablette |
+| `panneauHero`     | `'disques'`, `'motos'`, `'supervision'`, `'horloge'`, `'aucun'` | `'aucun'` | l'encart sous la fenêtre `systemctl` |
+| `fondAnime`       | `'motos'`, `'aucun'`                               | `'motos'`  | le fond animé de l'accueil, sur téléphone       |
+
+### Passer le titre en balayage CRT
+
+Dans `src/data/site.ts`, remplace `'ombre'` par `'balayage'` :
+
+```ts
+export const effetTitre: 'ombre' | 'balayage' = 'balayage';
+```
+
+- `'ombre'` (ombre pixel) : chaque lettre est doublée d'une ombre franche, décalée d'un pixel, sans aucun flou.
+- `'balayage'` (balayage CRT) : des lignes sombres traversent les lettres, comme sur un vieil écran cathodique.
+
+Pour revenir à l'ombre pixel, remets `'ombre'`.
+
+### Passer le haut de page en fenêtres superposées
+
+Dans `src/data/site.ts`, remplace `'base'` par `'superposee'` (sans accent) :
+
+```ts
+export const dispositionHero: 'base' | 'superposee' = 'superposee';
+```
+
+- `'base'` : à gauche, l'intro, le titre et le journal qui défile ; à droite, la fenêtre `systemctl` et le bouton
+  « Télécharger le CV » sous elle.
+- `'superposee'` : à gauche, l'intro, le titre et le bouton du CV ; à droite, deux fenêtres l'une sur l'autre,
+  `systemctl` devant et le journal derrière, décalé vers la droite et le bas.
+
+Sous 1100 px de large (tablette, téléphone), tout s'empile. En `'base'`, le bouton du CV passe alors au-dessus de la
+fenêtre, pour rester visible sans défiler.
+
+Pour revenir à la disposition de base, remets `'base'`. Les styles correspondants sont dans
+`src/pages/index.astro` : classes `banniere__titre--ombre` et `--balayage`, `hero--base` et `hero--superposee`.
+
+### Le duel dans le haut de page
+
+Par défaut, un duel au disque lumineux se joue dans le haut de page lui-même, sur ordinateur et tablette :
+
+- le filet qui sépare le haut de page de la stack devient le sol de l'arène : électrisé, parcouru d'une impulsion de
+  lumière, au pied d'une grille en perspective, avec le score posé au milieu ;
+- `flynn` (à gauche, à l'encre du texte) et `daemon` (à droite, à la couleur d'accent) se tiennent sur ce sol, sous
+  le contenu ;
+- leurs disques filent au ras du sol ou partent en ricochet sur le titre, le journal, la fenêtre `systemctl` et le
+  bouton du CV, puis reviennent à leur lanceur. Le touché pare ou se désagrège, et le lanceur marque le point.
+
+Le duel se joue derrière le contenu : le texte reste lisible et le bouton cliquable. Il disparaît sur téléphone, où
+le fond animé (`fondAnime`) joue déjà. Si le système demande moins d'animations, il reste une image fixe.
+
+Pour l'arrêter, dans `src/data/site.ts`, remplace `'disques'` par `'aucun'` :
+
+```ts
+export const fondHero: 'disques' | 'aucun' = 'aucun';
+```
+
+Pour retrouver le duel en encart sous la fenêtre, comme avant : `fondHero` à `'aucun'` et `panneauHero` à
+`'disques'` (voir ci-dessous). Les deux réglages se combinent aussi : sous le duel du haut de page, un encart
+`'supervision'` ou `'horloge'` fait obstacle aux disques comme le reste du contenu.
+
+L'arène est dans `src/components/ArenaHero.astro` ; ses réglages fins (taille des combattants `ECHELLE`, rythme des
+lancers `CADENCE`, parade `PARADE`…) sont en tête de son script. Le dessin des combattants et des disques est partagé
+avec l'encart : `src/lib/duel.ts`.
+
+### Changer l'encart sous la fenêtre systemctl
+
+Dans `src/data/site.ts`, remplace `'aucun'` par `'disques'`, `'motos'`, `'supervision'` ou `'horloge'` :
+
+```ts
+export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'aucun' = 'supervision';
+```
+
+- `'disques'` : un duel au disque lumineux dans une arène quadrillée, de part et d'autre d'une ligne électrisée,
+  `daemon` en haut contre `flynn` en bas. Le disque rebondit sur les bords de l'arène et revient à son lanceur ; le
+  touché pare ou se désagrège, et le lanceur marque le point.
+- `'motos'` : un duel de motos de lumière dans une arène quadrillée, `flynn` contre `daemon`, avec le score et les
+  manches.
+- `'supervision'` : un moniteur façon `btop`, avec des courbes cpu, réseau et disque, une jauge de mémoire, la charge
+  et l'uptime. Les valeurs sont décoratives, pas mesurées.
+- `'horloge'` : l'horloge de `tmux clock-mode` à l'heure de Lille (`identite.fuseau`), avec la date et la barre d'état
+  de tmux.
+- `'aucun'` (par défaut) : pas d'encart, le duel se joue dans le haut de page (voir plus haut).
+
+L'encart s'affiche sur ordinateur et sur tablette, et disparaît sur téléphone, où le fond animé suffit. Chaque encart
+est un composant de `src/components/panneaux/`. Seul celui qui est choisi est chargé dans la page.
+
 ## 🖼️ Favicon
 
 Le dessin est dans [`public/favicon.svg`](public/favicon.svg) : une invite de terminal `>_`, chevron rouge et curseur
@@ -79,7 +174,7 @@ seule une nouvelle adresse leur fait prendre le nouveau.
 Les couleurs du favicon sont fixes (un favicon ne lit pas les variables CSS) : si tu changes de thème, change-les
 dans le SVG puis relance le script.
 
-Le logo de la barre du haut, à gauche de `flynnhub.system`, est ce même dessin : `Topbar.astro` lit
+Le logo de la barre du haut, à gauche de `slashroot.sh`, est ce même dessin : `Topbar.astro` lit
 `public/favicon.svg` au build et l'écrit dans la page. Il fait un tour complet à l'arrivée sur la page et un quart
 de tour au survol.
 

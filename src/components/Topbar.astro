@@ -7,7 +7,7 @@
 import { type CollectionEntry, getCollection } from 'astro:content';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { certifs, dossiers as dossiersDeclares, identite } from '../data/site';
+import { certifs, dossiers as dossiersDeclares, nomDuSite } from '../data/site';
 
 // Le logo est le dessin du favicon, lu au build et écrit dans la page : un seul
 // fichier pour l'onglet et la barre, et aucune image à télécharger — en <img>,
@@ -178,7 +178,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   {/* Logo décoratif (aria-hidden) : le nom du lien vient du texte qui suit. */}
   <a class="topbar__id" href="/">
     <span class="topbar__logo" set:html={logo} />
-    {identite.service}
+    {nomDuSite}
   </a>
 
   <nav class="topbar__dossiers" aria-label="Dossiers d'articles">
@@ -293,9 +293,9 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     font-size: 0.85rem;
   }
 
-  /* Identité en Rubik Glitch : lettres volontairement décalées. Illisible en
-     dessous d'environ 1rem, d'où le plancher du clamp. La casse d'origine est
-     conservée — « Flynnhub.system » est un nom de domaine, le passer en
+  /* Nom du site en Rubik Glitch : lettres volontairement décalées. Illisible
+     en dessous d'environ 1rem, d'où le plancher du clamp. La casse d'origine
+     est conservée — « slashroot.sh » est un nom de domaine, le passer en
      capitales comme le reste de la barre lui ferait perdre cette lecture. */
   /* Le logo précède le nom et remplace l'ancien rond rouge. justify-self:
      start limite la zone cliquable au logo et au nom, au lieu de tout le tiers

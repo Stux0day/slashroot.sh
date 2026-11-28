@@ -141,6 +141,11 @@ a {
   color: var(--signal);
 }
 
+/* `normal` et non `pre-wrap` sur le bloc : dans le balisage, chaque ligne
+   (.ln) est un bloc suivi d'un retour à la ligne. Conservé, ce retour formait
+   une ligne vide entre deux blocs — l'interligne paraissait doublé, et une
+   ligne conditionnelle absente (« Updated » d'un article) en laissait deux.
+   Les espaces qui calent les étiquettes sont gardés par .ln (plus bas). */
 .unit__sortie {
   margin: 0;
   padding: 1.25rem 1rem;
@@ -148,8 +153,16 @@ a {
   font-size: 0.78rem;
   line-height: 1.85;
   color: var(--dim);
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Retrait négatif, comme la variante resserrée : les étiquettes de l'accueil
+   s'alignent sur 12 caractères (« ␣␣␣Location: »), donc une valeur qui passe à
+   la ligne reprend sous la colonne des valeurs. */
+.unit:not(.unit--compact) .ln {
+  padding-left: 13ch;
+  text-indent: -13ch;
 }
 
 /* Variante resserrée, pour l'en-tête des articles : mêmes couleurs, mais
@@ -199,9 +212,11 @@ a {
   animation: pouls 2.6s ease-in-out infinite;
 }
 
-/* Révélation séquentielle : les lignes arrivent comme un log */
+/* Révélation séquentielle : les lignes arrivent comme un log.
+   pre-wrap garde les espaces de calage des étiquettes (« ␣␣␣␣␣Loaded: »). */
 .ln {
   display: block;
+  white-space: pre-wrap;
   opacity: 0;
   animation: apparait 0.4s ease forwards;
 }

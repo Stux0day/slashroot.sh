@@ -1,0 +1,248 @@
+---
+// Panneau « supervision » de l'accueil, sous la fenêtre systemctl (voir
+// src/components/PanneauHero.astro) : un moniteur façon btop — courbes du
+// processeur, du réseau et du disque, jauge de mémoire, charge et uptime — qui
+// défile en direct. Clin d'œil à l'observabilité (Zabbix, Telegraf, InfluxDB) :
+// les valeurs sont décoratives, tirées au hasard, pas mesurées.
+//
+// Les courbes sont des barres SVG plutôt que les caractères ▁▂▃ d'un vrai
+// terminal : IBM Plex Mono ne les dessine pas, et la police de secours les
+// écrasait au pied de la ligne.
+//
+// Purement décoratif (aria-hidden). Le défilement s'arrête quand le panneau
+// sort de l'écran, et n'a pas lieu si le système demande moins d'animations :
+// les courbes restent alors celles écrites au build.
+import { identite } from '../../data/site';
+
+/** Barres par courbe. */
+const BARRES = 48;
+const uptime = `${new Date().getFullYear() - Number(identite.depuis)} ans`;
+
+/** Courbe initiale, écrite au build : une onde, différente pour chaque série,
+ *  pour que le panneau soit complet sans JavaScript. Hauteurs de 0 à 10. */
+const onde = (phase: number, base: number, ampleur: number) =>
+  Array.from({ length: BARRES }, (_, i) => {
+    const h = base + ampleur * Math.sin(i / 3.2 + phase) + (ampleur / 2) * Math.sin(i / 1.3 + phase * 2);
+    return Math.round(Math.max(0.4, Math.min(10, h)) * 100) / 100;
+  });
+
+/** Une ligne du moniteur : une courbe, ou la jauge de mémoire. */
+type Ligne =
+  | { type: 'courbe'; cle: string; teinte: string; hauteurs: number[]; valeur: string }
+  | { type: 'jauge'; cle: string; pourcentage: number; valeur: string };
+
+const lignes: Ligne[] = [
+  { type: 'courbe', cle: 'cpu', teinte: 'signal', hauteurs: onde(0, 3.2, 1.8), valeur: '23 %' },
+  { type: 'jauge', cle: 'mem', pourcentage: 71, valeur: '71 %' },
+  { type: 'courbe', cle: 'net', teinte: 'texte', hauteurs: onde(1.7, 1.6, 1.4), valeur: '1,2 Mb/s' },
+  { type: 'courbe', cle: 'disk', teinte: 'dim', hauteurs: onde(3.1, 0.8, 0.6), valeur: '3 %' },
+];
+---
+
+<div class="unit encart encart--supervision" aria-hidden="true" data-fond="bloc">
+  <div class="unit__barre"><span class="unit__prompt">$</span> btop</div>
+  <div class="supervision__corps">
+    {
+      lignes.map((l) => (
+        <div class="supervision__ligne">
+          <span class="supervision__libelle">{l.cle}</span>
+          {l.type === 'jauge' ? (
+            <span class="supervision__jauge">
+              <span data-jauge style={`width: ${l.pourcentage}%`} />
+            </span>
+          ) : (
+            <svg
+              class:list={['supervision__courbe', `supervision__courbe--${l.teinte}`]}
+              viewBox={`0 0 ${BARRES} 10`}
+              preserveAspectRatio="none"
+              data-courbe={l.cle}
+            >
+              {l.hauteurs.map((h, i) => (
+                <rect x={i + 0.15} width="0.7" y={10 - h} height={h} />
+              ))}
+            </svg>
+          )}
+          <span class="supervision__valeur" data-valeur={l.cle}>
+            {l.valeur}
+          </span>
+        </div>
+      ))
+    }
+    <p class="supervision__pied">
+      <span>load average: <b data-charge>0.42 0.38 0.31</b></span>
+      <span>uptime: <b>{uptime}</b></span>
+    </p>
+  </div>
+</div>
+
+<script>
+  /** Millisecondes entre deux relevés. */
+  const RELEVE = 900;
+
+  const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+  const virgule = (v: number) => v.toFixed(1).replace('.', ',');
+
+  function lancer(racine: HTMLElement) {
+    const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sortie = (cle: string) => racine.querySelector<HTMLElement>(`[data-valeur="${cle}"]`);
+    const courbes = new Map(
+      [...racine.querySelectorAll<SVGSVGElement>('[data-courbe]')].map((svg) => {
+        const barres = [...svg.querySelectorAll('rect')];
+        return [
+          svg.dataset.courbe ?? '',
+          { barres, hauteurs: barres.map((r) => Number(r.getAttribute('height'))) },
+        ];
+      }),
+    );
+    const jauge = racine.querySelector<HTMLElement>('[data-jauge]');
+    const charge = racine.querySelector<HTMLElement>('[data-charge]');
+
+    // État des séries : une marche au hasard pour le processeur et la mémoire,
+    // des pointes isolées pour le réseau et le disque.
+    let cpu = 23;
+    let mem = 71;
+    const moyennes = [0.42, 0.38, 0.31];
+
+    /** Pousse une nouvelle hauteur (0 à 10) au bout de la courbe. */
+    const pousser = (cle: string, h: number) => {
+      const c = courbes.get(cle);
+      if (!c) return;
+      c.hauteurs.shift();
+      c.hauteurs.push(h);
+      c.barres.forEach((r, i) => {
+        r.setAttribute('y', String(10 - c.hauteurs[i]));
+        r.setAttribute('height', String(c.hauteurs[i]));
+      });
+    };
+
+    const releve = () => {
+      cpu = borner(cpu + (Math.random() - 0.5) * 14, 4, 92);
+      pousser('cpu', cpu / 10);
+      const sortieCpu = sortie('cpu');
+      if (sortieCpu) sortieCpu.textContent = `${Math.round(cpu)} %`;
+
+      const net = Math.random() < 0.18 ? 4 + Math.random() * 5.5 : 0.3 + Math.random() * 1.4;
+      pousser('net', net);
+      const sortieNet = sortie('net');
+      if (sortieNet) sortieNet.textContent = `${virgule(net * 0.45)} Mb/s`;
+
+      const disk = Math.random() < 0.1 ? 2 + Math.random() * 5 : 0.2 + Math.random() * 0.6;
+      pousser('disk', disk);
+      const sortieDisk = sortie('disk');
+      if (sortieDisk) sortieDisk.textContent = `${Math.round(disk * 4)} %`;
+
+      mem = borner(mem + (Math.random() - 0.5) * 2.5, 55, 88);
+      if (jauge) jauge.style.width = `${mem.toFixed(1)}%`;
+      const sortieMem = sortie('mem');
+      if (sortieMem) sortieMem.textContent = `${Math.round(mem)} %`;
+
+      // Charge sur 1, 5 et 15 minutes : trois moyennes de plus en plus lentes.
+      [0.25, 0.08, 0.03].forEach((poids, i) => {
+        moyennes[i] = moyennes[i] * (1 - poids) + (cpu / 40) * poids;
+      });
+      if (charge) charge.textContent = moyennes.map((m) => m.toFixed(2)).join(' ');
+    };
+
+    let minuterie = 0;
+    let visible = false;
+    const synchroniser = () => {
+      const actif = visible && !mouvementReduit.matches;
+      if (actif && !minuterie) minuterie = window.setInterval(releve, RELEVE);
+      if (!actif && minuterie) {
+        clearInterval(minuterie);
+        minuterie = 0;
+      }
+    };
+    new IntersectionObserver(([entree]) => {
+      visible = entree.isIntersecting;
+      synchroniser();
+    }).observe(racine);
+    mouvementReduit.addEventListener('change', synchroniser);
+  }
+
+  const racine = document.querySelector<HTMLElement>('.encart--supervision');
+  if (racine) lancer(racine);
+</script>
+
+<style>
+  .supervision__corps {
+    padding: 1rem 1.15rem 0.9rem;
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+    color: var(--dim);
+  }
+
+  /* Trois colonnes : nom de la série, courbe, valeur alignée à droite. */
+  .supervision__ligne {
+    display: grid;
+    grid-template-columns: 4ch minmax(0, 1fr) 9ch;
+    gap: 1.2ch;
+    align-items: center;
+    line-height: 2;
+  }
+
+  .supervision__libelle {
+    color: var(--text);
+  }
+
+  .supervision__courbe {
+    display: block;
+    width: 100%;
+    height: 1.15em;
+  }
+
+  .supervision__courbe rect {
+    fill: currentColor;
+  }
+
+  .supervision__courbe--signal {
+    color: var(--signal);
+  }
+
+  .supervision__courbe--texte {
+    color: var(--text);
+  }
+
+  .supervision__courbe--dim {
+    color: var(--dim);
+  }
+
+  /* Jauge de mémoire : occupé en vert « état OK », libre en filet. */
+  .supervision__jauge {
+    display: block;
+    height: 0.6em;
+    background: var(--rule);
+  }
+
+  .supervision__jauge span {
+    display: block;
+    height: 100%;
+    background: var(--live);
+    transition: width 0.6s ease;
+  }
+
+  .supervision__valeur {
+    color: var(--text);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .supervision__pied {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.7rem 0 0;
+  }
+
+  .supervision__pied b {
+    font-weight: 400;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .supervision__jauge span {
+      transition: none;
+    }
+  }
+</style>
