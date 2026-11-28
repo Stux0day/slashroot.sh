@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ArenaHero from '../components/ArenaHero.astro';
+import ArenaTron from '../components/ArenaTron.astro';
 import Bruit from '../components/Bruit.astro';
 import Fond from '../components/Fond.astro';
 import Footer from '../components/Footer.astro';
@@ -125,18 +126,21 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
            hero--sobre : un fond animé tourne déjà, la ligne qui ferme le hero
            reste un filet ordinaire (voir le style sur téléphone).
            hero--arene : le duel au disque se joue dans le hero (fondHero),
-           sur ordinateur et tablette. -->
+           sur ordinateur et tablette ; hero--tron lui creuse un sol plus
+           profond. -->
       <section
         class:list={[
           'hero',
           `hero--${dispositionHero}`,
           fondAnime !== 'aucun' && 'hero--sobre',
           fondHero !== 'aucun' && 'hero--arene',
+          fondHero === 'tron' && 'hero--tron',
         ]}
         data-fond-filet
       >
         {/* L'arène : un canevas derrière le contenu, et le score posé sur le
             filet du bas. En position absolue, hors de la grille du hero. */}
+        {fondHero === 'tron' && <ArenaTron />}
         {fondHero === 'disques' && <ArenaHero />}
 
         <header class="hero__entete">
@@ -517,6 +521,13 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         .hero--arene {
           position: relative;
           isolation: isolate;
+        }
+
+        /* Arène « tron » : 2rem de plus sous le contenu, pour un sol assez
+           profond où courir et sauter. Le hero tient encore dans un écran
+           de 1280 × 720. */
+        .hero--tron {
+          padding-bottom: calc(clamp(3.5rem, 9vw, 7rem) + 2rem);
         }
       }
 

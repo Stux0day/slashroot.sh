@@ -30,6 +30,22 @@
   --rail: 10rem;
 }
 
+/* Couleurs des deux combattants de l'arène « tron » (ArenaTron.astro) : bleu
+   pour flynn, orange pour daemon, quel que soit le thème. C'est le duel qui
+   porte ces couleurs, pas le site : seule exception à la règle qui veut que
+   toute couleur vienne du thème. De jour, assombries pour tenir 4.5:1 sur
+   le fond (le score les affiche en texte). */
+:root,
+:root[data-theme='sombre'] {
+  --duel-bleu: #00e5ff;
+  --duel-orange: #ff6e00;
+}
+
+:root[data-theme='clair'] {
+  --duel-bleu: #0b6b7e;
+  --duel-orange: #a84c00;
+}
+
 *,
 *::before,
 *::after {

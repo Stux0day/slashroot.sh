@@ -33,7 +33,9 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 - Chaque thème définit les mêmes variables en sombre (`:root, :root[data-theme='sombre']`) et en clair
   (`:root[data-theme='clair']`) : `--void`, `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`,
   `--voile`. Un nouveau thème doit toutes les définir, dans les deux variantes, avec un contraste WCAG AA (4.5:1).
-- Dans les composants, utiliser ces variables, jamais une couleur en dur.
+- Dans les composants, utiliser ces variables, jamais une couleur en dur. Seule exception, voulue : `--duel-bleu`
+  et `--duel-orange`, en tête de `global.css`, les couleurs des combattants de l'arène « tron », fixes quel que soit
+  le thème.
 - « Changer la couleur du site » = changer l'`@import` ; « retoucher une teinte » = éditer le fichier du thème actif.
 - Le tableau complet (teintes, valeurs d'accent) est dans le README, section « Couleurs du site ». Garder le README,
   ce fichier et le commentaire en tête de `global.css` à jour quand on ajoute ou renomme un thème.

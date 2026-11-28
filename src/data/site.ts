@@ -63,14 +63,32 @@ export const dispositionHero: 'base' | 'superposee' = 'base';
 /** Fond animé du hero de l'accueil, sur ordinateur et tablette (sur
  *  téléphone, c'est `fondAnime` qui joue). Une seule valeur à changer (voir
  *  le README, « Apparence de l'accueil ») :
- *    'disques'  duel au disque lumineux joué dans le hero lui-même : le filet
- *               qui le sépare de la stack devient le sol de l'arène, où se
- *               tiennent les deux combattants, et leurs disques ricochent sur
- *               le titre, le journal, la fenêtre et le bouton ;
+ *    'tron'     duel au disque repensé de zéro (ArenaTron.astro) : un sol
+ *               profond en perspective jusqu'à un horizon lumineux, des
+ *               combattants en combinaison noire parcourue de lumière, aux
+ *               couleurs opposées, qui courent, lancent, sautent, parent, se
+ *               désagrègent en éclats et se reconstruisent ;
+ *    'disques'  le premier duel (celui de la version 1.0) : le filet qui
+ *               sépare le hero de la stack devient le sol de l'arène, dans le
+ *               style choisi par `styleArene` ci-dessous ;
  *    'aucun'    pas de duel : le hero reste immobile.
- *  Le duel existe aussi en encart sous la fenêtre (`panneauHero` ci-dessous) :
- *  pour revenir à l'encart, mettre ici 'aucun' et 'disques' là-bas. */
-export const fondHero: 'disques' | 'aucun' = 'disques';
+ *  Les deux duels font ricocher leurs disques sur le titre, le journal, la
+ *  fenêtre et le bouton. Le duel existe aussi en encart sous la fenêtre
+ *  (`panneauHero`) : pour y revenir, mettre ici 'aucun' et 'disques'
+ *  là-bas. */
+export const fondHero: 'tron' | 'disques' | 'aucun' = 'tron';
+
+/** Style du duel joué dans le hero (avec `fondHero = 'disques'`). Une seule
+ *  valeur à changer (voir le README, « Apparence de l'accueil ») :
+ *    'classique'  silhouettes à liserés de néon : les combattants de la
+ *                 version 1.0 ;
+ *    'neon'       combinaisons sombres cernées de néon, en garde, aux gestes
+ *                 fluides ; leur lumière éclaire le sol, la grille se teinte
+ *                 de l'accent, le sol s'illumine et le score s'anime à chaque
+ *                 point ;
+ *    'pixel'      la même scène en gros pixels, tramée comme sur une vieille
+ *                 console, avec le score dans la police pixel du titre. */
+export const styleArene: 'classique' | 'neon' | 'pixel' = 'neon';
 
 /** Panneau ajouté sous la fenêtre systemctl de l'accueil, sur ordinateur et
  *  tablette (sur téléphone, il est masqué : le fond animé y suffit). Une

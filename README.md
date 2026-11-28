@@ -7,7 +7,12 @@ le `@import` en tête de [`src/styles/global.css`](src/styles/global.css).
 @import './themes/rouge.css';
 ```
 
-Remplace `rouge` par le nom d'un des thèmes du tableau ci-dessous. Le serveur de dev recharge la page tout seul.
+Remplace `rouge` (le thème actif) par le nom d'un des thèmes du tableau ci-dessous. Le serveur de dev recharge la
+page tout seul.
+
+Seule exception : les deux combattants de l'arène « tron » gardent leurs couleurs quel que soit le thème, bleu pour
+`flynn`, orange pour `daemon`. Elles se retouchent dans les variables `--duel-bleu` et `--duel-orange`, en tête de
+`global.css`, en sombre et en clair.
 
 Cette ligne doit rester la **première règle** du fichier : la norme CSS ignore un `@import` placé après d'autres
 règles. Les composants utilisent les variables du thème. Seule exception : `src/pages/blog/index.astro` utilise encore
@@ -56,14 +61,15 @@ Un thème renseigne ces variables, dans ses deux variantes :
 
 ## 🖥️ Apparence de l'accueil
 
-Cinq réglages, chacun **une seule valeur** à changer dans [`src/data/site.ts`](src/data/site.ts). Le serveur de
+Six réglages, chacun **une seule valeur** à changer dans [`src/data/site.ts`](src/data/site.ts). Le serveur de
 dev recharge la page tout seul.
 
 | Réglage           | Valeurs                                            | Par défaut | Ce que ça change                                |
 | :---------------- | :------------------------------------------------- | :--------- | :---------------------------------------------- |
 | `effetTitre`      | `'ombre'`, `'balayage'`                            | `'ombre'`  | l'effet du grand titre `{"_system engineer"}`   |
 | `dispositionHero` | `'base'`, `'superposee'`                           | `'base'`   | la disposition du haut de page, sur ordinateur  |
-| `fondHero`        | `'disques'`, `'aucun'`                             | `'disques'` | le duel joué dans le haut de page, sur ordinateur et tablette |
+| `fondHero`        | `'tron'`, `'disques'`, `'aucun'`                   | `'tron'`   | le duel joué dans le haut de page, sur ordinateur et tablette |
+| `styleArene`      | `'classique'`, `'neon'`, `'pixel'`                 | `'neon'`   | le style du duel `'disques'`                    |
 | `panneauHero`     | `'disques'`, `'motos'`, `'supervision'`, `'horloge'`, `'aucun'` | `'aucun'` | l'encart sous la fenêtre `systemctl` |
 | `fondAnime`       | `'motos'`, `'aucun'`                               | `'motos'`  | le fond animé de l'accueil, sur téléphone       |
 
@@ -101,31 +107,57 @@ Pour revenir à la disposition de base, remets `'base'`. Les styles correspondan
 
 ### Le duel dans le haut de page
 
-Par défaut, un duel au disque lumineux se joue dans le haut de page lui-même, sur ordinateur et tablette :
-
-- le filet qui sépare le haut de page de la stack devient le sol de l'arène : électrisé, parcouru d'une impulsion de
-  lumière, au pied d'une grille en perspective, avec le score posé au milieu ;
-- `flynn` (à gauche, à l'encre du texte) et `daemon` (à droite, à la couleur d'accent) se tiennent sur ce sol, sous
-  le contenu ;
-- leurs disques filent au ras du sol ou partent en ricochet sur le titre, le journal, la fenêtre `systemctl` et le
-  bouton du CV, puis reviennent à leur lanceur. Le touché pare ou se désagrège, et le lanceur marque le point.
-
-Le duel se joue derrière le contenu : le texte reste lisible et le bouton cliquable. Il disparaît sur téléphone, où
-le fond animé (`fondAnime`) joue déjà. Si le système demande moins d'animations, il reste une image fixe.
-
-Pour l'arrêter, dans `src/data/site.ts`, remplace `'disques'` par `'aucun'` :
+Un duel au disque lumineux se joue dans le haut de page lui-même, sur ordinateur et tablette. Deux arènes au choix,
+dans `src/data/site.ts` :
 
 ```ts
-export const fondHero: 'disques' | 'aucun' = 'aucun';
+export const fondHero: 'tron' | 'disques' | 'aucun' = 'disques';
 ```
 
-Pour retrouver le duel en encart sous la fenêtre, comme avant : `fondHero` à `'aucun'` et `panneauHero` à
-`'disques'` (voir ci-dessous). Les deux réglages se combinent aussi : sous le duel du haut de page, un encart
-`'supervision'` ou `'horloge'` fait obstacle aux disques comme le reste du contenu.
+- `'tron'` (par défaut) : une arène repensée de zéro (`src/components/ArenaTron.astro`, dessin dans
+  `src/lib/tron.ts`).
+  - Le sol est une grille en perspective qui s'étend sous le contenu jusqu'à un horizon lumineux. Son bord avant est
+    le filet qui sépare le haut de page de la stack, avec le score au milieu, dans un bandeau.
+  - `flynn`, à la couleur d'accent du thème, et `daemon`, à la couleur opposée (l'orange face au cyan du thème
+    `tron`), portent des combinaisons noires parcourues de lumière et se reflètent dans le sol.
+  - Ils courent d'un point à l'autre, arment, lancent, sautent par-dessus un disque bas ou parent un disque haut. Les
+    disques ricochent sur le titre, le journal, la fenêtre `systemctl` et le bouton du CV, s'entrechoquent, puis
+    reviennent à leur lanceur.
+  - Touché, on se désagrège en éclats de lumière, l'horizon s'allume à la couleur du vainqueur, puis le vaincu se
+    reconstruit depuis le sol dans une colonne de lumière.
+  - Le haut de page gagne 2rem de hauteur, pour un sol assez profond.
+- `'disques'` : le premier duel, celui de la version 1.0. Le filet devient le sol, les combattants s'y tiennent, dans
+  le style choisi par `styleArene` (voir plus bas).
+- `'aucun'` : pas de duel.
 
-L'arène est dans `src/components/ArenaHero.astro` ; ses réglages fins (taille des combattants `ECHELLE`, rythme des
-lancers `CADENCE`, parade `PARADE`…) sont en tête de son script. Le dessin des combattants et des disques est partagé
-avec l'encart : `src/lib/duel.ts`.
+Les deux duels se jouent derrière le contenu : le texte reste lisible et le bouton cliquable. Ils disparaissent sur
+téléphone, où le fond animé (`fondAnime`) joue déjà. Si le système demande moins d'animations, il reste une image
+fixe.
+
+Pour retrouver le duel en encart sous la fenêtre : `fondHero` à `'aucun'` et `panneauHero` à `'disques'` (voir
+ci-dessous). Les réglages se combinent aussi : sous un duel du haut de page, un encart `'supervision'` ou `'horloge'`
+fait obstacle aux disques comme le reste du contenu.
+
+Les réglages fins (taille, rythme des lancers, sauts, parades…) sont en tête du script de `ArenaTron.astro` pour
+l'arène `'tron'`, de `ArenaHero.astro` pour l'arène `'disques'`. Le dessin de cette dernière est partagé avec
+l'encart : `src/lib/duel.ts`.
+
+### Changer le style du duel `'disques'`
+
+Pour l'arène `'disques'` seulement (`fondHero = 'disques'`). Dans `src/data/site.ts`, remplace `'neon'` par
+`'classique'` ou `'pixel'` :
+
+```ts
+export const styleArene: 'classique' | 'neon' | 'pixel' = 'classique';
+```
+
+- `'classique'` : les silhouettes à liserés de néon de la version 1.0.
+- `'neon'` (par défaut) : des combinaisons sombres cernées de néon, en garde, aux gestes fluides : les bras passent
+  d'une pose à l'autre, le buste se penche au lancer, la garde respire. Leur lumière éclaire le sol et la grille se
+  teinte de la couleur d'accent. À chaque point, le sol s'illumine à la couleur du vainqueur et son score grossit un
+  instant.
+- `'pixel'` : la même scène en gros pixels de 3 px, tramée comme sur une vieille console, avec le score dans la
+  police pixel du titre.
 
 ### Changer l'encart sous la fenêtre systemctl
 
