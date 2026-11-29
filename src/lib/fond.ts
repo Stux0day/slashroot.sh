@@ -243,13 +243,14 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
   demarrer();
 }
 
-/** La même couleur, totalement transparente : l'extrémité d'un dégradé qui
- *  s'éteint sans virer au noir. Les couleurs du thème sont en #rrggbb. */
-export function transparent(couleur: string) {
+/** Conserve la teinte du thème (#rrggbb) jusqu'au bout d'un dégradé. */
+export function avecOpacite(couleur: string, alpha: number) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(couleur);
   if (!m) return 'rgba(0, 0, 0, 0)';
-  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, 0)`;
+  return `rgba(${parseInt(m[1], 16)}, ${parseInt(m[2], 16)}, ${parseInt(m[3], 16)}, ${alpha})`;
 }
+
+export const transparent = (couleur: string) => avecOpacite(couleur, 0);
 
 /** Étincelle de contact : un anneau qui s'élargit et s'éteint. `p` va de 0
  *  à 1 sur la vie de l'étincelle. Rend la zone touchée. */

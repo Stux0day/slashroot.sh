@@ -1,0 +1,203 @@
+---
+interface Props {
+  sections: string[];
+  dossiers: { id: string; libelle: string; totalDossier: number }[];
+}
+
+const { sections, dossiers } = Astro.props;
+const chemin = Astro.url.pathname.replace(/\/?$/, '/');
+---
+
+<details class="menu-mobile">
+  <summary aria-controls="index-mobile">
+    Menu
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path class="icone-menu" d="M1 5h14M5 11h10" />
+      <path class="icone-fermer" d="m3 3 10 10M3 13 13 3" />
+    </svg>
+  </summary>
+  <div class="index-mobile" id="index-mobile">
+    <p class="rubrique">Accueil</p>
+    <div class="sections">
+      {sections.map((section) => (
+        <a href={`/#${section}`}><span aria-hidden="true">#</span>{section}</a>
+      ))}
+    </div>
+    <div class="entete-dossiers">
+      <p class="rubrique">Dossiers d’articles</p>
+      <a href="/blog/" aria-label="Voir tous les articles" aria-current={chemin === '/blog/' ? 'page' : undefined}>Tout voir</a>
+    </div>
+    <ul>
+      {dossiers.filter((d) => d.totalDossier > 0).map(({ id, libelle, totalDossier }) => {
+        const href = `/blog/${id}/`;
+        return (
+          <li>
+            <a href={href} aria-current={chemin === href ? 'page' : chemin.startsWith(href) ? 'location' : undefined}>
+              <svg aria-hidden="true" width="18" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.25">
+                <path d="M1.5 3h5l1.75 2H16.5v8H1.5z" stroke-linejoin="round" />
+              </svg>
+              <span>{libelle.replace(/^_/, '')}</span>
+              <small>{totalDossier} article{totalDossier > 1 ? 's' : ''}</small>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</details>
+
+<style>
+  .menu-mobile {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .menu-mobile {
+      display: block;
+      font-family: var(--mono);
+      -webkit-tap-highlight-color: color-mix(in srgb, var(--signal) 14%, transparent);
+    }
+
+    summary {
+      display: flex;
+      min-height: 2.75rem;
+      align-items: center;
+      gap: min(0.5rem, 2vw);
+      padding-inline: min(0.65rem, 3vw);
+      border: 1px solid var(--rule);
+      border-radius: 0.25rem;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.875rem;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    summary::-webkit-details-marker,
+    .icone-fermer,
+    [open] .icone-menu {
+      display: none;
+    }
+
+    [open] .icone-fermer {
+      display: inline;
+    }
+
+    [open] summary {
+      border-color: var(--dim);
+    }
+
+    /* La barre collante ancre le panneau. Seul l'index défile s'il dépasse
+       l'espace restant sous la barre, y compris quand le texte est agrandi. */
+    .index-mobile {
+      position: absolute;
+      inset: 100% 0 auto;
+      max-height: calc(100dvh - 100%);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 1rem var(--marge) max(1rem, env(safe-area-inset-bottom));
+      border-bottom: 1px solid var(--rule);
+      background: var(--panel);
+    }
+
+    .rubrique {
+      margin: 0;
+      color: var(--dim);
+      font-size: 0.8125rem;
+    }
+
+    .index-mobile a {
+      display: flex;
+      align-items: center;
+      min-height: 2.75rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .sections {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-block: 0.5rem 0.85rem;
+    }
+
+    .sections a {
+      flex: 1 1 5rem;
+      justify-content: center;
+      gap: 0.35ch;
+      background: var(--void);
+      font-size: 0.9375rem;
+      text-transform: capitalize;
+    }
+
+    .sections span,
+    .entete-dossiers a {
+      color: var(--signal);
+    }
+
+    .entete-dossiers {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .entete-dossiers a,
+    small {
+      font-size: 0.8125rem;
+    }
+
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li + li {
+      border-top: 1px solid var(--rule);
+    }
+
+    li a {
+      gap: 0.8rem;
+      padding-block: 0.35rem;
+      font-size: 0.9375rem;
+      overflow-wrap: anywhere;
+    }
+
+    li svg,
+    small {
+      flex: none;
+      color: var(--dim);
+    }
+
+    small {
+      margin-inline-start: auto;
+    }
+
+    .index-mobile a:is(:active, :focus-visible, [aria-current]),
+    .index-mobile [aria-current] svg {
+      color: var(--signal);
+    }
+  }
+</style>
+
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>('.menu-mobile');
+  if (menu) {
+    const fermer = () => { menu.open = false; };
+    document.addEventListener('click', ({ target }) => {
+      if (menu.open && target instanceof Element && (!menu.contains(target) || target.closest('a'))) fermer();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (menu.open && event.key === 'Escape') {
+        fermer();
+        menu.querySelector('summary')?.focus({ preventScroll: true });
+      }
+    });
+    menu.addEventListener('focusout', ({ relatedTarget }) => {
+      if (relatedTarget instanceof Node && !menu.contains(relatedTarget)) fermer();
+    });
+    matchMedia('(max-width: 640px)').addEventListener('change', fermer);
+    window.addEventListener('hashchange', fermer);
+  }
+</script>

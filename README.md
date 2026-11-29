@@ -65,7 +65,7 @@ dev recharge la page tout seul.
 | `dispositionHero` | `'base'`, `'superposee'`                           | `'base'`   | la disposition du haut de page, sur ordinateur  |
 | `fondHero`        | `'disques'`, `'aucun'`                             | `'disques'` | le duel joué dans le haut de page, sur ordinateur et tablette |
 | `panneauHero`     | `'disques'`, `'motos'`, `'supervision'`, `'horloge'`, `'aucun'` | `'aucun'` | l'encart sous la fenêtre `systemctl` |
-| `fondAnime`       | `'motos'`, `'aucun'`                               | `'motos'`  | le fond animé de l'accueil, sur téléphone       |
+| `fondAnime`       | `'motos'`, `'aucun'`                               | `'aucun'`  | le fond animé de l'accueil, sur téléphone       |
 
 ### Passer le titre en balayage CRT
 
@@ -88,13 +88,17 @@ Dans `src/data/site.ts`, remplace `'base'` par `'superposee'` (sans accent) :
 export const dispositionHero: 'base' | 'superposee' = 'superposee';
 ```
 
-- `'base'` : à gauche, l'intro, le titre et le journal qui défile ; à droite, la fenêtre `systemctl` et le bouton
-  « Télécharger le CV » sous elle.
+- `'base'` : à gauche, l'accroche, le titre et le journal ; à droite, le panorama ASCII de Coney Island et la fiche
+  `systemctl`. « Télécharger le CV » se trouve à droite de la commande, dans la barre de la fiche.
 - `'superposee'` : à gauche, l'intro, le titre et le bouton du CV ; à droite, deux fenêtres l'une sur l'autre,
   `systemctl` devant et le journal derrière, décalé vers la droite et le bas.
 
-Sous 1100 px de large (tablette, téléphone), tout s'empile. En `'base'`, le bouton du CV passe alors au-dessus de la
-fenêtre, pour rester visible sans défiler.
+À 1100 px et en dessous, les deux colonnes s'empilent. Sur téléphone (jusqu'à 640 px), le panorama disparaît.
+À la place du journal et de son invite, un personnage ASCII porte le masque de fsociety et pointe l’index vers sa pensée.
+Les points `. o O` relient son regard aux phrases de `PENSEES_BRUIT`. Le haut-de-forme porte la même pensée
+en base64 (UTF-8). La pensée change toutes les sept secondes, même sans JavaScript. Toucher le personnage
+fige la pensée ; un second toucher reprend la lecture. En mouvement réduit, seule la première s'affiche.
+En `'base'`, le bouton du CV et la fenêtre `systemctl` suivent.
 
 Pour revenir à la disposition de base, remets `'base'`. Les styles correspondants sont dans
 `src/pages/index.astro` : classes `banniere__titre--ombre` et `--balayage`, `hero--base` et `hero--superposee`.
@@ -103,15 +107,15 @@ Pour revenir à la disposition de base, remets `'base'`. Les styles correspondan
 
 Par défaut, un duel au disque lumineux se joue dans le haut de page lui-même, sur ordinateur et tablette :
 
-- le filet qui sépare le haut de page de la stack devient le sol de l'arène : électrisé, parcouru d'une impulsion de
-  lumière, au pied d'une grille en perspective, avec le score posé au milieu ;
+- le filet qui sépare le haut de page de la stack devient le sol de l'arène : un trait électrisé au pied d'une grille
+  en perspective, avec le score posé au milieu ;
 - `flynn` (à gauche, à l'encre du texte) et `daemon` (à droite, à la couleur d'accent) se tiennent sur ce sol, sous
   le contenu ;
 - leurs disques filent au ras du sol ou partent en ricochet sur le titre, le journal, la fenêtre `systemctl` et le
   bouton du CV, puis reviennent à leur lanceur. Le touché pare ou se désagrège, et le lanceur marque le point.
 
-Le duel se joue derrière le contenu : le texte reste lisible et le bouton cliquable. Il disparaît sur téléphone, où
-le fond animé (`fondAnime`) joue déjà. Si le système demande moins d'animations, il reste une image fixe.
+Le duel se joue derrière le contenu : le texte reste lisible et le bouton cliquable. Il disparaît sur téléphone.
+Si le système demande moins d'animations, il reste une image fixe sur ordinateur et tablette.
 
 Pour l'arrêter, dans `src/data/site.ts`, remplace `'disques'` par `'aucun'` :
 
@@ -146,7 +150,7 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
   de tmux.
 - `'aucun'` (par défaut) : pas d'encart, le duel se joue dans le haut de page (voir plus haut).
 
-L'encart s'affiche sur ordinateur et sur tablette, et disparaît sur téléphone, où le fond animé suffit. Chaque encart
+L'encart s'affiche sur ordinateur et sur tablette, et disparaît sur téléphone. Chaque encart
 est un composant de `src/components/panneaux/`. Seul celui qui est choisi est chargé dans la page.
 
 ## 🖼️ Favicon

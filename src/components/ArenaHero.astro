@@ -1,14 +1,33 @@
 ---
 // Arène du hero, sur ordinateur et tablette : un duel au disque lumineux joué
 // dans le hero lui-même, de son haut jusqu'au filet qui le sépare de la stack.
-// Ce filet devient le sol de l'arène : électrisé, parcouru d'une impulsion de
-// lumière, au pied d'une grille en perspective, avec le score posé au milieu
-// comme une légende sur la ligne. Deux combattants s'y tiennent, flynn à
-// gauche et daemon à droite, dans la bande libre sous le contenu. Leurs
-// disques filent au ras du sol ou partent en ricochet : ils rebondissent sur
-// les bords du hero et sur son contenu (titre, journal, fenêtre systemctl,
-// bouton : les éléments marqués data-fond), puis reviennent à leur lanceur.
-// Touché, on pare ou l'on se désagrège, et le lanceur marque le point.
+// Ce filet devient le sol de l'arène : un trait électrisé, sans impulsion qui
+// le parcoure (une traînée blanche filait dessus, retirée), au pied d'une
+// grille en perspective, avec le score posé au milieu comme une légende sur
+// la ligne. Au défilement, les pilotes brisent la dalle et tombent directement
+// sur le filet entre Stack et Travaux, puis sur les suivants jusqu'au pied
+// de page. Leur geste se répète tant que le palier est en vue. Ils regagnent
+// la piste par téléportations successives au retour.
+// La hauteur de la piste et la taille des combattants s'adaptent
+// à l'espace réservé sous le contenu par .hero--arene (voir index.astro).
+//
+// À l'ouverture de chaque manche, flynn entre à gauche et daemon à droite
+// sur leurs motos de lumière. Les motos se replient et les pilotes mettent
+// pied à terre. Ils changent de place en courant ou d'un pas glissé, arment
+// leur disque (parfois longuement : il crépite, puis part bien plus vite) et le lancent au
+// ras du sol ou en ricochet, parfois brossé, la trajectoire incurvée. Les
+// disques rebondissent sur les bords du hero et sur son contenu (titre,
+// journal, fenêtre systemctl, bouton : les éléments marqués data-fond), où un
+// éclair longe le bord frappé, s'entrechoquent quand ils se croisent, et
+// reviennent dans la main de leur lanceur. Le pointeur de la souris les dévie.
+//
+// Le combattant visé pare (le bouclier renvoie le disque), saute par-dessus un
+// disque rasant, s'écarte d'un disque plongeant, ou se désagrège : la scène se
+// fige un instant et tremble, ses éclats retombent sur le sol, et une ligne de
+// journal monte de l'endroit (« daemon: core dumped »). Chacun a trois vies
+// par manche, en segments dans le score ; la manche finit sur une annonce
+// façon journal de démarrage. Après une simple perte de vie, le combattant
+// se rematérialise sur un point qui s'allume d'abord sur le sol.
 //
 // Le canevas est posé derrière le contenu (z-index -1 dans le contexte
 // d'empilement que .hero--arene ouvre, voir index.astro) : le texte reste
@@ -19,15 +38,30 @@
 // Activée dans src/data/site.ts (`fondHero`). Sur téléphone, l'arène s'efface :
 // le fond animé y occupe toute la page. Purement décorative (aria-hidden). Si
 // le système demande moins d'animations, il reste une image fixe.
+
+/** Vies par manche : autant de segments de part et d'autre du score. Le
+ *  script les compte dans le balisage, c'est le seul endroit où les régler. */
+const VIES = 3;
+const segments = Array.from({ length: VIES }, (_, i) => i);
 ---
 
 <canvas class="arene" aria-hidden="true"></canvas>
-{/* Le score, posé sur le sol au milieu. data-fond en fait un obstacle : les
-    combattants ne s'y tiennent pas, les disques y rebondissent. */}
+{/* Le score, posé sur le sol au milieu : les manches gagnées, et les vies de
+    la manche en cours en segments, qui s'éteignent vers le milieu. data-fond
+    en fait un obstacle : les combattants ne s'y tiennent pas, les disques y
+    rebondissent. */}
 <p class="arene__score" aria-hidden="true" data-fond="bloc">
-  <span>flynn <b data-points="flynn">0</b></span>
+  <span class="arene__camp">
+    flynn
+    <span class="arene__vies" data-vies="flynn">{segments.map(() => <i></i>)}</span>
+    <b data-points="flynn">0</b>
+  </span>
   <span>manche <b data-manche>1</b></span>
-  <span><b class="arene__daemon" data-points="daemon">0</b> daemon</span>
+  <span class="arene__camp arene__camp--daemon">
+    <b data-points="daemon">0</b>
+    <span class="arene__vies" data-vies="daemon">{segments.map(() => <i></i>)}</span>
+    daemon
+  </span>
 </p>
 
 <script>
@@ -38,7 +72,9 @@
     type Gerbe,
     type Pinceau,
     type Point,
+    type Pose,
     type Voxel,
+    BAS_PLATEFORME,
     BUSTE,
     MAIN,
     RAYON_DISQUE,
@@ -51,50 +87,96 @@
     entre,
     jaillir,
     vieillir,
-    vif,
   } from '../lib/duel';
+  import { HAUTEUR_ESCALE, avancerEscale, ouvrirEscale, type Escale } from '../lib/escale-arene';
   import { transparent } from '../lib/fond';
+  import { dessinerHorizon } from '../lib/horizon-arene';
+  import { DEMI_MOTO, dessinerEntreeMoto, horaireMoto, type HoraireMoto, type Pilote } from '../lib/moto-arene';
+  import { dessinerPassage, dureePassage, surPalier, type Palier, type Passage } from '../lib/passage-arene';
+  import { noterSillage, type PointSillage } from '../lib/sillage';
 
   /** Doit rester l'inverse de la requête CSS qui masque l'arène sur téléphone. */
   const ORDINATEUR = '(min-width: 641px)';
+
+  // ---------- Réglages ----------
+
   /** Taille des combattants et des disques, par rapport à ceux de l'encart
-   *  (34 px de haut) : le hero est bien plus grand. */
-  const ECHELLE = 1.5;
-  /** Vitesse d'un disque lancé, puis de retour, en px CSS par seconde. */
-  const VITESSE_LANCER = 440;
-  const VITESSE_RETOUR = 520;
+   *  (34 px de haut). Elle suit la place libre entre le contenu et le sol :
+   *  1 pour ECHELLE_LIBRE px, bornée entre ECHELLE_MIN et ECHELLE_MAX. */
+  const ECHELLE_MIN = 1.1;
+  const ECHELLE_MAX = 1.8;
+  const ECHELLE_LIBRE = 115;
+  /** Vitesse d'un disque lancé, puis de retour, en px CSS par seconde. Un
+   *  lancer chargé part PUISSANCE fois plus vite. */
+  const VITESSE_LANCER = 500;
+  const VITESSE_RETOUR = 680;
+  const PUISSANCE = 1.6;
   /** Rotation d'un disque, en radians par seconde. */
   const ROTATION = 18;
   /** Le disque rentre après REBONDS_MAX rebonds, ou s'il vole plus longtemps
-   *  qu'il ne lui en faut pour traverser le hero, plus VOL_MARGE secondes. */
-  const REBONDS_MAX = 4;
-  const VOL_MARGE = 1;
+   *  qu'il ne lui en faut pour traverser le hero, plus VOL_MARGE secondes.
+   *  Plus long, un disque raté errait des secondes : son lanceur attendait
+   *  qu'il revienne, et le duel languissait. */
+  const REBONDS_MAX = 2;
+  const VOL_MARGE = 0.3;
   /** Délai entre deux lancers, en secondes : de CADENCE à 2 × CADENCE. */
-  const CADENCE = 0.9;
-  /** Durées des poses, en secondes. */
+  const CADENCE = 0.6;
+  /** Durées des poses, en secondes. CHARGER : l'armé d'un lancer chargé. */
   const ARMER = 0.3;
+  const CHARGER = 0.8;
   const LANCER = 0.25;
   const PARER = 0.3;
+  const RATTRAPER = 0.25;
+  const VICTOIRE = 1.3;
   const APPARITION = 0.55;
-  /** Probabilité qu'un combattant touché pare le disque. */
-  const PARADE = 0.4;
-  /** Distance du disque au buste en deçà de laquelle il y a contact. */
-  const PORTEE = 17 * ECHELLE;
+  /** Part des lancers chargés : armé plus long, disque qui crépite, puis part
+   *  plus vite, plus droit, et se pare deux fois moins souvent. */
+  const CHARGE = 0.22;
+  /** Réaction du combattant visé, quand le disque arrive sur lui : il lève
+   *  son bouclier (PARADE), saute par-dessus un disque qui file au ras du sol
+   *  (SAUT) ou s'écarte d'un pas d'un disque qui plonge (ESQUIVE). Sinon, il
+   *  est touché. Il réagit entre REFLEXE[0] et REFLEXE[1] secondes avant
+   *  l'impact : trop tard, son saut ne l'élève pas assez et le disque le
+   *  fauche en l'air. Plus haut, les manches s'éternisaient. */
+  const PARADE = 0.28;
+  const SAUT = 0.25;
+  const ESQUIVE = 0.25;
+  const REFLEXE = [0.06, 0.24];
+  /** Saut : hauteur à l'échelle 1, et durée en secondes. */
+  const HAUTEUR_SAUT = 38;
+  const DUREE_SAUT = 0.55;
+  /** Distance du disque au buste en deçà de laquelle il y a contact, à
+   *  l'échelle 1. */
+  const PORTEE = 17;
   /** Lancer direct : la visée s'écarte au plus de VISEE px de la cible, à sa
    *  hauteur. Un angle fixe raterait presque tout d'un bord à l'autre. */
-  const VISEE = 32;
+  const VISEE = 24;
   /** Part des lancers en ricochet : le disque part vers le haut, rebondit sur
-   *  le contenu ou le haut du hero, et retombe. */
-  const RICOCHET = 0.4;
+   *  le contenu ou le haut du hero, puis fond sur sa cible en virant d'au plus
+   *  GUIDAGE radians par seconde (sans quoi il ne menaçait presque jamais
+   *  personne). Plus de la moitié sont brossés : leur montée s'incurve,
+   *  jusqu'à COURBE radians par seconde. */
+  const RICOCHET = 0.3;
+  const GUIDAGE = 1.8;
+  const COURBE = 1.3;
+  /** Probabilité que deux disques qui se croisent s'entrechoquent ; sinon,
+   *  l'un passe devant l'autre. Toujours, ils se heurtaient dans un lancer
+   *  sur quatre : les tirs directs suivent la même ligne. */
+  const CHOC = 0.3;
   /** Temps passé désagrégé avant de réapparaître, en secondes. */
   const DESAGREGATION = 1.2;
-  /** Impulsion de lumière le long du sol : vitesse en px CSS par seconde, et
-   *  longueur de sa traîne. */
-  const IMPULSION = 480;
-  const TRAINE = 140;
-  /** Positions gardées pour le ruban d'un disque. */
-  const SILLAGE = 16;
-  /** Distance à laquelle disques et combattants passent du contenu. */
+  /** Pause entre deux manches, en secondes, et instant (avant la fin de la
+   *  pause) où le vainqueur s'efface à son tour. */
+  const ENTRACTE = 2.8;
+  const SORTIE = 1.1;
+  /** Le point d'apparition s'allume sur le sol PREAVIS secondes avant que le
+   *  combattant s'y matérialise. */
+  const PREAVIS = 0.4;
+  /** Longueur du ruban à l'échelle 1, en pixels. */
+  const SILLAGE = 96;
+  const SILLAGE_CHARGE = 150;
+  const SILLAGE_RETOUR = 58;
+  /** Distance à laquelle les combattants passent du contenu. */
   const MARGE = 8;
   /** Distance minimale d'un combattant aux bords gauche et droit. */
   const BORD = 40;
@@ -105,25 +187,58 @@
   const ECART_PART = 0.3;
   /** Hauteur de la grille en perspective, au plus : elle s'arrête sous le
    *  contenu le plus bas. */
-  const BANDE = 110;
+  const BANDE = 150;
   /** Intervalle entre deux relevés des obstacles, en secondes : le contenu
    *  peut bouger sans que le hero change de taille. */
   const RELEVE = 1;
+  /** Course : vitesse en px CSS par seconde à l'échelle 1,5 (elle suit
+   *  l'échelle), et chemin parcouru par demi-foulée, à l'échelle 1. */
+  const COURSE = 190;
+  const FOULEE = 13;
+  /** Rayon autour du pointeur de la souris qui dévie les disques ; 0 le
+   *  désactive. */
+  const DEFLECTEUR = 16;
+  /** Touché : la scène se fige ARRET secondes, repart au ralenti pendant
+   *  RALENTI secondes, et le canevas tremble de SECOUSSE px. */
+  const ARRET = 0.07;
+  const RALENTI = 0.35;
+  const SECOUSSE = 3;
+  /** Durées de vie des effets propres à l'arène, en secondes. */
+  const VIE_ONDE = 0.7;
+  const VIE_ECLAIR = 0.35;
+  const VIE_TRAINEE = 0.45;
+  const VIE_MESSAGE = 1.4;
+  /** Lignes au-dessus du portique : frappe, fondu et temps de lecture d'une
+   *  réplique après le dernier caractère, en secondes. */
+  const FRAPPE = 0.03;
+  const FONDU = 0.45;
+  const LECTURE_REPLIQUE = 2;
+  const LARGEUR_CURSEUR = 8;
+  const HAUTEUR_CURSEUR = 14;
+  /** Le bord inférieur du curseur reste 2 px au-dessus du décor. */
+  const RETRAIT_ANNONCE = HAUTEUR_CURSEUR / 2 + 2;
+  /** Clins d'œil à Tron : L'Héritage pendant le duel, à commencer par le salut. */
+  const REPLIQUES_TRON = [
+    'Salutations programmes !',
+    'Tous au club End of Line !',
+    'Quorra, le Portail est ouvert !',
+    'CLU exige un système parfait.',
+    'Cap sur la mer de Simulation.',
+  ];
+  /** Ce que dit le journal quand un combattant est touché. */
+  const MESSAGES: Record<Nom, string[]> = {
+    flynn: ['segfault', 'kernel panic', 'ECONNRESET', 'exit 1', 'timeout', 'EACCES'],
+    daemon: ['SIGKILL', 'core dumped', 'exit 137', 'oom-kill', 'SIGTERM', 'EOF'],
+  };
 
-  // Cotes d'un combattant et d'un disque à l'échelle de l'arène, comptées
-  // depuis les pieds.
-  const DEMI_LARGEUR = SILHOUETTE.demiLargeur * ECHELLE;
-  const TAILLE = SILHOUETTE.haut * ECHELLE;
-  const HAUTEUR_BUSTE = BUSTE * ECHELLE;
-  /** La main qui lance, et celle qui rattrape le disque au retour. */
-  const LANCE = { x: 13 * ECHELLE, y: MAIN * ECHELLE };
-  const PRISE = { x: 8 * ECHELLE, y: 19 * ECHELLE };
-  /** Un disque rebondit quand son anneau touche un bord. */
-  const RAYON = RAYON_DISQUE * ECHELLE;
-
+  type Nom = Pilote;
   type Boite = { g: number; h: number; d: number; b: number };
+  type Reaction = 'parer' | 'sauter' | 'esquiver' | 'rien';
+  /** Traînée d'un pas glissé, sur le sol. */
+  type Trainee = { de: number; vers: number; age: number; teinte: Couleur };
   type Combattant = {
-    nom: 'flynn' | 'daemon';
+    nom: Nom;
+    horaire: HoraireMoto;
     teinte: Couleur;
     /** -1 : moitié gauche du hero ; 1 : moitié droite. */
     cote: number;
@@ -138,57 +253,158 @@
     armer: number;
     lancer: number;
     parer: number;
+    rattraper: number;
+    victoire: number;
+    /** Vrai pendant l'armé d'un lancer chargé. */
+    charge: boolean;
     /** Matérialisation, de 0 à 1 ; 1 une fois debout. */
     apparition: number;
+    /** Vrai pendant qu'il s'efface, à la fin d'une manche gagnée. */
+    disparition: boolean;
     /** Secondes avant de réapparaître ; 0 s'il est là. */
     absent: number;
-    /** Pas de côté en cours, et délai avant le suivant. */
-    pas: { de: number; vers: number; t: number } | null;
+    /** Où il va réapparaître, choisi PREAVIS secondes avant. */
+    arrivee: number | null;
+    /** Pas glissé en cours, course en cours, saut en cours. */
+    pas: { de: number; vers: number; t: number; duree: number; trainee: Trainee } | null;
+    course: { vers: number } | null;
+    saut: { t: number; hauteur: number } | null;
+    /** Phase de la foulée, en radians. */
+    foulee: number;
+    /** Délai avant de changer de place. */
     prochainPas: number;
+    /** Horloge de la respiration en garde. */
+    souffle: number;
+    vies: number;
+    /** Manches gagnées. */
+    manches: number;
   };
   type Disque = {
     x: number;
     y: number;
-    /** Direction, de norme 1. */
+    /** Direction, de norme 1, et vitesse en px CSS par seconde. */
     vx: number;
     vy: number;
+    vitesse: number;
+    /** Rotation de la direction, en radians par seconde (lancer brossé). */
+    courbe: number;
+    /** Ricochet : après son premier rebond, il vire vers sa cible. */
+    guide: boolean;
+    puissant: boolean;
     angle: number;
     lanceur: Combattant;
     vol: number;
     rebonds: number;
     retour: boolean;
-    sillage: Point[];
+    /** Paré, ou lancé par un combattant qui n'est plus là : il ne touche plus. */
+    inoffensif: boolean;
+    /** Réaction de la cible à cette trajectoire ; null tant qu'elle n'a pas
+     *  réagi. Un rebond la remet à null. */
+    reaction: Reaction | null;
+    /** Délai de réaction de la cible, en secondes avant l'impact. */
+    reflexe: number;
+    sillage: PointSillage[];
+  };
+  /** Onde qui court sur le sol : atterrissage, désagrégation, rebond. */
+  type Onde = { x: number; age: number; force: number; teinte: Couleur };
+  /** Éclair le long d'un bord frappé par un disque. */
+  type Eclair = { x: number; y: number; vertical: boolean; age: number; teinte: Couleur };
+  /** Ligne de journal qui monte d'un combattant touché. */
+  type Message = { x: number; y: number; texte: string; age: number; teinte: Couleur };
+  type Annonce = {
+    morceaux: [texte: string, teinte: string][];
+    age: number;
+    /** Âge auquel la ligne commence à s'effacer ; pour une victoire, il est
+     *  fixé à la reprise de la manche suivante. */
+    debutFondu: number | null;
   };
 
+  function auHasard<T>(liste: T[]): T {
+    return liste[Math.floor(Math.random() * liste.length)];
+  }
+
+  /** Cotes d'un combattant et d'un disque à l'échelle `e`, comptées depuis
+   *  les pieds. Les abscisses des mains sont à multiplier par la face. */
+  const cotes = (e: number) => ({
+    demiLargeur: SILHOUETTE.demiLargeur * e,
+    taille: SILHOUETTE.haut * e,
+    buste: BUSTE * e,
+    /** La main qui lance, celle qui rattrape le disque au retour, et le
+     *  disque levé derrière l'épaule à l'armé. */
+    lance: { x: 13 * e, y: MAIN * e },
+    prise: { x: 8 * e, y: 19 * e },
+    arme: { x: -9 * e, y: 28 * e },
+    /** Un disque rebondit quand son anneau touche un bord. */
+    rayon: RAYON_DISQUE * e,
+    portee: PORTEE * e,
+    saut: HAUTEUR_SAUT * e,
+  });
+
   function lancer(hero: HTMLElement, canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
+    const score = hero.querySelector<HTMLElement>('.arene__score');
     const points = new Map(
       [...hero.querySelectorAll<HTMLElement>('.arene__score [data-points]')].map((el) => [el.dataset.points, el]),
     );
-    const manche = hero.querySelector<HTMLElement>('.arene__score [data-manche]');
+    const segments = new Map(
+      [...hero.querySelectorAll<HTMLElement>('.arene__score [data-vies]')].map((el) => [
+        el.dataset.vies,
+        [...el.children] as HTMLElement[],
+      ]),
+    );
+    const VIES = segments.get('flynn')?.length || 3;
+    const sortieManche = hero.querySelector<HTMLElement>('.arene__score [data-manche]');
     const ordinateur = window.matchMedia(ORDINATEUR);
     const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const parcours = hero.closest('main') ?? hero;
+    const barre = document.querySelector<HTMLElement>('.topbar');
+    const sections = parcours.querySelectorAll<HTMLElement>(':scope > .bloc[data-fond-filet]');
+    // Le duel garde son canevas. Celui du passage n'occupe que l'espace
+    // entre deux appuis, même si la page a plusieurs écrans de hauteur.
+    const calque = document.createElement('canvas');
+    calque.className = 'arene__passage';
+    calque.setAttribute('aria-hidden', 'true');
+    calque.hidden = true;
+    canvas.after(calque);
+    const ctxPassage = calque.getContext('2d');
     const p: Pinceau = { ctx, couleurs: {}, jour: false };
     const plage = document.createRange();
+    /** Police des lignes de journal et de l'annonce : la chasse fixe du site. */
+    let police = 'monospace';
 
     let largeur = 0;
     let hauteur = 0;
     let dpr = 1;
-    /** Le filet du bas du hero, sur la dernière rangée du canevas (qui le
-     *  recouvre), et la hauteur des pieds, posés dessus. */
+    /** Le filet du bas du hero et le niveau des semelles sur le plateau. */
     let ligneSol = 0;
     let sol = 0;
+    let origineDansPage = 0;
+    let hauteurBarre = 0;
+    let paliers: (Palier & { section?: HTMLElement })[] = [];
+    let seuils: { descente: number; rappel: number }[] = [];
+    let niveau = 0;
+    let destination = 0;
+    let passage: Passage | null = null;
+    let escale: Escale | null = null;
+    /** La pose au moment où la vitre cède, même si la piste est redimensionnée en vol. */
+    let envol: { largeur: number; pilotes: Pose[] } | null = null;
     /** Temps de vol au-delà duquel un disque rentre, en secondes. */
     let volMax = 3;
     /** Écart minimal entre les combattants, selon la largeur. */
     let ecart = ECART;
+    /** Les éléments du hero qui font obstacle, en coordonnées du canevas. */
     let obstacles: Boite[] = [];
-    /** Hauteur libre sous le contenu, où s'étend la grille. */
+    let decoupesDisques: Path2D[] = [];
+    /** Hauteur libre sous le contenu, et celle de la grille, qui s'y loge. */
+    let libre = 0;
     let bande = 0;
     let grille: HTMLCanvasElement | null = null;
     let releve = RELEVE;
+    let echelle = ECHELLE_MIN;
+    let k = cotes(echelle);
 
-    const nouveau = (nom: Combattant['nom'], teinte: Couleur, cote: number): Combattant => ({
+    const nouveau = (nom: Nom, teinte: Couleur, cote: number): Combattant => ({
       nom,
+      horaire: horaireMoto(nom, 1),
       teinte,
       cote,
       x: 0,
@@ -198,14 +414,29 @@
       armer: 0,
       lancer: 0,
       parer: 0,
+      rattraper: 0,
+      victoire: 0,
+      charge: false,
       apparition: 0,
+      disparition: false,
       absent: 0,
+      arrivee: null,
       pas: null,
+      course: null,
+      saut: null,
+      foulee: 0,
       prochainPas: entre(2, 4),
+      souffle: entre(0, 10),
+      vies: VIES,
+      manches: 0,
     });
     const combattants = [nouveau('flynn', '--text', -1), nouveau('daemon', '--signal', 1)];
-    const scores: Record<Combattant['nom'], number> = { flynn: 0, daemon: 0 };
     let numeroManche = 1;
+    /** Temps écoulé depuis le départ des motos ; null une fois à pied. */
+    let entree: number | null = 0;
+    /** Secondes restantes de la pause entre deux manches ; 0 pendant une
+     *  manche. */
+    let entracte = 0;
     let disques: Disque[] = [];
     let effets = {
       gerbes: [] as Gerbe[],
@@ -213,16 +444,38 @@
       voxels: [] as Voxel[],
       fantomes: [] as Fantome[],
     };
-    let impulsion = -TRAINE;
-    let pauseImpulsion = 0;
+    let ondes: Onde[] = [];
+    let eclairs: Eclair[] = [];
+    let trainees: Trainee[] = [];
+    let messages: Message[] = [];
+    let annonce: Annonce | null = null;
+    let indiceReplique = 0;
+    let attenteReplique = 0;
+    /** Après un touché : gel, ralenti et secousse restants. */
+    let arret = 0;
+    let ralenti = 0;
+    let secousse = 0;
+    /** Le pointeur de la souris, en coordonnées de l'écran ; et dans
+     *  l'arène, quand il est sur un espace libre. */
+    let pointeur: Point | null = null;
+    let souris: Point | null = null;
+    /** Vrai pendant que l'image fixe se prépare : personne n'y est touché. */
+    let figee = false;
 
+    const STATS: Record<string, number> = {}; (window as any).__arene = STATS; const compter = (k: string) => (STATS[k] = (STATS[k] ?? 0) + 1); // DEBUG
     const adversaire = (c: Combattant) => (c === combattants[0] ? combattants[1] : combattants[0]);
+    const present = (c: Combattant) => c.absent <= 0;
+    /** Hauteur des pieds au-dessus du sol, en px : 0 hors d'un saut. */
+    const hauteurDe = (c: Combattant) => {
+      if (!c.saut) return 0;
+      const u = c.saut.t / DUREE_SAUT;
+      return 4 * c.saut.hauteur * u * (1 - u);
+    };
 
     // ---------- Arène ----------
 
     /** Relève les éléments du hero qui font obstacle, en coordonnées du
-     *  canevas et élargis de MARGE. Pour un texte (data-fond="texte"), le
-     *  texte lui-même. */
+     *  canevas. Pour un texte (data-fond="texte"), le texte lui-même. */
     const releverObstacles = () => {
       const origine = canvas.getBoundingClientRect();
       obstacles = [];
@@ -236,63 +489,113 @@
         }
         if (r.width === 0 || r.height === 0) return;
         obstacles.push({
-          g: r.left - origine.left - MARGE,
-          h: r.top - origine.top - MARGE,
-          d: r.right - origine.left + MARGE,
-          b: r.bottom - origine.top + MARGE,
+          g: r.left - origine.left,
+          h: r.top - origine.top,
+          d: r.right - origine.left,
+          b: r.bottom - origine.top,
         });
+      });
+      // Chacune retire un rectangle. Deux fenêtres superposées restent
+      // ainsi opaques jusque dans leur intersection, y compris pour le halo.
+      decoupesDisques = obstacles.map((o) => {
+        const visible = new Path2D();
+        visible.rect(0, 0, largeur, hauteur);
+        visible.rect(o.g - MARGE, o.h - MARGE, o.d - o.g + 2 * MARGE, o.b - o.h + 2 * MARGE);
+        return visible;
       });
     };
 
-    const obstacleEn = (x: number, y: number) => obstacles.find((o) => x > o.g && x < o.d && y > o.h && y < o.b);
+    /** L'obstacle qui contient le point, une fois élargi de `marge`. */
+    const obstacleEn = (x: number, y: number, marge: number) =>
+      obstacles.find((o) => x > o.g - marge && x < o.d + marge && y > o.h - marge && y < o.b + marge);
 
     /** Vrai si le point est derrière le contenu : un disque n'y est pas
      *  dessiné. */
-    const cache = (x: number, y: number) => obstacleEn(x, y) !== undefined;
+    const cache = (x: number, y: number) => obstacleEn(x, y, MARGE) !== undefined;
 
-    /** Hauteur libre entre le sol et le bas du contenu, bornée à BANDE. Le
-     *  score, posé sur le sol, n'entre pas dans le compte. */
-    const mesurerBande = () => {
+    /** Hauteur libre entre le sol et le bas du contenu. Le score, posé sur
+     *  le sol, n'entre pas dans le compte. */
+    const mesurerLibre = () => {
       let bas = 0;
-      for (const o of obstacles) if (o.b < sol) bas = Math.max(bas, o.b);
-      return Math.max(0, Math.min(BANDE, sol - bas));
+      for (const o of obstacles) if (o.b + MARGE < sol) bas = Math.max(bas, o.b + MARGE);
+      return Math.max(0, sol - bas);
     };
 
     /** Vrai si un combattant tient debout en x : son corps ne touche aucun
      *  élément du hero. */
-    const tientDebout = (x: number) =>
-      x >= BORD &&
-      x <= largeur - BORD &&
+    const tientDebout = (x: number, demiLargeur = k.demiLargeur) =>
+      x >= Math.max(BORD, demiLargeur) &&
+      x <= largeur - Math.max(BORD, demiLargeur) &&
       !obstacles.some(
-        (o) => x + DEMI_LARGEUR > o.g && x - DEMI_LARGEUR < o.d && sol > o.h && sol - TAILLE - 2 < o.b,
+        (o) =>
+          x + demiLargeur > o.g - MARGE &&
+          x - demiLargeur < o.d + MARGE &&
+          sol > o.h - MARGE &&
+          sol - k.taille - 2 < o.b + MARGE,
       );
 
-    /** Pose le combattant dans sa moitié, loin de l'autre, et lance sa
-     *  matérialisation. Faux s'il n'a pas trouvé de place : il réessaie un
-     *  peu plus tard. */
-    const placer = (c: Combattant) => {
+    /** Une place dans la moitié du combattant, loin de l'autre ou de l'endroit
+     *  où l'autre va réapparaître. Null s'il n'y en a pas. */
+    const choisirPlace = (c: Combattant, aMoto = false, preferee?: number) => {
       const autre = adversaire(c);
+      const xAutre = present(autre) ? autre.x : autre.arrivee;
+      const assezLoin = (x: number) => xAutre === null || Math.abs(x - xAutre) >= ecart;
       const [min, max] = c.cote < 0 ? [BORD, largeur * 0.46] : [largeur * 0.54, largeur - BORD];
+      if (preferee !== undefined && preferee >= min && preferee <= max && tientDebout(preferee) && assezLoin(preferee)) {
+        return preferee;
+      }
+      if (aMoto) {
+        // Flynn sort de son virage plus près du centre. Si le score mord
+        // sur une marque, le pilote freine un peu plus tôt.
+        const marque = largeur * (c.nom === 'flynn' ? 0.315 : 0.78);
+        for (let x = marque; x >= min && x <= max; x += c.cote * 4) {
+          if (tientDebout(x, DEMI_MOTO * echelle) && assezLoin(x)) return x;
+        }
+      }
       for (let essai = 0; essai < 80; essai++) {
         const x = entre(min, max);
-        if (!tientDebout(x)) continue;
-        if (autre.absent <= 0 && Math.abs(x - autre.x) < ecart) continue;
-        Object.assign(c, {
-          x,
-          face: autre.absent <= 0 ? Math.sign(autre.x - x) || -c.cote : -c.cote,
-          pas: null,
-          apparition: 0,
-          armer: 0,
-          lancer: 0,
-          parer: 0,
-          absent: 0,
-          aDisque: true,
-          recharge: entre(0.6, 1.2),
-        });
-        return true;
+        if (tientDebout(x) && assezLoin(x)) return x;
       }
-      c.absent = 0.5;
-      return false;
+      return null;
+    };
+
+    /** Réserve les pieds en x : le pilote y descendra, ou le combattant
+     *  s'y matérialisera si la manche est déjà engagée. */
+    const placer = (c: Combattant, x: number) => {
+      const autre = adversaire(c);
+      Object.assign(c, {
+        x,
+        face: present(autre) ? Math.sign(autre.x - x) || -c.cote : -c.cote,
+        pas: null,
+        course: null,
+        saut: null,
+        apparition: entree === null ? 0 : 1,
+        disparition: false,
+        absent: 0,
+        arrivee: null,
+        armer: 0,
+        charge: false,
+        lancer: 0,
+        parer: 0,
+        rattraper: 0,
+        victoire: 0,
+        aDisque: true,
+        recharge: entre(0.6, 1.2),
+      });
+    };
+
+    const replacerCombattants = () => {
+      disques = [];
+      for (const c of combattants) {
+        Object.assign(c, { absent: 1, arrivee: null, pas: null, course: null, saut: null, disparition: false });
+      }
+      if (entracte > 0) return;
+      for (const [i, c] of combattants.entries()) {
+        const preferee = envol ? envol.pilotes[i].x * largeur / envol.largeur : undefined;
+        const x = choisirPlace(c, entree !== null, preferee);
+        if (x === null) c.absent = 0.5;
+        else placer(c, x);
+      }
     };
 
     /** La grille en perspective au ras du sol, dessinée hors écran puis
@@ -301,31 +604,42 @@
      *  s'effaçant vers le haut. */
     const dessinerGrille = () => {
       if (!largeur) return;
+      const hautLibre = sol - libre;
+      bande = Math.max(0, Math.min(BANDE, ligneSol - hautLibre - RETRAIT_ANNONCE));
       grille ??= document.createElement('canvas');
       grille.width = canvas.width;
-      grille.height = canvas.height;
+      grille.height = Math.round(hauteur * dpr);
       const g = grille.getContext('2d');
       if (!g) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, largeur, hauteur);
       if (bande < 16) return;
-      const horizon = ligneSol - bande;
-      const fuite = { x: largeur / 2, y: horizon - bande };
+      const hauteurDecor = bande * 0.36;
+      const horizon = ligneSol - bande + hauteurDecor;
+      const piste = sol - horizon;
+      const fuite = { x: largeur / 2, y: horizon - piste };
+      // Les joints de la tranche prolongent ceux du quadrillage.
+      const joints = new Path2D();
+      joints.moveTo(0, sol);
+      joints.lineTo(largeur, sol);
       g.strokeStyle = p.couleurs['--rule'];
       g.lineWidth = 1;
       g.save();
       g.beginPath();
-      g.rect(0, horizon, largeur, bande);
+      g.rect(0, horizon, largeur, piste);
       g.clip();
       g.beginPath();
-      for (let x = largeur / 2 - Math.ceil(largeur / 56) * 56; x <= largeur * 1.5; x += 56) {
+      const pas = 44;
+      for (let x = largeur / 2 - Math.ceil(largeur / pas) * pas; x <= largeur * 1.5; x += pas) {
         g.moveTo(fuite.x, fuite.y);
-        g.lineTo(x, ligneSol);
+        g.lineTo(x, sol);
+        joints.moveTo(x, sol);
+        joints.lineTo(x, ligneSol);
       }
       // Traverses : la n-ième à 1/n de la bande au-dessus de l'horizon, comme
       // des lignes également espacées vues en perspective.
-      for (let n = 2; n <= 10; n++) {
-        const y = Math.round(horizon + bande / n) + 0.5;
+      for (let n = 2; n <= 12; n++) {
+        const y = Math.round(horizon + piste / n) + 0.5;
         g.moveTo(0, y);
         g.lineTo(largeur, y);
       }
@@ -333,314 +647,1142 @@
       g.restore();
       // Fondu vers l'horizon : seule la partie basse reste franche.
       g.globalCompositeOperation = 'destination-in';
-      const fondu = g.createLinearGradient(0, horizon, 0, ligneSol);
+      const fondu = g.createLinearGradient(0, horizon, 0, sol);
       fondu.addColorStop(0, 'rgba(0, 0, 0, 0)');
       fondu.addColorStop(1, 'rgba(0, 0, 0, 1)');
       g.fillStyle = fondu;
-      g.fillRect(0, horizon, largeur, bande);
+      g.fillRect(0, horizon, largeur, piste);
       g.globalCompositeOperation = 'source-over';
+      g.fillStyle = p.couleurs['--panel'];
+      g.fillRect(0, sol, largeur, ligneSol - sol);
+      g.stroke(joints);
+      dessinerHorizon(g, p.couleurs, largeur, horizon, hauteurDecor);
     };
 
     const lireCouleurs = () => {
       const style = getComputedStyle(document.documentElement);
-      for (const nom of ['--text', '--signal', '--void', '--rule']) {
+      for (const nom of ['--text', '--signal', '--void', '--panel', '--rule', '--dim', '--live']) {
         p.couleurs[nom] = style.getPropertyValue(nom).trim();
       }
+      police = style.getPropertyValue('--mono').trim() || 'monospace';
       p.jour = document.documentElement.dataset.theme === 'clair';
       dessinerGrille();
     };
 
-    /** Mesure le hero et y cale l'arène. Faux si l'arène est masquée. */
-    const dimensionner = () => {
-      const r = canvas.getBoundingClientRect();
+    /** Réserver du défilement à chaque palier, y compris sur grand écran où
+     *  le footer n'atteint jamais le milieu de la fenêtre. Deux seuils par
+     *  filet évitent de rejouer le passage au moindre mouvement inverse. */
+    const mesurerSeuils = () => {
+      seuils = [];
+      const dernier = paliers.length - 1;
+      if (dernier < 1) return;
+      const bord = (i: number) => origineDansPage + paliers[i].sol + BAS_PLATEFORME * echelle;
+      const fin = Math.min(document.documentElement.scrollHeight - innerHeight - 1, bord(dernier) - innerHeight + 40);
+      if (fin <= 0) return;
+      const espacement = Math.min(80, fin / (dernier + 1));
+      let precedent = 0;
+      for (let i = 1; i <= dernier; i++) {
+        const seuil = i === 1 ? bord(0) - 0.44 * innerHeight : bord(i) - 0.56 * innerHeight;
+        const descente = Math.min(fin - (dernier - i) * espacement, Math.max(precedent + espacement, seuil));
+        const rappel = descente - Math.min(112, innerHeight * 0.13, (descente - precedent) * 0.75);
+        seuils.push({ descente, rappel });
+        precedent = descente;
+      }
+      // Les liens Stack et Travaux partagent le premier palier. Les autres
+      // ancres visent le filet à l'entrée de leur section, même en remontant.
+      for (let i = 1; i <= dernier; i++) {
+        const section = paliers[i].section;
+        if (!section) continue;
+        const palierVise = Math.max(1, i - 1);
+        const suivant = seuils[palierVise];
+        if (!suivant) {
+          section.style.removeProperty('--retrait-arene');
+          continue;
+        }
+        const debut = section.getBoundingClientRect().top + scrollY;
+        const jeu = Math.min(4, (suivant.rappel - seuils[palierVise - 1].descente) / 2);
+        section.style.setProperty('--retrait-arene', `${Math.ceil(debut - suivant.rappel + jeu)}px`);
+      }
+    };
+
+    const lireDestination = () => {
+      destination = Math.min(destination, seuils.length);
+      while (destination < seuils.length && scrollY >= seuils[destination].descente) destination++;
+      while (destination > 0 && scrollY <= seuils[destination - 1].rappel) destination--;
+    };
+
+    /** Seul le bord inférieur de chaque section sert de sol. */
+    const mesurerPaliers = (r: DOMRect) => {
+      origineDansPage = r.top + scrollY;
+      hauteurBarre = barre?.offsetHeight ?? 0;
+      const nombrePrecedent = paliers.length;
+      paliers = [{ appui: 'piste', sol }];
+      const dalle = BAS_PLATEFORME * echelle;
+      if (ctxPassage && !mouvementReduit.matches) {
+        for (const section of sections) {
+          const rect = section.getBoundingClientRect();
+          if (!rect.height || !rect.width) continue;
+          const retrait = Math.min(rect.width / 8, 3 * k.demiLargeur);
+          paliers.push({
+            appui: 'filet',
+            section,
+            gauche: rect.left - r.left + retrait,
+            droite: rect.right - r.left - retrait,
+            sol: rect.bottom - r.top - dalle,
+          });
+        }
+      }
+      const dernier = paliers.length - 1;
+      if (paliers.length !== nombrePrecedent) escale = null;
+      if (niveau > dernier || (niveau === dernier && passage?.phase === 'chute')) {
+        niveau = dernier;
+        passage = null;
+      }
+      mesurerSeuils();
+      lireDestination();
+    };
+
+    const dimensionner = (replacer: boolean) => {
+      const r = hero.getBoundingClientRect();
+      const pisteChangee = largeur !== r.width || hauteur !== r.height;
       largeur = r.width;
       hauteur = r.height;
       if (!largeur || !hauteur) return false;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(largeur * dpr);
       canvas.height = Math.round(hauteur * dpr);
-      // Le milieu de la dernière rangée de pixels : un trait net.
-      ligneSol = canvas.height / dpr - 0.5;
-      // La plateforme de chaque combattant, à un pixel (mis à l'échelle) sous
-      // ses pieds, se confond avec le filet.
-      sol = ligneSol - ECHELLE;
+      ligneSol = Math.round(hauteur * dpr) / dpr - 0.5;
+      releverObstacles();
+      // Les combattants grandissent avec la place libre au-dessus du filet.
+      sol = ligneSol;
+      echelle = Math.min(ECHELLE_MAX, Math.max(ECHELLE_MIN, mesurerLibre() / ECHELLE_LIBRE));
+      k = cotes(echelle);
+      // La tranche des dalles tient dans le canevas, jusqu'au filet du hero.
+      sol = ligneSol - BAS_PLATEFORME * echelle;
+      mesurerPaliers(r);
+      libre = mesurerLibre();
       volMax = largeur / VITESSE_LANCER + VOL_MARGE;
       ecart = Math.max(ECART, largeur * ECART_PART);
-      releverObstacles();
-      bande = mesurerBande();
-      disques = [];
-      for (const c of combattants) c.absent = 1;
-      for (const c of combattants) placer(c);
+      if (pisteChangee || replacer) {
+        replacerCombattants();
+        if (niveau || passage) for (const c of combattants) c.apparition = 1;
+      }
       dessinerGrille();
       return true;
     };
 
-    // ---------- Combat ----------
+    // ---------- Score ----------
 
-    const marquer = (vainqueur: Combattant) => {
-      scores[vainqueur.nom]++;
-      const sortie = points.get(vainqueur.nom);
-      if (sortie) sortie.textContent = String(scores[vainqueur.nom]);
-      numeroManche++;
-      if (manche) manche.textContent = String(numeroManche);
+    /** Allume les segments de vie d'un combattant : ils s'éteignent vers le
+     *  milieu du score. `perte` fait clignoter celui qui vient de s'éteindre. */
+    const afficherVies = (c: Combattant, perte = false) => {
+      segments.get(c.nom)?.forEach((el, i) => {
+        const rang = c.nom === 'flynn' ? i : VIES - 1 - i;
+        el.toggleAttribute('data-vide', rang >= c.vies);
+        el.toggleAttribute('data-perte', perte && rang === c.vies);
+      });
     };
 
-    const desagreger = (c: Combattant) => {
-      const { fantome, voxels } = desagregation({ x: c.x, y: sol, face: c.face, teinte: c.teinte }, ECHELLE);
+    const afficherScore = () => {
+      for (const c of combattants) {
+        const sortie = points.get(c.nom);
+        if (sortie) sortie.textContent = String(c.manches);
+        afficherVies(c);
+      }
+      if (sortieManche) sortieManche.textContent = String(numeroManche);
+    };
+
+    // ---------- Combat ----------
+
+    /** Fin de manche, annoncée comme une ligne du journal de démarrage :
+     *  [  OK  ] quand flynn l'emporte, [FAILED] quand c'est daemon. */
+    const finDeManche = (vainqueur: Combattant) => {
+      vainqueur.manches++;
+      const sortie = points.get(vainqueur.nom);
+      if (sortie) sortie.textContent = String(vainqueur.manches);
+      entracte = ENTRACTE;
+      Object.assign(vainqueur, { victoire: VICTOIRE, armer: 0, charge: false, course: null });
+      const flynn = vainqueur.nom === 'flynn';
+      annonce = {
+        morceaux: [
+          ['[', '--dim'],
+          flynn ? ['  OK  ', '--live'] : ['FAILED', '--signal'],
+          [']', '--dim'],
+          [` ${vainqueur.nom} remporte la manche ${numeroManche}`, '--text'],
+        ],
+        age: 0,
+        debutFondu: null,
+      };
+    };
+
+    /** La manche suivante : vies pleines et nouvelle entrée par les bords. */
+    const nouvelleManche = () => {
+      numeroManche++;
+      for (const c of combattants) {
+        c.vies = VIES;
+        c.horaire = horaireMoto(c.nom, numeroManche);
+      }
+      entree = mouvementReduit.matches ? null : 0;
+      replacerCombattants();
+      afficherScore();
+      if (annonce) annonce.debutFondu = annonce.age;
+    };
+
+    /** Touché : le combattant se désagrège en tranches et en éclats qui
+     *  retombent sur le sol, une ligne de journal monte de l'endroit, il perd
+     *  une vie, et la scène marque le coup. */
+    const toucher = (c: Combattant, d: Disque) => {
+      d.retour = true;
+      const y = sol - hauteurDe(c);
+      const { fantome, voxels } = desagregation({ x: c.x, y, face: c.face, teinte: c.teinte }, echelle, 16);
+      for (const v of voxels) {
+        v.vy -= entre(60, 170);
+        v.taille = 1 + 1.5 * echelle;
+        v.vie = entre(0.9, 1.6);
+      }
       effets.fantomes.push(fantome);
       effets.voxels.push(...voxels);
-      c.absent = DESAGREGATION;
-      c.aDisque = false;
-      c.armer = 0;
-      marquer(adversaire(c));
+      effets.gerbes.push(...jaillir(d.x, d.y, d.lanceur.teinte, 12));
+      ondes.push({ x: c.x, age: 0, force: 1, teinte: c.teinte });
+      messages.push({
+        x: c.x,
+        y: y - k.taille - 10,
+        texte: `${c.nom}: ${auHasard(MESSAGES[c.nom])}`,
+        age: 0,
+        teinte: c.teinte,
+      });
+      // Ses disques s'éteignent avec lui.
+      for (const autre of disques) {
+        if (autre.lanceur === c) Object.assign(autre, { retour: true, inoffensif: true });
+      }
+      Object.assign(c, {
+        absent: DESAGREGATION,
+        arrivee: null,
+        aDisque: false,
+        armer: 0,
+        charge: false,
+        pas: null,
+        course: null,
+        saut: null,
+        parer: 0,
+        rattraper: 0,
+      });
+      c.vies--;
+      afficherVies(c, true);
+      arret = ARRET;
+      ralenti = RALENTI;
+      secousse = SECOUSSE;
+      if (c.vies <= 0) finDeManche(adversaire(c));
+    };
+
+    /** Parade : le bouclier renvoie le disque vers le haut, du côté d'où il
+     *  venait. Il ne peut plus toucher personne et rentre bientôt. */
+    const parer = (c: Combattant, d: Disque) => {
+      c.parer = PARER;
+      const sens = Math.sign(d.x - c.x) || c.face;
+      const angle = entre(0.35, 1);
+      Object.assign(d, {
+        vx: Math.cos(angle) * sens,
+        vy: -Math.sin(angle),
+        courbe: 0,
+        inoffensif: true,
+        vol: Math.max(d.vol, volMax - 0.8),
+      });
+      effets.gerbes.push(...jaillir(d.x, d.y, c.teinte, 10));
+      effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte: c.teinte });
+    };
+
+    /** Vrai si le combattant peut aller jusqu'en `vers` : dans sa moitié,
+     *  assez loin de l'autre, sans rien heurter en chemin. */
+    const voieLibre = (c: Combattant, vers: number) => {
+      const autre = adversaire(c);
+      if (Math.sign(vers - largeur / 2) !== c.cote) return false;
+      if (present(autre) && Math.abs(vers - autre.x) < ecart * 0.8) return false;
+      for (let s = 0; s <= 1; s += 0.1) if (!tientDebout(c.x + (vers - c.x) * s)) return false;
+      return true;
+    };
+
+    /** Pas glissé jusqu'en `vers`, en `duree` secondes, qui laisse une
+     *  traînée sur le sol. */
+    const glisser = (c: Combattant, vers: number, duree: number) => {
+      const trainee = { de: c.x, vers: c.x, age: 0, teinte: c.teinte };
+      trainees.push(trainee);
+      c.pas = { de: c.x, vers, t: 0, duree, trainee };
+    };
+
+    /** De temps en temps, le combattant change de place : il court jusqu'à
+     *  un autre point de sa moitié, ou glisse d'un pas de côté. */
+    const bouger = (c: Combattant) => {
+      const course = Math.random() < 0.55;
+      const distance = (course ? entre(60, 160) : entre(30, 60)) * echelle;
+      for (const sens of Math.random() < 0.5 ? [-1, 1] : [1, -1]) {
+        const vers = c.x + sens * distance;
+        if (!voieLibre(c, vers)) continue;
+        if (course) c.course = { vers };
+        else glisser(c, vers, 0.4);
+        return;
+      }
+    };
+
+    /** Saut sur place. Faux s'il n'y a pas la place de sauter sous le
+     *  contenu. */
+    const sauter = (c: Combattant) => {
+      const hauteur = Math.min(k.saut, libre - k.taille - 12);
+      if (hauteur < 12 * echelle) return false;
+      Object.assign(c, { pas: null, course: null, armer: 0, charge: false });
+      c.saut = { t: 0, hauteur: hauteur * entre(0.85, 1) };
+      return true;
+    };
+
+    /** Retour au sol : une onde, et des étincelles qui fusent au ras du sol. */
+    const atterrir = (c: Combattant) => {
+      ondes.push({ x: c.x, age: 0, force: 0.45, teinte: c.teinte });
+      for (let i = 0; i < 6; i++) {
+        const sens = i % 2 ? 1 : -1;
+        const v = entre(50, 120);
+        effets.gerbes.push({
+          x: c.x + sens * 6 * echelle,
+          y: sol - 1,
+          vx: sens * v,
+          vy: -entre(5, 30),
+          age: 0,
+          teinte: c.teinte,
+        });
+      }
+    };
+
+    /** Pas de côté vif, à rebours de la course du disque. Faux si la voie
+     *  est prise des deux côtés. */
+    const esquiver = (c: Combattant, d: Disque) => {
+      const sens = -Math.sign(d.vx) || -c.face;
+      for (const s of [sens, -sens]) {
+        const vers = c.x + s * entre(45, 70) * echelle;
+        if (!voieLibre(c, vers)) continue;
+        Object.assign(c, { course: null, armer: 0, charge: false });
+        glisser(c, vers, 0.22);
+        return true;
+      }
+      return false;
+    };
+
+    /** Le combattant visé voit venir le disque : quand l'impact est à moins de
+     *  son temps de réflexe, il pare, saute, s'écarte, ou rien. Une seule
+     *  décision par trajectoire : un rebond en appelle une nouvelle. */
+    const reagir = (d: Disque) => {
+      const cible = adversaire(d.lanceur);
+      if (d.reaction || d.inoffensif || !present(cible) || cible.apparition < 1 || cible.disparition) return;
+      const vx = d.vx * d.vitesse;
+      const vy = d.vy * d.vitesse;
+      const bx = cible.x;
+      const by = sol - hauteurDe(cible) - k.buste;
+      // Instant et écart du passage au plus près, en ligne droite.
+      const t = ((bx - d.x) * vx + (by - d.y) * vy) / (vx * vx + vy * vy);
+      if (t <= 0 || t > d.reflexe) return;
+      const ex = d.x + vx * t - bx;
+      const ey = d.y + vy * t - by;
+      if (Math.hypot(ex, ey) > k.portee * 1.15) return;
+      compter('menace'); // DEBUG
+      const de = Math.random();
+      const parade = d.puissant ? PARADE / 2 : PARADE;
+      // Rasant : presque horizontal, et pas plus haut que le buste.
+      const rasant = Math.abs(d.vy) < 0.55 && ey > -k.portee * 0.3;
+      if (de < parade) {
+        d.reaction = 'parer';
+        Object.assign(cible, { parer: Math.max(cible.parer, t + 0.15), armer: 0, charge: false, course: null });
+      } else if (rasant && de < parade + SAUT && !cible.saut && sauter(cible)) {
+        d.reaction = 'sauter';
+      } else if (!rasant && de < parade + ESQUIVE && esquiver(cible, d)) {
+        d.reaction = 'esquiver';
+      } else {
+        d.reaction = 'rien';
+      }
+      compter('reaction-' + d.reaction); // DEBUG
     };
 
     /** Lancer direct vers le buste de l'adversaire, ou ricochet : le disque
      *  part vers le haut et l'avant, rebondit sur le contenu ou le haut du
-     *  hero, et retombe. */
+     *  hero, et retombe. Un lancer chargé part toujours droit sur l'adversaire,
+     *  et mieux visé. */
     const projeter = (c: Combattant) => {
       const cible = adversaire(c);
-      const depart = { x: c.x + c.face * LANCE.x, y: sol - LANCE.y };
+      const depart = { x: c.x + c.face * k.lance.x, y: sol - k.lance.y };
+      const puissant = c.charge;
       let angle: number;
-      if (Math.random() < RICOCHET) {
+      let courbe = 0;
+      const ricochet = !puissant && Math.random() < RICOCHET;
+      if (ricochet) {
         const montee = entre(0.35, 0.9);
         angle = c.face > 0 ? -montee : Math.PI + montee;
+        if (Math.random() < 0.6) courbe = entre(0.4, 1) * COURBE * (Math.random() < 0.5 ? -1 : 1);
       } else {
         const dx = cible.x - depart.x;
-        const dy = sol - HAUTEUR_BUSTE - depart.y;
-        const ecart = Math.atan2(VISEE, Math.hypot(dx, dy));
-        angle = Math.atan2(dy, dx) + entre(-ecart, ecart);
+        const dy = sol - k.buste - depart.y;
+        const dispersion = Math.atan2(puissant ? VISEE / 2 : VISEE, Math.hypot(dx, dy));
+        angle = Math.atan2(dy, dx) + entre(-dispersion, dispersion);
       }
+      compter(puissant ? 'lancer-charge' : courbe ? 'lancer-brosse' : angle < 0 || angle > Math.PI ? 'lancer-montant' : 'lancer-direct'); // DEBUG
       disques.push({
         ...depart,
         vx: Math.cos(angle),
         vy: Math.sin(angle),
+        vitesse: VITESSE_LANCER * (puissant ? PUISSANCE : 1),
+        courbe,
+        guide: ricochet,
+        puissant,
         angle: 0,
         lanceur: c,
         vol: 0,
         rebonds: 0,
         retour: false,
-        sillage: [],
+        inoffensif: false,
+        reaction: null,
+        reflexe: entre(REFLEXE[0], REFLEXE[1]),
+        sillage: [{ ...depart, distance: 0 }],
       });
-      c.aDisque = false;
-      c.lancer = LANCER;
+      Object.assign(c, { aDisque: false, lancer: LANCER, charge: false });
+      if (puissant) {
+        effets.anneaux.push({ x: depart.x, y: depart.y, age: 0, teinte: c.teinte });
+        effets.gerbes.push(...jaillir(depart.x, depart.y, c.teinte, 8));
+        secousse = Math.max(secousse, 1.5);
+      }
+    };
+
+    /** Pendant la charge, des étincelles convergent vers le disque levé, de
+     *  plus en plus nombreuses. */
+    const crepiter = (c: Combattant, dt: number) => {
+      const u = 1 - c.armer / CHARGER;
+      if (Math.random() > dt * 45 * u) return;
+      const x = c.x + c.face * k.arme.x;
+      const y = sol - k.arme.y;
+      const a = Math.random() * Math.PI * 2;
+      const r = 8 + 6 * echelle;
+      effets.gerbes.push({
+        x: x + Math.cos(a) * r,
+        y: y + Math.sin(a) * r,
+        vx: (-Math.cos(a) * r) / 0.3,
+        vy: (-Math.sin(a) * r) / 0.3,
+        age: 0,
+        teinte: c.teinte,
+      });
     };
 
     const avancerCombattant = (c: Combattant, dt: number) => {
       if (c.absent > 0) {
+        // Entre deux manches, on attend la suivante : elle relance le compte.
+        if (entracte > 0) return;
         c.absent -= dt;
-        if (c.absent <= 0) placer(c);
+        // Le point d'apparition se choisit un peu avant, pour s'allumer sur
+        // le sol.
+        if (c.absent <= PREAVIS && c.arrivee === null) c.arrivee = choisirPlace(c);
+        if (c.absent <= 0) {
+          if (c.arrivee === null) c.absent = 0.5;
+          else placer(c, c.arrivee);
+        }
+        return;
+      }
+      if (c.disparition) {
+        c.apparition = Math.max(0, c.apparition - dt / APPARITION);
+        if (c.apparition <= 0) Object.assign(c, { disparition: false, absent: 1, arrivee: null });
         return;
       }
       c.apparition = Math.min(1, c.apparition + dt / APPARITION);
+      c.souffle += dt;
       c.lancer = Math.max(0, c.lancer - dt);
       c.parer = Math.max(0, c.parer - dt);
+      c.rattraper = Math.max(0, c.rattraper - dt);
+      c.victoire = Math.max(0, c.victoire - dt);
       const autre = adversaire(c);
-      if (autre.absent <= 0) c.face = Math.sign(autre.x - c.x) || c.face;
 
-      // Pas de côté : un glissé rapide le long du sol, si la voie est libre.
-      if (c.pas) {
-        c.pas.t = Math.min(1, c.pas.t + dt / 0.4);
+      if (c.saut && (c.saut.t += dt) >= DUREE_SAUT) {
+        c.saut = null;
+        atterrir(c);
+      }
+
+      // Course, pas glissé, ou de temps en temps, un changement de place.
+      if (c.course) {
+        const reste = c.course.vers - c.x;
+        const pas = Math.sign(reste) * Math.min(Math.abs(reste), COURSE * (echelle / 1.5) * dt);
+        c.x += pas;
+        c.foulee += (Math.abs(pas) / (FOULEE * echelle)) * Math.PI;
+        if (reste !== 0) c.face = Math.sign(reste);
+        if (Math.abs(reste) < 0.5) c.course = null;
+      } else if (c.pas) {
+        c.pas.t = Math.min(1, c.pas.t + dt / c.pas.duree);
         const e = 1 - (1 - c.pas.t) ** 2;
         c.x = c.pas.de + (c.pas.vers - c.pas.de) * e;
+        // La traînée suit le pas, et ne s'éteint qu'une fois arrivé.
+        Object.assign(c.pas.trainee, { vers: c.x, age: 0 });
         if (c.pas.t >= 1) c.pas = null;
-      } else if (c.armer <= 0 && (c.prochainPas -= dt) <= 0) {
-        c.prochainPas = entre(2.5, 4.5);
-        const vers = c.x + (Math.random() < 0.5 ? -1 : 1) * entre(40, 90);
-        let libre = Math.sign(vers - largeur / 2) === c.cote && Math.abs(vers - autre.x) >= ecart * 0.8;
-        for (let s = 0; libre && s <= 1; s += 0.1) libre = tientDebout(c.x + (vers - c.x) * s);
-        if (libre) c.pas = { de: c.x, vers, t: 0 };
+      } else if (
+        !c.saut &&
+        c.armer <= 0 &&
+        c.victoire <= 0 &&
+        entracte <= 0 &&
+        c.apparition >= 1 &&
+        (c.prochainPas -= dt) <= 0
+      ) {
+        c.prochainPas = entre(2.5, 5);
+        bouger(c);
       }
+      // Hors de la course, on fait face à l'adversaire.
+      if (!c.course && present(autre)) c.face = Math.sign(autre.x - c.x) || c.face;
 
       // Armer, puis lancer : le disque monte au-dessus de l'épaule et
       // s'illumine avant de partir.
       if (c.armer > 0) {
         c.armer -= dt;
+        if (c.charge) crepiter(c, dt);
         if (c.armer <= 0) {
           c.armer = 0;
-          if (autre.absent <= 0) projeter(c);
+          if (present(autre) && entracte <= 0) projeter(c);
+          else c.charge = false;
         }
-      } else if (c.aDisque && c.apparition >= 1 && autre.absent <= 0 && !c.pas && (c.recharge -= dt) <= 0) {
-        c.armer = ARMER;
+      } else if (
+        c.aDisque &&
+        c.apparition >= 1 &&
+        present(autre) &&
+        entracte <= 0 &&
+        !c.pas &&
+        !c.course &&
+        !c.saut &&
+        c.parer <= 0 &&
+        c.victoire <= 0 &&
+        (c.recharge -= dt) <= 0
+      ) {
+        c.charge = Math.random() < CHARGE;
+        c.armer = c.charge ? CHARGER : ARMER;
       }
     };
 
     /** Fait voler le disque par petits pas, rebondir sur les bords du hero, le
-     *  sol et le contenu, et toucher l'adversaire. Faux s'il a disparu. */
+     *  sol et le contenu, dévier sur le pointeur, et toucher l'adversaire.
+     *  Faux s'il a disparu. */
     const avancerDisque = (d: Disque, dt: number) => {
-      d.angle += ROTATION * dt;
-      d.sillage.push({ x: d.x, y: d.y });
-      if (d.sillage.length > SILLAGE) d.sillage.shift();
+      d.angle += ROTATION * (d.puissant ? 1.5 : 1) * dt;
+      const longueur = (d.retour ? SILLAGE_RETOUR : d.puissant ? SILLAGE_CHARGE : SILLAGE) * echelle;
       const lanceur = d.lanceur;
+      const teinte = lanceur.teinte;
 
       if (d.retour) {
         // Le lanceur n'est plus là pour le rattraper : le disque s'éteint.
-        if (lanceur.absent > 0) {
-          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte: lanceur.teinte });
+        if (!present(lanceur) || lanceur.disparition) {
+          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte });
           return false;
         }
         // Retour en ligne droite vers la main, comme rappelé.
-        const mx = lanceur.x + lanceur.face * PRISE.x - d.x;
-        const my = sol - PRISE.y - d.y;
+        const mx = lanceur.x + lanceur.face * k.prise.x - d.x;
+        const my = sol - hauteurDe(lanceur) - k.prise.y - d.y;
         const distance = Math.hypot(mx, my);
         if (distance < 10) {
           lanceur.aDisque = true;
           lanceur.recharge = entre(CADENCE, CADENCE * 2);
-          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte: lanceur.teinte });
+          effets.anneaux.push({ x: d.x, y: d.y, age: 0, teinte });
           return false;
         }
+        // La main se tend vers le disque qui arrive.
+        if (distance < 70 * echelle && lanceur.armer <= 0 && lanceur.parer <= 0) lanceur.rattraper = RATTRAPER;
         const pas = Math.min(distance, VITESSE_RETOUR * dt);
         d.x += (mx / distance) * pas;
         d.y += (my / distance) * pas;
+        noterSillage(d.sillage, d, longueur);
         return true;
       }
 
-      let reste = VITESSE_LANCER * dt;
+      const cible = adversaire(lanceur);
+      reagir(d);
+      const tourner = (a: number) => {
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        [d.vx, d.vy] = [d.vx * cos - d.vy * sin, d.vx * sin + d.vy * cos];
+      };
+      // Lancer brossé : la direction tourne, de moins en moins.
+      if (d.courbe) {
+        tourner(d.courbe * dt);
+        d.courbe *= 1 - 0.5 * dt;
+      }
+      // Ricochet qui a rebondi : il vire vers le buste de sa cible, tant
+      // qu'elle est devant lui (passé, il ne fait pas demi-tour).
+      if (d.guide && d.rebonds > 0 && !d.inoffensif && present(cible)) {
+        const vx = cible.x - d.x;
+        const vy = sol - hauteurDe(cible) - k.buste - d.y;
+        if (vx * d.vx + vy * d.vy > 0) {
+          const derive = Math.atan2(vy, vx) - Math.atan2(d.vy, d.vx);
+          const voulu = Math.atan2(Math.sin(derive), Math.cos(derive));
+          tourner(Math.max(-GUIDAGE * dt, Math.min(GUIDAGE * dt, voulu)));
+          d.courbe = 0;
+        }
+      }
+
+      // Le disque rebondit dès que son anneau touche le contenu.
+      const m = k.rayon + 2;
+      let reste = d.vitesse * dt;
       while (reste > 0) {
         const pas = Math.min(reste, 3);
         reste -= pas;
         const nx = d.x + d.vx * pas;
         const ny = d.y + d.vy * pas;
         let rebond = false;
-        if ((nx < RAYON && d.vx < 0) || (nx > largeur - RAYON && d.vx > 0)) {
+        // Un bord du hero renvoie le disque à son lanceur : sans quoi un
+        // disque raté traversait toute l'arène, aller et retour, avant de
+        // rentrer.
+        if ((nx < k.rayon && d.vx < 0) || (nx > largeur - k.rayon && d.vx > 0)) {
+          eclairs.push({ x: d.vx < 0 ? 1 : largeur - 1, y: d.y, vertical: true, age: 0, teinte });
           d.vx = -d.vx;
+          d.retour = true;
           rebond = true;
         }
-        if ((ny < RAYON && d.vy < 0) || (ny > sol - RAYON && d.vy > 0)) {
+        if ((ny < k.rayon && d.vy < 0) || (ny > sol - k.rayon && d.vy > 0)) {
+          compter(d.vy > 0 ? 'rebond-sol' : 'rebond-haut'); // DEBUG
+          if (d.vy > 0) ondes.push({ x: d.x, age: 0, force: 0.35, teinte });
+          else eclairs.push({ x: d.x, y: 1, vertical: false, age: 0, teinte });
           d.vy = -d.vy;
           rebond = true;
         }
         if (!rebond) {
-          const o = obstacleEn(nx, ny);
+          const o = obstacleEn(nx, ny, m);
           if (o) {
             // Arrivé par un côté : on renvoie l'horizontale ; par le dessus
-            // ou le dessous : la verticale.
-            if (d.x <= o.g || d.x >= o.d) d.vx = -d.vx;
-            else d.vy = -d.vy;
+            // ou le dessous : la verticale. L'éclair longe le bord frappé.
+            if (d.x <= o.g - m || d.x >= o.d + m) {
+              eclairs.push({ x: d.x <= o.g - m ? o.g - 2 : o.d + 2, y: d.y, vertical: true, age: 0, teinte });
+              d.vx = -d.vx;
+            } else {
+              eclairs.push({ x: d.x, y: d.y <= o.h - m ? o.h - 2 : o.b + 2, vertical: false, age: 0, teinte });
+              d.vy = -d.vy;
+            }
             rebond = true;
           }
         }
         if (rebond) {
+          noterSillage(d.sillage, d, longueur, true);
           d.rebonds++;
-          effets.gerbes.push(...jaillir(d.x, d.y, lanceur.teinte, 5));
+          d.reaction = null;
+          effets.gerbes.push(...jaillir(d.x, d.y, teinte, d.puissant ? 8 : 5));
         } else {
           d.x = nx;
           d.y = ny;
         }
       }
 
-      const cible = adversaire(lanceur);
-      if (
-        cible.absent <= 0 &&
-        cible.apparition >= 1 &&
-        Math.hypot(d.x - cible.x, d.y - (sol - HAUTEUR_BUSTE)) < PORTEE
-      ) {
-        if (Math.random() < PARADE) {
-          cible.parer = PARER;
-          cible.armer = 0;
-          effets.gerbes.push(...jaillir(d.x, d.y, cible.teinte, 9));
-        } else {
-          desagreger(cible);
+      // Le pointeur de la souris dévie le disque, comme un bord rond.
+      if (souris) {
+        const dx = d.x - souris.x;
+        const dy = d.y - souris.y;
+        const distance = Math.hypot(dx, dy);
+        const contact = DEFLECTEUR + k.rayon;
+        const nx = dx / distance;
+        const ny = dy / distance;
+        const vn = d.vx * nx + d.vy * ny;
+        if (distance > 0 && distance < contact && vn < 0) {
+          noterSillage(d.sillage, d, longueur, true);
+          Object.assign(d, {
+            vx: d.vx - 2 * vn * nx,
+            vy: d.vy - 2 * vn * ny,
+            x: souris.x + nx * contact,
+            y: souris.y + ny * contact,
+            courbe: 0,
+            reaction: null,
+          });
+          const x = souris.x + nx * DEFLECTEUR;
+          const y = souris.y + ny * DEFLECTEUR;
+          effets.gerbes.push(...jaillir(x, y, teinte, 6));
+          effets.anneaux.push({ x, y, age: 0, teinte });
         }
-        d.retour = true;
+      }
+
+      if (!d.inoffensif && !d.reaction && present(cible) && Math.abs(d.x - cible.x) < 6) compter('croise ' + (Math.round((d.y - (sol - hauteurDe(cible) - k.buste)) / 20) * 20) + (cible.apparition < 1 ? ' appar' : '') + (cible.course ? ' course' : cible.pas ? ' pas' : cible.saut ? ' saut' : '')); // DEBUG
+      if (!d.inoffensif && present(cible) && cible.apparition >= 1 && !cible.disparition) {
+        const by = sol - hauteurDe(cible) - k.buste;
+        if (Math.hypot(d.x - cible.x, d.y - by) < k.portee) {
+          noterSillage(d.sillage, d, longueur, true);
+          // Pris de court (le disque vient de rebondir), il pare encore une
+          // fois sur deux de ses parades ordinaires.
+          compter('contact-' + (d.reaction ?? 'null')); // DEBUG
+          if (figee || d.reaction === 'parer' || (d.reaction === null && Math.random() < PARADE / 2)) parer(cible, d);
+          else toucher(cible, d);
+        }
       }
 
       d.vol += dt;
+      if (!d.retour && (d.vol > volMax || d.rebonds > REBONDS_MAX)) compter(d.inoffensif ? 'fin-pare' : d.vol > volMax ? 'fin-vol' : 'fin-rebonds'); // DEBUG
       if (d.vol > volMax || d.rebonds > REBONDS_MAX) d.retour = true;
+      noterSillage(d.sillage, d, longueur, d.retour);
       return true;
+    };
+
+    /** Vrai pendant que deux disques se croisent : le sort (choc ou non) est
+     *  jeté une fois par croisement. */
+    let croisement = false;
+
+    /** Deux disques qui se croisent s'entrechoquent, parfois : ils échangent
+     *  leur élan le long de la ligne qui les joint, dans une gerbe aux deux
+     *  couleurs. */
+    const entrechoquer = () => {
+      const [a, b] = disques.filter((d) => !d.retour);
+      const distance = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : Infinity;
+      if (distance > 3 * k.rayon) croisement = false;
+      if (!a || !b || distance === 0 || distance >= 2 * k.rayon || croisement) return;
+      croisement = true;
+      if (Math.random() > CHOC) return;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const nx = dx / distance;
+      const ny = dy / distance;
+      const va = { x: a.vx * a.vitesse, y: a.vy * a.vitesse };
+      const vb = { x: b.vx * b.vitesse, y: b.vy * b.vitesse };
+      const pa = va.x * nx + va.y * ny;
+      const pb = vb.x * nx + vb.y * ny;
+      // Déjà en train de s'écarter : rien à faire.
+      if (pa - pb <= 0) return;
+      const orienter = (d: Disque, vx: number, vy: number) => {
+        const n = Math.hypot(vx, vy) || 1;
+        Object.assign(d, { vx: vx / n, vy: vy / n, courbe: 0, reaction: null, rebonds: d.rebonds + 1 });
+      };
+      compter('choc'); // DEBUG
+      orienter(a, va.x + (pb - pa) * nx, va.y + (pb - pa) * ny);
+      orienter(b, vb.x + (pa - pb) * nx, vb.y + (pa - pb) * ny);
+      const recul = (2 * k.rayon - distance) / 2;
+      a.x -= nx * recul;
+      a.y -= ny * recul;
+      b.x += nx * recul;
+      b.y += ny * recul;
+      const x = (a.x + b.x) / 2;
+      const y = (a.y + b.y) / 2;
+      effets.gerbes.push(...jaillir(x, y, a.lanceur.teinte, 8), ...jaillir(x, y, b.lanceur.teinte, 8));
+      effets.anneaux.push({ x, y, age: 0, teinte: a.lanceur.teinte }, { x, y, age: 0, teinte: b.lanceur.teinte });
+      secousse = Math.max(secousse, 1.5);
+    };
+
+    /** Où est le pointeur dans l'arène : seulement sur un espace libre, pas
+     *  sur le contenu. */
+    const suivreSouris = () => {
+      souris = null;
+      if (!pointeur || DEFLECTEUR <= 0) return;
+      const r = canvas.getBoundingClientRect();
+      const x = pointeur.x - r.left;
+      const y = pointeur.y - r.top;
+      if (x < 0 || y < 0 || x > largeur || y > sol || obstacleEn(x, y, 4)) return;
+      souris = { x, y };
+    };
+
+    /** La victoire prend immédiatement la ligne. Une réplique n'y entre
+     *  qu'une fois le fondu terminé et la piste rendue aux combattants. */
+    const avancerAnnonce = (dt: number) => {
+      if (figee) return;
+      if (annonce) {
+        annonce.age += dt;
+        if (annonce.debutFondu !== null && annonce.age >= annonce.debutFondu + FONDU) {
+          annonce = null;
+          attenteReplique = entre(8, 14);
+        }
+      } else if (entree === null && (attenteReplique -= dt) <= 0) {
+        const texte = REPLIQUES_TRON[indiceReplique];
+        indiceReplique = (indiceReplique + 1) % REPLIQUES_TRON.length;
+        annonce = {
+          morceaux: [[texte, '--text']],
+          age: 0,
+          debutFondu: texte.length * FRAPPE + LECTURE_REPLIQUE,
+        };
+      }
     };
 
     const avancer = (dt: number) => {
       if ((releve -= dt) <= 0) {
         releve = RELEVE;
         releverObstacles();
-        const libre = mesurerBande();
-        if (Math.abs(libre - bande) > 1) {
-          bande = libre;
+        const place = mesurerLibre();
+        if (Math.abs(place - libre) > 1) {
+          libre = place;
           dessinerGrille();
         }
       }
-      for (const c of combattants) avancerCombattant(c, dt);
-      disques = disques.filter((d) => avancerDisque(d, dt));
-      effets = vieillir(effets, dt);
-      if (pauseImpulsion > 0) pauseImpulsion -= dt;
-      else {
-        impulsion += IMPULSION * dt;
-        if (impulsion > largeur + TRAINE) {
-          impulsion = -TRAINE;
-          pauseImpulsion = entre(1, 2.5);
+      suivreSouris();
+      if (entracte > 0) {
+        const avant = entracte;
+        entracte -= dt;
+        // Le vainqueur s'efface à son tour, puis la manche suivante commence.
+        if (avant > SORTIE && entracte <= SORTIE) {
+          for (const c of combattants) if (present(c)) c.disparition = true;
+        }
+        if (entracte <= 0) {
+          entracte = 0;
+          nouvelleManche();
         }
       }
+      if (entree !== null) {
+        const suite = entree + dt;
+        for (const c of combattants) {
+          if (!present(c)) continue;
+          if (entree < c.horaire.fin && suite >= c.horaire.fin) atterrir(c);
+          if (suite >= c.horaire.fin) c.souffle += dt;
+        }
+        entree = combattants.every((c) => suite >= c.horaire.fin) ? null : suite;
+      } else {
+        for (const c of combattants) avancerCombattant(c, dt);
+        disques = disques.filter((d) => avancerDisque(d, dt));
+        entrechoquer();
+      }
+      effets = vieillir(effets, dt, sol);
+      ondes = ondes.filter((o) => (o.age += dt) < VIE_ONDE);
+      eclairs = eclairs.filter((e) => (e.age += dt) < VIE_ECLAIR);
+      trainees = trainees.filter((t) => (t.age += dt) < VIE_TRAINEE);
+      messages = messages.filter((m) => (m.age += dt) < VIE_MESSAGE);
+      avancerAnnonce(dt);
+    };
+
+    /** Le temps de la scène : figé un instant après un touché, puis au
+     *  ralenti, un ralenti qui se résorbe. */
+    const temps = (dt: number) => {
+      if (arret > 0) {
+        arret -= dt;
+        return 0;
+      }
+      if (ralenti > 0) {
+        ralenti = Math.max(0, ralenti - dt);
+        return dt * (1 - 0.65 * (ralenti / RALENTI));
+      }
+      return dt;
     };
 
     // ---------- Dessin ----------
 
-    /** Le sol électrisé : un faisceau le long du filet, et une impulsion de
-     *  lumière qui le parcourt de temps en temps. */
+    /** Les lumières s'additionnent de nuit, comme de la lumière ; de jour,
+     *  l'addition blanchirait tout sur le fond clair. */
+    const lumiere = () => {
+      ctx.globalCompositeOperation = p.jour ? 'source-over' : 'lighter';
+    };
+    const normal = () => {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    };
+
+    /** Le sol électrisé : un faisceau le long du filet, qui déborde des bords
+     *  pour que la secousse ne les découvre pas. */
     const dessinerSol = () => {
       ctx.strokeStyle = p.couleurs['--signal'];
       ctx.beginPath();
-      ctx.moveTo(0, ligneSol);
-      ctx.lineTo(largeur, ligneSol);
+      ctx.moveTo(-SECOUSSE, ligneSol);
+      ctx.lineTo(largeur + SECOUSSE, ligneSol);
       ctx.globalAlpha = 0.25;
       ctx.lineWidth = 6;
       ctx.stroke();
       ctx.globalAlpha = 0.75;
       ctx.lineWidth = 1;
       ctx.stroke();
-      if (impulsion > -TRAINE && impulsion < largeur + TRAINE) {
-        const lumiere = vif(p, '--signal');
-        const degrade = ctx.createLinearGradient(impulsion - TRAINE, 0, impulsion, 0);
-        degrade.addColorStop(0, transparent(lumiere));
-        degrade.addColorStop(1, lumiere);
-        ctx.strokeStyle = degrade;
-        ctx.beginPath();
-        ctx.moveTo(impulsion - TRAINE, ligneSol);
-        ctx.lineTo(impulsion, ligneSol);
-        ctx.globalAlpha = 0.35;
-        ctx.lineWidth = 6;
-        ctx.stroke();
-        ctx.globalAlpha = 0.95;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
       ctx.globalAlpha = 1;
     };
 
-    const dessiner = () => {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // La grille n'occupe que la bande du bas : on ne recopie que celle-ci.
-      if (grille && bande >= 16) {
-        const y = Math.max(0, Math.floor((ligneSol - bande) * dpr));
-        const h = canvas.height - y;
-        ctx.drawImage(grille, 0, y, canvas.width, h, 0, y, canvas.width, h);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      dessinerSol();
-      for (const f of effets.fantomes) dessinerFantome(p, f, ECHELLE);
-      for (const c of combattants) {
-        if (c.absent > 0) continue;
-        dessinerCombattant(
-          p,
-          {
-            x: c.x,
-            y: sol,
-            face: c.face,
-            teinte: c.teinte,
-            bras: c.parer > 0 ? 'parer' : c.lancer > 0 ? 'lancer' : c.armer > 0 ? 'armer' : 'garde',
-            disque: c.armer > 0 ? 'main' : c.aDisque ? 'dos' : null,
-            apparition: c.apparition,
-            bouclier: c.parer / PARER,
-            depuis: c.pas ? c.pas.de : null,
-          },
-          ECHELLE,
-        );
-      }
+    /** La lueur que chaque disque jette sur le sol sous lui : d'autant plus
+     *  vive et ramassée qu'il vole bas. */
+    const dessinerReflets = () => {
+      lumiere();
       for (const d of disques) {
-        dessinerDisque(p, d.x, d.y, d.angle, d.lanceur.teinte, d.sillage, { echelle: ECHELLE, masque: cache });
+        const h = sol - d.y;
+        if (h > 200 || cache(d.x, d.y)) continue;
+        const r = (34 + h * 0.5) * (echelle / 1.5);
+        const neon = p.couleurs[d.lanceur.teinte];
+        const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+        halo.addColorStop(0, neon);
+        halo.addColorStop(1, transparent(neon));
+        ctx.save();
+        ctx.translate(d.x, sol);
+        ctx.scale(1, 0.22);
+        ctx.globalAlpha = (1 - h / 200) * (d.puissant ? 0.5 : 0.32) * (p.jour ? 0.6 : 1);
+        ctx.fillStyle = halo;
+        ctx.fillRect(-r, -r, 2 * r, r);
+        ctx.restore();
+      }
+      normal();
+    };
+
+    /** Les ondes sur le sol : un anneau aplati par la perspective, dont seule
+     *  la moitié du fond, sur le sol, se voit. */
+    const dessinerOndes = () => {
+      lumiere();
+      ctx.lineWidth = 1.5;
+      for (const o of ondes) {
+        const u = o.age / VIE_ONDE;
+        const rx = (6 + 110 * o.force * (1 - (1 - u) ** 2)) * (echelle / 1.5);
+        ctx.strokeStyle = p.couleurs[o.teinte];
+        ctx.globalAlpha = (1 - u) * 0.8;
+        ctx.beginPath();
+        ctx.ellipse(o.x, sol, rx, rx * 0.16, 0, Math.PI, Math.PI * 2);
+        ctx.stroke();
+      }
+      normal();
+    };
+
+    /** La traînée d'un pas glissé, au ras du sol : vive côté combattant,
+     *  éteinte au point de départ. */
+    const dessinerTrainees = () => {
+      lumiere();
+      ctx.lineWidth = 2;
+      for (const t of trainees) {
+        if (Math.abs(t.vers - t.de) < 2) continue;
+        const neon = p.couleurs[t.teinte];
+        const degrade = ctx.createLinearGradient(t.de, 0, t.vers, 0);
+        degrade.addColorStop(0, transparent(neon));
+        degrade.addColorStop(1, neon);
+        ctx.strokeStyle = degrade;
+        ctx.globalAlpha = 0.9 * (1 - t.age / VIE_TRAINEE);
+        ctx.beginPath();
+        ctx.moveTo(t.de, sol);
+        ctx.lineTo(t.vers, sol);
+        ctx.stroke();
+      }
+      normal();
+    };
+
+    /** L'éclair le long d'un bord qu'un disque vient de frapper : bord du
+     *  hero ou du contenu. Il s'étire en s'éteignant. */
+    const dessinerEclairs = () => {
+      lumiere();
+      for (const e of eclairs) {
+        const u = e.age / VIE_ECLAIR;
+        const demi = (18 + 22 * u) * (echelle / 1.5);
+        const [x1, y1, x2, y2] = e.vertical
+          ? [e.x, e.y - demi, e.x, e.y + demi]
+          : [e.x - demi, e.y, e.x + demi, e.y];
+        const neon = p.couleurs[e.teinte];
+        const degrade = ctx.createLinearGradient(x1, y1, x2, y2);
+        degrade.addColorStop(0, transparent(neon));
+        degrade.addColorStop(0.5, neon);
+        degrade.addColorStop(1, transparent(neon));
+        ctx.strokeStyle = degrade;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.globalAlpha = 0.35 * (1 - u);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.globalAlpha = 1 - u;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      normal();
+    };
+
+    /** Le point d'apparition, qui s'allume sur le sol avant que le combattant
+     *  s'y matérialise : un trait qui s'étire, et un cône de lumière qui monte
+     *  à sa hauteur en s'effilant. */
+    const dessinerPreavis = (c: Combattant) => {
+      if (c.arrivee === null || c.absent > PREAVIS) return;
+      const u = 1 - Math.max(0, c.absent) / PREAVIS;
+      const x = c.arrivee;
+      const neon = p.couleurs[c.teinte];
+      const haut = k.taille * u;
+      const lueur = ctx.createLinearGradient(0, sol - haut, 0, sol);
+      lueur.addColorStop(0, transparent(neon));
+      lueur.addColorStop(1, neon);
+      lumiere();
+      ctx.fillStyle = lueur;
+      ctx.globalAlpha = 0.22 * u;
+      ctx.beginPath();
+      ctx.moveTo(x - 13 * echelle, sol);
+      ctx.lineTo(x - 2 * echelle, sol - haut);
+      ctx.lineTo(x + 2 * echelle, sol - haut);
+      ctx.lineTo(x + 13 * echelle, sol);
+      ctx.closePath();
+      ctx.fill();
+      normal();
+      ctx.strokeStyle = neon;
+      ctx.globalAlpha = u;
+      ctx.lineWidth = 1.2 * echelle;
+      ctx.beginPath();
+      ctx.moveTo(x - 13 * echelle * u, sol);
+      ctx.lineTo(x + 13 * echelle * u, sol);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    };
+
+    /** Autour du pointeur, quand un disque approche : l'anneau qui va le
+     *  dévier, en pointillé. */
+    const dessinerDeflecteur = () => {
+      if (!souris) return;
+      let proche = Infinity;
+      for (const d of disques) if (!d.retour) proche = Math.min(proche, Math.hypot(d.x - souris.x, d.y - souris.y));
+      const force = Math.min(1, Math.max(0, 1 - (proche - 40) / 140));
+      if (force <= 0) return;
+      ctx.strokeStyle = p.couleurs['--text'];
+      ctx.globalAlpha = 0.45 * force;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(souris.x, souris.y, DEFLECTEUR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    };
+
+    /** Les lignes de journal qui montent d'un combattant touché, et
+     *  s'effacent. */
+    const dessinerMessages = () => {
+      if (!messages.length) return;
+      ctx.font = `500 ${Math.round(10 + echelle)}px ${police}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      for (const m of messages) {
+        const u = m.age / VIE_MESSAGE;
+        const demi = ctx.measureText(m.texte).width / 2;
+        const x = Math.min(largeur - demi - 6, Math.max(demi + 6, m.x));
+        ctx.fillStyle = p.couleurs[m.teinte];
+        ctx.globalAlpha = u < 0.6 ? 1 : (1 - u) / 0.4;
+        ctx.fillText(m.texte, x, m.y - 28 * (1 - (1 - u) ** 2));
+      }
+      ctx.textAlign = 'start';
+      ctx.globalAlpha = 1;
+    };
+
+    /** Réplique ou victoire, tapée juste au-dessus du portique central. */
+    const dessinerAnnonce = () => {
+      if (!annonce) return;
+      const morceaux = annonce.morceaux;
+      const complet = morceaux.map(([texte]) => texte).join('');
+      const visible = complet.slice(0, Math.floor(annonce.age / FRAPPE));
+      let reste = visible.length;
+      const tape = visible === complet;
+      ctx.font = `500 13px ${police}`;
+      ctx.textBaseline = 'middle';
+      // Centrer l'encre des lettres déjà tapées sur le portique, indépendamment du curseur.
+      const encre = ctx.measureText(visible);
+      let x = (largeur + encre.actualBoundingBoxLeft - encre.actualBoundingBoxRight) / 2;
+      const y = ligneSol - bande - RETRAIT_ANNONCE;
+      const fondu = annonce.debutFondu === null ? 0 : Math.max(0, annonce.age - annonce.debutFondu);
+      ctx.globalAlpha = 1 - fondu / FONDU;
+      for (const [texte, teinte] of morceaux) {
+        if (reste <= 0) break;
+        const ecrit = texte.slice(0, reste);
+        reste -= texte.length;
+        ctx.fillStyle = p.couleurs[teinte];
+        ctx.fillText(ecrit, x, y);
+        x += ctx.measureText(ecrit).width;
+      }
+      // Le curseur : fixe pendant la frappe, il clignote une fois la ligne
+      // écrite.
+      if (!tape || Math.floor(annonce.age / 0.53) % 2 === 0) {
+        ctx.fillStyle = p.couleurs['--signal'];
+        const xCurseur = visible ? x + 3 : (largeur - LARGEUR_CURSEUR) / 2;
+        ctx.fillRect(xCurseur, y - HAUTEUR_CURSEUR / 2, LARGEUR_CURSEUR, HAUTEUR_CURSEUR);
+      }
+      ctx.globalAlpha = 1;
+      ctx.textBaseline = 'alphabetic';
+    };
+
+    /** Ce que le dessin partagé sait d'un combattant. */
+    const pose = (c: Combattant): Pose => ({
+      x: c.x,
+      y: sol,
+      face: c.face,
+      teinte: c.teinte,
+      bras:
+        c.parer > 0
+          ? 'parer'
+          : c.lancer > 0
+            ? 'lancer'
+            : c.armer > 0
+              ? 'armer'
+              : c.rattraper > 0
+                ? 'rattraper'
+                : c.victoire > 0
+                  ? 'victoire'
+                  : 'garde',
+      disque: c.armer > 0 || (c.victoire > 0 && c.aDisque) ? 'main' : c.aDisque ? 'dos' : null,
+      apparition: c.apparition,
+      bouclier: Math.min(1, c.parer / PARER),
+      depuis: c.pas ? c.pas.de : null,
+      saut: hauteurDe(c) / echelle,
+      foulee: c.course ? c.foulee : null,
+      eclat: c.charge ? 1 + (1 - c.armer / CHARGER) : 1,
+      souffle: Math.sin(c.souffle * 2.2) * 0.5,
+    });
+
+    const dessinerDuel = () => {
+      dessinerTrainees();
+      dessinerOndes();
+      for (const c of combattants) if (c.absent > 0) dessinerPreavis(c);
+      for (const f of effets.fantomes) dessinerFantome(p, f, echelle);
+      for (const c of combattants) {
+        if (!present(c)) continue;
+        if (entree !== null && entree < c.horaire.depart) continue;
+        if (entree !== null && entree < c.horaire.fin) dessinerEntreeMoto(p, c, entree, { largeur, sol, echelle, libre });
+        else dessinerCombattant(p, pose(c), echelle);
+      }
+      if (disques.length) {
+        ctx.save();
+        for (const decoupe of decoupesDisques) ctx.clip(decoupe, 'evenodd');
+        for (const d of disques) {
+          dessinerDisque(p, d.x, d.y, d.angle, d.lanceur.teinte, d.sillage, {
+            echelle,
+            puissance: d.puissant ? 1 : 0,
+          });
+        }
+        ctx.restore();
       }
       dessinerEffets(p, effets);
+      dessinerEclairs();
+      dessinerDeflecteur();
+      dessinerMessages();
+      dessinerAnnonce();
+    };
+
+    const dessinerArene = (avecDuel: boolean) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const sx = avecDuel && secousse > 0 ? (Math.random() * 2 - 1) * secousse : 0;
+      if (grille && bande >= 16) {
+        const y = Math.max(0, Math.floor((ligneSol - bande) * dpr));
+        const h = grille.height - y;
+        ctx.drawImage(grille, 0, y, grille.width, h, Math.round(sx * dpr), y, grille.width, h);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, sx * dpr, 0);
+      if (avecDuel) dessinerReflets();
+      dessinerSol();
+      if (avecDuel) dessinerDuel();
+    };
+
+    const dessiner = (repeindreDecor = false) => {
+      if (!ctxPassage || !envol || (niveau === 0 && !passage)) {
+        envol = null;
+        calque.hidden = true;
+        dessinerArene(true);
+        return;
+      }
+      if (calque.hidden || repeindreDecor) dessinerArene(false);
+      const indiceBas = passage?.phase === 'chute' ? niveau + 1 : niveau;
+      const palierHaut = paliers[indiceBas - 1];
+      const palierBas = paliers[indiceBas];
+      const haut = Math.floor(palierHaut.sol - (SILHOUETTE.haut + 10) * echelle);
+      const taille = Math.ceil(palierBas.sol + BAS_PLATEFORME * echelle + 3) - haut;
+      if (calque.width !== canvas.width) calque.width = canvas.width;
+      if (calque.height !== Math.round(taille * dpr)) calque.height = Math.round(taille * dpr);
+      calque.style.top = `${haut}px`;
+      calque.style.height = `${taille}px`;
+      calque.hidden = false;
+      ctxPassage.setTransform(dpr, 0, 0, dpr, 0, -haut * dpr);
+      // En boucle, seule la bande des pilotes bouge. La première image et
+      // les changements de décor repeignent aussi la brèche du filet supérieur.
+      const debut = escale && !repeindreDecor
+        ? Math.max(haut, Math.floor(palierBas.sol - HAUTEUR_ESCALE * echelle)) : haut;
+      const hDessin = haut + taille - debut;
+      ctxPassage.save();
+      ctxPassage.beginPath();
+      ctxPassage.rect(0, debut, largeur, hDessin);
+      ctxPassage.clip();
+      ctxPassage.clearRect(0, debut, largeur, hDessin);
+      const pinceau = { ...p, ctx: ctxPassage, police };
+      const rapport = largeur / envol.largeur;
+      const trajets = envol.pilotes.map((initiale, i) => {
+        const depart: Pose = {
+          ...initiale, x: initiale.x * rapport, y: sol,
+          depuis: initiale.depuis === null ? null : initiale.depuis * rapport,
+        };
+        const enHaut = passage?.phase === 'rappel' && palierHaut.appui === 'piste'
+          ? pose(combattants[i])
+          : surPalier(depart, paliers, indiceBas - 1, echelle);
+        return { haut: enHaut, bas: surPalier(depart, paliers, indiceBas, echelle) };
+      });
+      dessinerPassage(pinceau, trajets, passage, escale, echelle);
+      ctxPassage.restore();
     };
 
     // ---------- Cycle de vie ----------
@@ -648,14 +1790,61 @@
     let image = 0;
     let precedent = 0;
     let visible = false;
+    let solVisible = !score;
+
+    const escaleEnVue = () => {
+      const pieds = origineDansPage + paliers[niveau].sol - scrollY;
+      return pieds >= hauteurBarre + k.taille && pieds <= innerHeight;
+    };
+    const auRepos = () => niveau > 0 && niveau === destination && !passage && !escaleEnVue();
+
+    const arriver = (palier: number) => {
+      niveau = palier;
+      passage = null;
+    };
+
+    /** Un seul passage entre deux voisins à la fois. Une inversion en vol
+     *  change la destination, sans dédoubler les pilotes ni perdre la manche. */
+    const avancerPassage = (dt: number) => {
+      if (!passage) {
+        const rester = niveau === destination;
+        if (rester && niveau > 0) escale ??= ouvrirEscale(niveau, paliers.length - 1);
+        if (escale && avancerEscale(escale, dt, escaleEnVue(), rester)) return true;
+        escale = null;
+        if (rester) return false;
+        if (niveau === 0) {
+          const prets = combattants.every((c) => present(c) && c.apparition >= 1 && !c.saut);
+          if (entree !== null || entracte > 0 || !prets) return false;
+          envol = { largeur, pilotes: combattants.map(pose) };
+        }
+        passage = { phase: destination > niveau ? 'chute' : 'rappel', age: 0 };
+      }
+      const voisin = niveau + (passage.phase === 'chute' ? 1 : -1);
+      const haut = paliers[Math.min(niveau, voisin)].sol;
+      const bas = paliers[Math.max(niveau, voisin)].sol;
+      const ecran = scrollY - origineDansPage;
+      const horsChamp = bas + BAS_PLATEFORME * echelle < ecran || haut - k.taille > ecran + innerHeight;
+      passage.age += dt;
+      if (horsChamp || passage.age >= dureePassage(passage.phase, bas - haut)) {
+        arriver(voisin);
+      }
+      return true;
+    };
 
     const boucle = (instant: number) => {
+      // Sur tablette le hero peut dépasser l'écran : attendre que la piste
+      // soit en vue pour ne pas jouer toute l'entrée sous le pli.
+      if (entree !== null && !solVisible && destination === 0) {
+        image = 0;
+        return;
+      }
       // Plafonné : au retour d'un onglet en arrière-plan, rien ne saute.
       const dt = Math.min((instant - precedent) / 1000, 0.05);
       precedent = instant;
-      avancer(dt);
+      if (!avancerPassage(dt)) avancer(temps(dt));
+      secousse = Math.max(0, secousse - (dt * SECOUSSE) / 0.3);
       dessiner();
-      image = requestAnimationFrame(boucle);
+      image = auRepos() ? 0 : requestAnimationFrame(boucle);
     };
 
     const arreter = () => {
@@ -665,50 +1854,123 @@
 
     const demarrer = () => {
       if (image || !visible || !ordinateur.matches || mouvementReduit.matches || !largeur) return;
+      if (auRepos()) return;
       precedent = performance.now();
       image = requestAnimationFrame(boucle);
     };
 
     /** Sans animation : le duel joué en silence le temps d'un premier lancer,
-     *  pour que l'image fixe montre un disque en vol. Le score reste à zéro. */
+     *  pour que l'image fixe montre un disque en vol. Personne n'y est touché,
+     *  et le score reste à zéro. */
     const imageFixe = () => {
+      figee = true;
       for (let i = 0; i < 150; i++) avancer(1 / 60);
-      scores.flynn = 0;
-      scores.daemon = 0;
-      points.forEach((el) => (el.textContent = '0'));
+      figee = false;
+      for (const c of combattants) Object.assign(c, { vies: VIES, manches: 0 });
       numeroManche = 1;
-      if (manche) manche.textContent = '1';
+      afficherScore();
+      messages = [];
+      annonce = null;
+      indiceReplique = 0;
+      attenteReplique = 0;
+      arret = 0;
+      ralenti = 0;
+      secousse = 0;
       dessiner();
     };
 
-    const preparer = () => {
-      if (!ordinateur.matches || !dimensionner()) return;
+    const preparer = (replacer: boolean) => {
+      if (!ordinateur.matches) {
+        paliers = [];
+        seuils = [];
+        passage = null;
+        escale = null;
+        envol = null;
+        niveau = destination = 0;
+        calque.hidden = true;
+        return;
+      }
+      if (mouvementReduit.matches) {
+        entree = null;
+        entracte = 0;
+      }
+      if (!dimensionner(replacer)) return;
       if (mouvementReduit.matches) imageFixe();
-      else dessiner();
+      else dessiner(true);
     };
 
-    const relancer = () => {
+    const relancer = (replacer = false) => {
       arreter();
-      preparer();
+      preparer(replacer);
       demarrer();
     };
 
     lireCouleurs();
     new MutationObserver(() => {
       lireCouleurs();
-      if (!image && largeur) dessiner();
+      if (ordinateur.matches && largeur) dessiner(true);
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-    // Le hero change de taille : l'arène se recale et les combattants se
-    // replacent (les scores restent).
-    new ResizeObserver(relancer).observe(canvas);
-    new IntersectionObserver(([entree]) => {
-      visible = entree.isIntersecting;
+    // Le pointeur de la souris dévie les disques. Le canevas ne reçoit aucun
+    // évènement (pointer-events: none) : on écoute le hero, sans rien bloquer.
+    hero.addEventListener(
+      'pointermove',
+      (e) => {
+        pointeur = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null;
+      },
+      { passive: true },
+    );
+    hero.addEventListener('pointerleave', () => {
+      pointeur = null;
+    });
+
+    // Les niveaux suivent aussi les cartes qui se replient et les polices
+    // qui se chargent, sans déplacer la piste du duel.
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    let ancreInitiale = navigation?.type === 'navigate' && location.hash
+      ? [...sections].find((section) => `#${section.id}` === location.hash)
+      : undefined;
+    const dimensions = new ResizeObserver(() => {
+      relancer();
+      // À l'ouverture de /#certifs, le navigateur a parfois déjà suivi le
+      // fragment avant la mesure des filets. Respecter une position restaurée par Retour.
+      if (ancreInitiale && seuils.length && `#${ancreInitiale.id}` === location.hash) {
+        ancreInitiale.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
+      ancreInitiale = undefined;
+    });
+    dimensions.observe(hero);
+    dimensions.observe(document.body);
+    for (const section of sections) dimensions.observe(section);
+    const suivreDefilement = () => {
+      if (paliers.length < 2) return;
+      const avant = destination;
+      lireDestination();
+      if (destination !== avant || niveau > 0) demarrer();
+    };
+    window.addEventListener('scroll', suivreDefilement, { passive: true });
+    window.addEventListener('resize', () => {
+      mesurerSeuils();
+      suivreDefilement();
+    });
+    const visibilite = new IntersectionObserver((changements) => {
+      for (const changement of changements) {
+        if (changement.target === parcours) visible = changement.isIntersecting;
+        else solVisible = changement.isIntersecting;
+      }
       if (visible) demarrer();
-      else arreter();
-    }).observe(canvas);
-    ordinateur.addEventListener('change', relancer);
-    mouvementReduit.addEventListener('change', relancer);
+      else {
+        arreter();
+        if (passage) {
+          arriver(destination);
+          dessiner();
+        }
+      }
+    });
+    visibilite.observe(parcours);
+    if (score) visibilite.observe(score);
+    ordinateur.addEventListener('change', () => relancer(true));
+    mouvementReduit.addEventListener('change', () => relancer(true));
   }
 
   const canvas = document.querySelector<HTMLCanvasElement>('.arene');
@@ -718,19 +1980,20 @@
 </script>
 
 <style>
-  /* Le canevas couvre le hero, derrière son contenu (z-index -1 dans le
-     contexte d'empilement que .hero--arene ouvre, voir index.astro), et
-     déborde d'un pixel sur le filet du bas, qu'il redessine en sol électrisé.
-     Un canevas positionné ne s'étire pas entre ses ancres : largeur et
-     hauteur sont explicites. */
-  .arene {
+  /* Les deux canevas partagent le repère du hero. Le calque du passage peut
+     ainsi déborder dans les sections sans intercepter le pointeur. */
+  .arene,
+  :global(.arene__passage) {
     position: absolute;
     top: 0;
     left: 0;
     z-index: -1;
     width: 100%;
-    height: calc(100% + 1px);
     pointer-events: none;
+  }
+
+  .arene {
+    height: calc(100% + 1px);
   }
 
   /* Le score, posé au milieu du sol comme une légende sur une ligne : son
@@ -741,6 +2004,7 @@
     left: 50%;
     z-index: 1;
     display: flex;
+    align-items: center;
     gap: 1.6rem;
     margin: 0;
     padding: 0 1rem;
@@ -760,14 +2024,58 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .arene__score .arene__daemon {
+  /* Chaque camp : le nom, les vies de la manche, les manches gagnées. */
+  .arene__camp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  /* Les vies : un segment par vie, à la couleur du combattant. Une vie
+     perdue ne garde que son contour, après avoir clignoté. */
+  .arene__vies {
+    display: inline-flex;
+    gap: 3px;
+    color: var(--text);
+  }
+
+  .arene__camp--daemon .arene__vies,
+  .arene__camp--daemon b {
     color: var(--signal);
+  }
+
+  .arene__vies i {
+    width: 0.6rem;
+    height: 0.3rem;
+    background: currentColor;
+  }
+
+  .arene__vies i[data-vide] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+
+  .arene__vies i[data-perte] {
+    animation: arene-perte 0.6s steps(1, end);
+  }
+
+  @keyframes arene-perte {
+    0%,
+    50% {
+      background: currentColor;
+    }
+
+    25%,
+    75% {
+      background: transparent;
+    }
   }
 
   /* Téléphone : le fond animé occupe toute la page, l'arène s'efface. La
      requête doit rester l'inverse de ORDINATEUR, dans le script. */
   @media (max-width: 640px) {
     .arene,
+    :global(.arene__passage),
     .arene__score {
       display: none;
     }

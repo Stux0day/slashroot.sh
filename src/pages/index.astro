@@ -9,8 +9,10 @@ import { join } from 'node:path';
 
 import ArenaHero from '../components/ArenaHero.astro';
 import Bruit from '../components/Bruit.astro';
+import ConeyIsland from '../components/ConeyIsland.astro';
 import Fond from '../components/Fond.astro';
 import Footer from '../components/Footer.astro';
+import LienCV from '../components/LienCV.astro';
 import PanneauHero from '../components/PanneauHero.astro';
 // La section stack, sortie de cette page parce qu'elle a beaucoup bougé et
 // qu'elle a son propre CSS. Elle rend elle-même sa <section id="stack">, avec
@@ -26,7 +28,6 @@ import {
   certifs,
   dispositionHero,
   effetTitre,
-  fondAnime,
   fondHero,
   identite,
   travaux,
@@ -44,7 +45,7 @@ if (!existsSync(join(process.cwd(), 'public', 'cv.pdf'))) {
 }
 
 // --- Bannière -------------------------------------------------------------
-// Intro : le nom est découpé du reste pour être écrit en clair sur le gris.
+// Intro : le mot mis en avant est découpé du reste de la phrase.
 const posNom = banniere.intro.indexOf(banniere.nom);
 
 // Titre sur deux lignes, coupé à l'espace le plus proche du milieu :
@@ -118,19 +119,16 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
     <main>
       <!-- HERO : deux dispositions, au choix dans src/data/site.ts
            (dispositionHero, voir le README) :
-           - base : l'identité et le flux de journal à gauche ; à droite, la
-             fenêtre systemctl et le bouton du CV sous elle ;
+           - base : l'accroche et le journal à gauche ; à droite, le panorama
+             de Coney Island et la fiche systemctl avec le lien du CV ;
            - superposee : l'identité et le bouton du CV à gauche ; à droite, la
              fenêtre systemctl devant et le journal derrière, décalé.
-           hero--sobre : un fond animé tourne déjà, la ligne qui ferme le hero
-           reste un filet ordinaire (voir le style sur téléphone).
            hero--arene : le duel au disque se joue dans le hero (fondHero),
            sur ordinateur et tablette. -->
       <section
         class:list={[
           'hero',
           `hero--${dispositionHero}`,
-          fondAnime !== 'aucun' && 'hero--sobre',
           fondHero !== 'aucun' && 'hero--arene',
         ]}
         data-fond-filet
@@ -140,62 +138,47 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         {fondHero === 'disques' && <ArenaHero />}
 
         <header class="hero__entete">
-          <p class="banniere__intro" data-fond="texte">
-            <span class="banniere__ponct">//</span>
-            {
-              posNom === -1 ? (
-                banniere.intro
-              ) : (
-                <>
-                  {banniere.intro.slice(0, posNom)}
-                  <span class="banniere__nom">{banniere.nom}</span>
-                  {banniere.intro.slice(posNom + banniere.nom.length)}
-                </>
-              )
-            }
-          </p>
-          {/* --nb-car-max : signes de la ligne la plus longue, sur laquelle se
-              cale la taille du titre. Par ligne, --nb-car fait avancer la frappe
-              d'un caractère à chaque pas. L'espace entre les lignes n'a aucun
-              effet visuel (ce sont des blocs) : il sépare les deux mots dans le
-              nom que lisent les lecteurs d'écran. */}
-          {/* banniere__titre--ombre ou --balayage : l'effet du titre, choisi
-              dans src/data/site.ts (effetTitre, voir le README). */}
-          <h1
-            class:list={['banniere__titre', `banniere__titre--${effetTitre}`]}
-            data-fond="texte"
-            style={`--nb-car-max: ${nbCarLigneMax}; --retrait: ${RETRAIT}`}
-          >
-            {
-              lignesTitre.map((l, i) => (
-                <>
-                  {i > 0 && ' '}
-                  <span
-                    class="banniere__ligne"
-                    style={`--nb-car: ${l.nbCar}; --duree: ${l.nbCar * PAS_FRAPPE_MS}ms; --retard: ${l.retardMs}ms`}
-                  >
-                    {l.avant && <span class="banniere__ponct" aria-hidden="true">{l.avant}</span>}
-                    {l.texte}
-                    {l.apres && <span class="banniere__ponct" aria-hidden="true">{l.apres}</span>}
-                  </span>
-                </>
-              ))
-            }
-          </h1>
-
-          {/* Le flux de journal et le bouton du CV changent de colonne selon la
-              disposition : une seule des deux branches est rendue, de ce côté
-              comme de l'autre. Le flux est décoratif (aria-hidden). */}
-          {dispositionHero === 'base' && <Bruit visibles={5} />}
-          {
-            dispositionHero === 'superposee' && (
-              <div class="hero__actions">
-                <a class="btn btn--primaire" href="/cv.pdf" download data-fond="bloc">
-                  Télécharger le CV
-                </a>
-              </div>
-            )
-          }
+          <hgroup class="hero__accroche">
+            <p class="banniere__intro" data-fond="texte">
+              <span class="banniere__ponct">//</span>
+              {
+                posNom === -1 ? (
+                  banniere.intro
+                ) : (
+                  <>
+                    {banniere.intro.slice(0, posNom)}
+                    <span class="banniere__nom">{banniere.nom}</span>
+                    {banniere.intro.slice(posNom + banniere.nom.length)}
+                  </>
+                )
+              }
+            </p>
+            {/* --nb-car-max cale la taille du titre ; --nb-car fait avancer
+                la frappe d'une lettre par pas. L'espace entre les blocs sépare
+                les deux mots pour les lecteurs d'écran. */}
+            <h1
+              class:list={['banniere__titre', `banniere__titre--${effetTitre}`]}
+              data-fond="texte"
+              style={`--nb-car-max: ${nbCarLigneMax}; --retrait: ${RETRAIT}`}
+            >
+              {
+                lignesTitre.map((l, i) => (
+                  <>
+                    {i > 0 && ' '}
+                    <span
+                      class="banniere__ligne"
+                      style={`--nb-car: ${l.nbCar}; --duree: ${l.nbCar * PAS_FRAPPE_MS}ms; --retard: ${l.retardMs}ms`}
+                    >
+                      {l.avant && <span class="banniere__ponct" aria-hidden="true">{l.avant}</span>}
+                      {l.texte}
+                      {l.apres && <span class="banniere__ponct" aria-hidden="true">{l.apres}</span>}
+                    </span>
+                  </>
+                ))
+              }
+            </h1>
+          </hgroup>
+          {dispositionHero === 'base' ? <Bruit visibles={6} etendu /> : <LienCV />}
         </header>
 
         <div class="hero__terminal">
@@ -203,27 +186,27 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
               journal posé derrière elle (voir le style « Disposition
               superposee »). Le cadre qui les enveloppe borne ce décalage. */}
           <div class="hero__fenetres">
-            {/* La fenêtre se lit comme une image légendée : un lecteur d'écran
-                reçoit le statut en une phrase, pas la sortie de systemctl. */}
-            <div
-              class="unit unit--hero"
-              role="img"
-              aria-label={`Statut : ${identite.role}, ${identite.statut}`}
-              data-fond="bloc"
-            >
-              {/* La barre porte la commande, la sortie suit directement. Une
-                  barre « flynn@bastion: ~ » au-dessus d'une ligne
-                  « $ systemctl… » faisait deux invites pour une seule
-                  commande. */}
-              <div class="unit__barre">
-                <span class="unit__prompt">$</span> systemctl status {identite.service}
+            <ConeyIsland />
+            <div class="hero__fiche">
+              {/* Le lien partage la barre de la fiche à l'écran, mais reste hors
+                  de role="img" pour être accessible au clavier et au lecteur d'écran. */}
+              {dispositionHero === 'base' && <LienCV />}
+              <div
+                class="unit unit--hero"
+                role="img"
+                aria-label={`Statut : ${identite.role}, ${identite.statut}`}
+                data-fond="bloc"
+              >
+                <div class="unit__barre">
+                  <span class="unit__prompt">$</span> systemctl status {identite.service}
+                </div>
+                <pre class="unit__sortie"><span class="ln"><span class="dot" aria-hidden="true"></span> <b>{identite.service}</b><span class="unit__role"> — {identite.role}</span></span>
+<span class="ln"><span>     Loaded: </span><span><span class="v">loaded</span> <span class="unit__segment">(/etc/systemd/system/</span><span class="unit__segment">{identite.service}; <span class="v">enabled</span>)</span></span></span>
+<span class="ln"><span>     Active: </span><span><span class="live">active (running)</span> <span class="unit__segment">since {identite.depuis}</span></span></span>
+<span class="ln"><span>   Location: </span><span class="v">{identite.ville}</span></span>
+<span class="ln"><span>     Status: </span><span class="v">"{identite.statut}"</span></span>
+<span class="ln"><span>      Tasks: </span><span class="v">infra, automatisation, sécurité, observabilité</span></span></pre>
               </div>
-              <pre class="unit__sortie"><span class="ln"><span class="dot" aria-hidden="true"></span> <b>{identite.service}</b> — {identite.role}</span>
-<span class="ln">     Loaded: <span class="v">loaded</span> (/etc/systemd/system/{identite.service}; <span class="v">enabled</span>)</span>
-<span class="ln">     Active: <span class="live">active (running)</span> since {identite.depuis}</span>
-<span class="ln">   Location: <span class="v">{identite.ville}</span></span>
-<span class="ln">     Status: <span class="v">"{identite.statut}"</span></span>
-<span class="ln">      Tasks: <span class="v">infra, automatisation, sécurité, observabilité</span></span></pre>
             </div>
             {dispositionHero === 'superposee' && <Bruit visibles={5} />}
           </div>
@@ -232,17 +215,8 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
               disque, duel de motos, supervision ou horloge. Masqué sur
               téléphone. */}
           <PanneauHero />
-
-          {
-            dispositionHero === 'base' && (
-              <div class="hero__actions">
-                <a class="btn btn--primaire" href="/cv.pdf" download data-fond="bloc">
-                  Télécharger le CV
-                </a>
-              </div>
-            )
-          }
         </div>
+
       </section>
 
       <Stack />
@@ -317,12 +291,11 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
       /* ---------- Titre du hero ---------- */
       /* Seul endroit du site en VT323 : une police pixel n'a qu'une graisse
          et fatigue vite en lecture suivie, mais elle porte bien un titre.
-         Les tailles se calent sur la largeur de la colonne de gauche (100cqi,
-         voir .hero__entete), qui partage la ligne avec la fenêtre de
-         terminal. */
+          Les tailles se calent sur la largeur de la colonne de l'accroche
+          (100cqi, voir .hero__accroche). */
 
       /* L'intro se lit comme un commentaire de code : toute la ligne en gris,
-         pour que le titre reste la seule chose en rouge, et le nom seul en
+         pour que le titre reste la seule chose en rouge, et un seul mot en
          clair. En rouge, elle concurrençait le titre. */
       .banniere__intro {
         margin: 0 0 0.15em;
@@ -334,15 +307,19 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
       }
 
       .banniere__nom {
-        color: var(--text);
+        color: #fff;
+      }
+
+      :root[data-theme='clair'] .banniere__nom {
+        background-color: var(--text);
       }
 
       /* Le titre sur deux lignes, comme une affiche : sur une seule, il
          laissait la colonne de gauche presque vide à côté de la fenêtre de
          terminal. Taille calée sur la ligne la plus longue (--nb-car-max) :
          elle occupe environ 70 % de la colonne (VT323 fait un peu moins de
-         0,42 em par caractère, lettrage compris). Environ 120 px à 1440 px de
-         large, pas plus au-delà ; plancher à 2,2rem (mobile). */
+          0,42 em par caractère, lettrage compris). Plafond à 7,5rem sur grand
+          écran ; plancher à 2,2rem sur téléphone. */
       .banniere__titre {
         margin: 0;
         color: var(--signal);
@@ -440,61 +417,207 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
       }
 
       /* ---------- Hero ---------- */
-      /* Deux colonnes inégales : l'identité à gauche, la fenêtre de terminal à
-         droite. 6/5 laisse à la fenêtre, un cran plus grande que la fiche
-         systemctl d'origine, de quoi tenir sa ligne « Loaded » à 1440 px.
-         minmax(0, …) : sans lui, une ligne du journal trop longue élargirait
-         sa colonne au lieu d'être rognée, et déséquilibrerait la grille. */
+      /* La variante superposée réserve plus de place au titre. minmax(0, …)
+         laisse les lignes de terminal se replier dans leur colonne. */
       .hero {
+        --ecart-hero: clamp(1.75rem, 3.5vw, 3rem);
+        --gouttiere-hero: clamp(2rem, 4.5vw, 4rem);
+        --ecart-blocs: 1.25rem;
+        --marge-verticale-hero: clamp(3.5rem, 9vw, 7rem);
         display: grid;
         grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-        gap: clamp(1.75rem, 3.5vw, 3rem) clamp(2rem, 4.5vw, 4rem);
+        gap: var(--ecart-hero) var(--gouttiere-hero);
         align-items: center;
-        padding: clamp(3.5rem, 9vw, 7rem) var(--marge);
+        padding: var(--marge-verticale-hero) var(--marge);
         border-bottom: 1px solid var(--rule);
       }
 
-      /* Conteneur de requête : c'est sur sa largeur que se cale le titre. */
       .hero__entete {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
         min-width: 0;
+        gap: var(--ecart-blocs);
+      }
+
+      .hero__accroche {
+        margin: 0;
         container-type: inline-size;
       }
 
-      .hero__actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        margin-top: 2rem;
+      .hero__cv {
+        justify-self: start;
       }
 
-      /* Côte à côte avec la fenêtre, l'identité s'écarte de la marge : collée
-         au bord, elle laissait un grand vide avant la colonne de droite. Le
-         décalage croît avec la largeur (≈ 40 px à 1100 px, 72 px à 1440 px,
-         112 px au plus). Une marge sur chaque enfant plutôt qu'un padding sur
-         .hero__entete : c'est le conteneur sur lequel se cale le titre, et son
-         padding rapetisserait le titre d'autant. Le flux de journal (base) a
-         son propre sélecteur, plus lourd que le style de Bruit.astro qui fixe
-         ses marges. Empilés, l'identité et la fenêtre restent alignés sur la
-         marge. */
-      @media (min-width: 1101px) {
-        .hero__entete > *,
-        .hero .hero__entete > .bruit {
-          margin-left: clamp(0px, 10vw - 4.5rem, 7rem);
+      .hero__fiche {
+        display: contents;
+      }
+
+      .hero--base .hero__fiche {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--ecart-hero);
+      }
+
+      .hero__entete > .bruit {
+        margin: 0;
+      }
+
+      .hero--superposee .hero__entete {
+        row-gap: 2rem;
+      }
+
+      @media (min-width: 641px) {
+        .hero--base {
+          --ecart-blocs: clamp(2rem, 2.8vw, 3.25rem);
+          padding-top: calc(var(--marge-verticale-hero) - 1.5rem);
+        }
+
+        .hero--superposee .hero__accroche {
+          translate: 0 -1.5rem;
+        }
+
+        .hero__entete > .bruit {
+          padding-inline-start: 1.15rem;
+        }
+
+        .hero__fenetres {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .hero__illustration {
+          grid-area: 1 / 1;
+          margin: 0 0 var(--ecart-blocs);
+        }
+
+        .hero--base .hero__illustration,
+        .hero--base .hero__fiche {
+          translate: 0 -3rem;
+        }
+
+        .unit--hero {
+          grid-area: 2 / 1;
+        }
+
+        /* La commande et le CV ont chacun leur colonne dans la barre. La
+           sortie de systemctl occupe toute la largeur de la seconde rangée. */
+        .hero--base .hero__fiche {
+          --marge-fiche: clamp(1.25rem, 1.6vw, 1.75rem);
+          grid-area: 2 / 1;
+          grid-template-columns: minmax(0, 1fr) auto;
+          grid-template-rows: auto auto;
+          gap: 0;
+        }
+
+        .hero--base .unit--hero {
+          display: grid;
+          grid-area: 1 / 1 / -1 / -1;
+          grid-template: subgrid / subgrid;
+        }
+
+        .hero--base .unit--hero :is(.unit__barre, .unit__sortie) {
+          padding-inline: var(--marge-fiche);
+          font-size: 0.875rem;
+        }
+
+        .hero--base .unit--hero .unit__barre {
+          grid-area: 1 / 1;
+          align-content: center;
+          overflow-wrap: anywhere;
+          border-bottom: 0;
+        }
+
+        .hero--base .unit--hero .unit__sortie {
+          grid-area: 2 / 1 / 3 / -1;
+          border-top: 1px solid var(--rule);
+          padding-block: 1.35rem;
+        }
+
+        .hero--base .hero__cv {
+          grid-area: 1 / 2;
+          place-self: center end;
+          position: relative;
+          z-index: 1;
+          margin-inline-end: var(--marge-fiche);
+          padding-block: 0.1875rem;
+        }
+
+        /* Agrandir la cible tactile sans épaissir la barre de commande. */
+        @media (any-pointer: coarse) {
+          .hero--base .hero__cv::after {
+            content: '';
+            position: absolute;
+            inset: -0.5625rem 0;
+          }
         }
       }
 
-      /* La colonne de droite : la fenêtre, puis le bouton du CV (base) ou le
-         flux de journal (superposée). Sans min-width, une ligne du flux trop
-         longue élargirait la colonne au lieu d'être rognée. */
-      .hero__terminal {
-        min-width: 0;
+      @media (min-width: 1101px) {
+        /* Deux colonnes de même largeur : le titre et le panorama en haut,
+           le journal et la fiche en dessous. */
+        .hero--base {
+          align-items: start;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: var(--ecart-blocs) clamp(3.5rem, 5.5vw, 8rem);
+          padding-inline: max(4.5vw, (100% - 104rem) / 2);
+        }
+
+        .hero--base .hero__entete {
+          grid-area: 1 / 1 / span 2;
+          grid-template-rows: subgrid;
+          align-self: stretch;
+        }
+
+        .hero--base .hero__accroche,
+        .hero--base .hero__illustration {
+          align-self: end;
+        }
+
+        .hero--base .hero__terminal,
+        .hero--base .hero__fenetres {
+          display: contents;
+        }
+
+        .hero--base .hero__illustration {
+          grid-area: 1 / 2;
+          margin: 0;
+        }
+
+        .hero--base .hero__fiche {
+          grid-area: 2 / 2;
+        }
+
+        .hero--base .hero__terminal > .encart {
+          grid-column: 2;
+          margin-top: 0;
+        }
+
+        .hero--superposee {
+          --retrait-identite: clamp(0px, 10vw - 4.5rem, 7rem);
+          --descente-terminal: clamp(4.5rem, 6vw, 5.5rem);
+        }
+
+        .hero--superposee .hero__accroche > *,
+        .hero--superposee .hero__cv {
+          margin-left: var(--retrait-identite);
+        }
+
+        .hero--superposee .hero__terminal,
+        .hero--superposee .hero__cv {
+          position: relative;
+          top: var(--descente-terminal);
+        }
+
+        .hero--superposee .hero__illustration {
+          align-self: end;
+          margin-top: calc(1rem - var(--marge-verticale-hero) - var(--descente-terminal));
+        }
       }
 
-      /* Base : le bouton du CV sous la fenêtre. Le flux, lui, suit le titre
-         dans la colonne de gauche avec son propre dessin (filet à gauche,
-         invite sous un filet). */
-      .hero--base .hero__terminal .hero__actions {
-        margin-top: 1.5rem;
+      /* Sans min-width, une longue ligne de terminal élargirait la colonne. */
+      .hero__terminal {
+        min-width: 0;
       }
 
       /* L'encart sous les fenêtres (duel au disque, duel de motos,
@@ -511,20 +634,40 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
          voir src/components/ArenaHero.astro). Le hero devient le repère du
          canevas et du score, et ouvre son propre contexte d'empilement : le
          canevas, en z-index -1, passe derrière le contenu sans passer sous le
-         fond de la page. Sur téléphone, l'arène est masquée et le hero reste
-         tel quel. */
+         fond de la page.
+         Le contenu reste en haut ; seule la place sous les fenêtres varie
+         avec la hauteur d'écran. Sur téléphone, l'arène est masquée. */
       @media (min-width: 641px) {
         .hero--arene {
           position: relative;
           isolation: isolate;
+          min-height: min(100svh - 9rem, 55rem);
+          align-content: start;
+          /* Garder 52 px pour les pilotes, même sous un terminal décalé. */
+          padding-bottom: max(min(7vw, 5.5rem), calc(52px + var(--descente-terminal, 0px)));
+        }
+
+        /* La séparation visée par une ancre reste sous la barre collante. */
+        .hero--arene ~ .bloc {
+          scroll-margin-block-start: min(10.5rem, 36svh);
+        }
+
+        /* La chute traverse le fond des panneaux ; leur contenu se lit et
+           se sélectionne au premier plan, même au passage d'un pilote. */
+        .hero--arene ~ .bloc :is(.bloc__label, .couche > *, .panneau > *, .certif > *) {
+          position: relative;
+          z-index: 1;
+        }
+      }
+
+      @media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+        .hero--arene ~ .bloc {
+          scroll-margin-block-start: max(min(10.5rem, 36svh), var(--retrait-arene, 0px));
         }
       }
 
       /* ---------- Fenêtre systemctl du hero ---------- */
-      /* Le dessin de la fiche systemctl partagée (global.css) — la commande
-         dans la barre, la sortie dessous —, un cran plus grand : 0,8125rem,
-         soit 13 px, contre 0,78rem. C'est le bloc principal de la colonne de
-         droite. À 1440 px, la ligne « Loaded » tient sur une ligne. */
+      /* Taille compacte, conservée sur téléphone et en disposition superposée. */
       .unit--hero .unit__barre,
       .hero .encart .unit__barre {
         padding: 0.75rem 1.15rem;
@@ -539,15 +682,19 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
       /* ---------- Disposition « superposee » ----------
          Le flux de journal devient une seconde fenêtre, posée derrière celle de
          systemctl et décalée de 2,5rem vers la droite et vers le bas, comme
-         deux terminaux ouverts l'un sur l'autre. Le cadre des fenêtres réserve
-         cette place (padding) ; le flux, en absolu, la remplit et pousse son
-         contenu vers le bas (flex-end) : on en voit la fin, l'invite comprise,
-         sous la fenêtre de devant. Le panneau éventuel suit le cadre, sans se
-         glisser sous le flux. Les sélecteurs pèsent plus lourd que les styles
-         de Bruit.astro, qu'ils écrasent. */
-      .hero--superposee .hero__fenetres {
-        position: relative;
-        padding: 0 2.5rem 9.5rem 0;
+         deux terminaux ouverts l'un sur l'autre. Le panorama et Unit partagent
+         la première colonne. Le journal commence dans la rangée de Unit et
+         dépasse à droite et en bas ; on en voit la fin, l'invite comprise. */
+      @media (min-width: 641px) {
+        .hero--superposee .hero__fenetres {
+          position: relative;
+          grid-template-columns: minmax(0, 1fr) 2.5rem;
+          grid-template-rows: auto auto 9.5rem;
+        }
+
+        .hero--superposee .hero__fenetres .bruit {
+          grid-area: 2 / 1 / 4 / -1;
+        }
       }
 
       .hero--superposee .unit--hero {
@@ -707,29 +854,11 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         white-space: nowrap;
       }
 
-      /* Passage de la moto de lumière sous le hero, sur téléphone et sans fond
-         animé (voir plus bas). */
-      @keyframes moto-lumiere {
-        0% {
-          transform: translateX(-100%);
-        }
-
-        65%,
-        100% {
-          transform: translateX(100vw);
-        }
-      }
-
       /* ---------- Adaptatif ---------- */
       /* Sous 1100 px, la fenêtre de terminal passerait sous 400 px de large et
          couperait la plupart de ses lignes : l'identité et la colonne de
          droite s'empilent. La fenêtre garde alors une largeur de terminal
-         plutôt que de s'étirer sur toute une tablette.
-         En disposition de base, le bouton du CV remonte au-dessus des
-         fenêtres : sous elles, sur téléphone, il finissait loin sous le pli.
-         display: contents fait des fenêtres, du panneau et du bouton des
-         éléments de la grille du hero, que `order` peut alors réordonner ;
-         l'écart de la grille remplace alors leurs marges. */
+         plutôt que de s'étirer sur toute une tablette. */
       @media (max-width: 1100px) {
         .hero {
           grid-template-columns: minmax(0, 1fr);
@@ -739,89 +868,120 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         .hero .encart {
           max-width: 46rem;
         }
+      }
 
-        .hero--base .hero__terminal {
-          display: contents;
+      /* Sur tablette, l'identité et les deux terminaux suivent le même bord ;
+         le panorama reste attaché à Unit par le même écart que sur ordinateur. */
+      @media (min-width: 641px) and (max-width: 1100px) {
+        .hero--base {
+          grid-template-columns: minmax(0, 56rem);
+          justify-content: center;
+          row-gap: clamp(3.25rem, 7.5vw, 5.5rem);
         }
 
-        .hero--base .hero__terminal .hero__actions {
-          order: 1;
-          margin-top: 0;
-        }
-
-        .hero--base .hero__fenetres {
-          order: 2;
-        }
-
+        .hero--base .hero__fenetres,
         .hero--base .encart {
-          order: 3;
-          margin-top: 0;
+          max-width: none;
+        }
+
+        .hero--superposee .hero__entete {
+          row-gap: 4.75rem;
         }
       }
 
-      /* Téléphone : l'encart disparaît, le fond animé suffit (et un second
-         duel de motos y ferait doublon). En disposition superposée, 2,5rem de
-         décalage sur 350 px, c'est trop serré : le flux redevient un panneau
-         sous la fenêtre. */
+      /* Téléphone : accroche centrée, panneaux de terminal dans le flux. */
       @media (max-width: 640px) {
+        .hero {
+          padding-block: clamp(2.25rem, 7vw, 3rem);
+        }
+
+        .hero__accroche {
+          text-align: center;
+        }
+
+        .banniere__intro {
+          margin-bottom: 0.45em;
+          line-height: 1.2;
+          text-wrap: balance;
+        }
+
+        .hero__accroche .banniere__ligne {
+          margin-inline: auto;
+        }
+
+        .hero ~ .bloc {
+          scroll-margin-block-start: 3.75rem;
+        }
+
+        .grille {
+          grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+        }
+
+        .hero__illustration {
+          display: none;
+        }
+
+        .hero--base .hero__entete {
+          gap: var(--ecart-hero);
+        }
+
         .hero .encart {
           display: none;
         }
 
-        .hero--superposee .hero__fenetres {
-          padding: 0;
+        .hero--superposee .hero__fenetres .bruit {
+          display: none;
         }
 
-        .hero--superposee .hero__fenetres .bruit {
-          position: static;
+        .hero--superposee .hero__fenetres .pensees-mobile {
           margin-top: 1rem;
         }
-      }
 
-      @media (max-width: 640px) {
-        /* Sans fond animé (fondAnime = 'aucun' dans src/data/site.ts), le
-           filet qui ferme le hero laisse place à une ligne d'accent, sur
-           laquelle passe une moto de lumière. Avec un fond animé
-           (.hero--sobre), le filet reste ordinaire : deux animations l'une sur
-           l'autre se brouillaient. overflow:hidden retient la moto dans le
-           hero quand elle entre et sort de l'écran. */
-        .hero:not(.hero--sobre) {
-          position: relative;
-          overflow: hidden;
-          border-bottom: 0;
+        .unit--hero :is(.unit__barre, .unit__sortie) {
+          padding-inline: clamp(0.75rem, 3.5vw, 1.15rem);
         }
 
-        /* La piste : un trait d'accent qui s'éteint vers les bords. */
-        .hero:not(.hero--sobre)::before {
-          content: '';
-          position: absolute;
-          right: 0;
-          bottom: 0;
-          left: 0;
-          height: 1px;
-          background: linear-gradient(
-            90deg,
-            transparent,
-            color-mix(in srgb, var(--signal) 60%, transparent),
-            transparent
-          );
+        .unit--hero .unit__barre {
+          overflow-wrap: anywhere;
         }
 
-        /* La moto : une tête claire suivie d'une traînée d'accent, qui
-           traverse la piste de gauche à droite puis marque une pause (le
-           dernier tiers du cycle, déjà hors champ). Elle part de -100 % de sa
-           propre largeur et finit à 100vw, soit juste au-delà du bord droit. */
-        .hero:not(.hero--sobre)::after {
-          content: '';
-          position: absolute;
-          bottom: -0.5px;
-          left: 0;
-          width: 40%;
-          height: 2px;
-          background: linear-gradient(90deg, transparent, var(--signal) 85%, var(--text));
-          box-shadow: 0 0 8px var(--signal);
-          transform: translateX(-100%);
-          animation: moto-lumiere 5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+        .unit--hero .unit__sortie {
+          line-height: 1.55;
+        }
+
+        /* Les espaces de calage du terminal de bureau cèdent la place à deux
+           colonnes. Une valeur qui n'a plus 25ch passe sous son étiquette. */
+        .hero__fiche .unit--hero .unit__sortie .ln {
+          padding: 0;
+          text-indent: 0;
+          white-space: normal;
+        }
+
+        .unit--hero .ln + .ln {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: baseline;
+          column-gap: 1ch;
+          margin-top: 0.45em;
+        }
+
+        .unit--hero .ln + .ln > :first-child {
+          flex: 0 0 9ch;
+        }
+
+        .unit--hero .ln + .ln > :last-child {
+          flex: 1 1 25ch;
+          min-width: 0;
+        }
+
+        .unit__role,
+        .unit__segment {
+          display: inline-block;
+          max-width: 100%;
+        }
+
+        .unit__role {
+          padding-inline-start: 1ch;
         }
       }
 

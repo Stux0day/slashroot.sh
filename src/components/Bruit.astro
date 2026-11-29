@@ -7,6 +7,7 @@
 // retire un flux différent à chaque visite. Sans JavaScript, la version du
 // build reste affichée — elle est déjà complète, rien ne manque.
 import { COMMANDES, construireBande, creerAlea } from '../lib/bruit';
+import PenseesMobile from './PenseesMobile.astro';
 
 interface Props {
   /** Lignes générées. Le flux boucle sur cet ensemble. */
@@ -17,14 +18,16 @@ interface Props {
   duree?: number;
   /** Graine du rendu initial. */
   graine?: number;
+  /** Sur grand écran, prolonger les messages et taper la ligne qui arrive. */
+  etendu?: boolean;
 }
 
 // 40 lignes : le paquet compte 28 générateurs et une ligne sur quatre est
 // réservée aux alertes, il faut donc au moins 28 emplacements libres pour que
 // chaque registre passe une fois par cycle. La durée suit, à 2 s la ligne.
-const { lignes = 40, visibles = 7, duree = 80, graine = 20260804 } = Astro.props;
+const { lignes = 40, visibles = 7, duree = 80, graine = 20260804, etendu = false } = Astro.props;
 
-const bande = construireBande(creerAlea(graine), lignes);
+const bande = construireBande(creerAlea(graine), lignes, etendu);
 
 /** Secondes par commande. */
 const CRENEAU = 7;
@@ -32,15 +35,14 @@ const cycle = CRENEAU * COMMANDES.length;
 
 // Les pourcentages d'une image-clé n'acceptent pas de var() : ils dépendent du
 // nombre de commandes, donc les images-clés sont écrites ici, au build.
-// Les largeurs, elles, passent bien par une variable — d'où une seule paire
-// d'images-clés pour toutes les commandes, quelle que soit leur longueur.
+// Chaque commande partage la même progression, découpée en un pas par lettre.
 const part = 100 / COMMANDES.length;
 const pct = (f: number) => `${(f * part).toFixed(3)}%`.replace('.000%', '%');
 
 const animations = `
 @keyframes bruit-taper {
-  0% { width: 0; }
-  ${pct(0.55)}, 100% { width: calc(var(--n) * 1ch); }
+  0% { --frappe-bruit: 0%; }
+  ${pct(0.55)}, 100% { --frappe-bruit: 100%; }
 }
 @keyframes bruit-creneau {
   0%, ${pct(0.94)} { opacity: 1; }
@@ -50,7 +52,7 @@ const animations = `
 
 {/* data-fond : obstacle pour le fond animé de l'accueil (src/lib/fond.ts). */}
 <div
-  class="bruit"
+  class:list={['bruit', etendu && 'bruit--etendu']}
   aria-hidden="true"
   data-fond="bloc"
   style={`--lignes-visibles:${visibles}; --duree:${duree}s`}
@@ -64,7 +66,15 @@ const animations = `
       {
         [...bande, ...bande].map((l) => (
           <p class:list={['bruit__ligne', l.niveau !== 'normal' && `bruit__ligne--${l.niveau}`]}>
-            <span class="bruit__chevron">&gt;&gt;</span> {l.texte}
+            <span class="bruit__message"><span class="bruit__chevron">&gt;&gt;</span> <span class="bruit__texte">{l.texte}</span></span>
+            {l.fragments && (
+              <span class="bruit__marge">
+                <span class="bruit__fragments">
+                  {l.fragments.map((fragment) => <span>{fragment}</span>)}
+                </span>
+                {l.motif && <span class="bruit__motif">{l.motif}</span>}
+              </span>
+            )}
           </p>
         ))
       }
@@ -79,43 +89,65 @@ const animations = `
       {
         COMMANDES.map((cmd, i) => (
           <span class="bruit__saisie" style={`--n:${cmd.length}; --retard:${i * CRENEAU}s`}>
-            <span class="bruit__tape">{cmd}</span>
-            <span class="bruit__curseur" />
+            <span class="bruit__commande"><span class="bruit__tape">{cmd}</span></span>
           </span>
         ))
       }
     </span>
   </div>
 </div>
+<PenseesMobile />
 
 <style is:global set:html={animations}></style>
 
 <script>
   import { COMMANDES, construireBande, creerAlea } from '../lib/bruit';
 
-  const flux = document.querySelector<HTMLElement>('.bruit__flux');
-  if (flux) {
+  function preparerJournal(journal: HTMLElement) {
+    const flux = journal.querySelector<HTMLElement>('.bruit__flux');
+    if (!flux) return;
     const lignes = Number(flux.dataset.lignes);
-    const bande = construireBande(creerAlea((Math.random() * 2 ** 32) >>> 0), lignes);
+    const etendu = journal.classList.contains('bruit--etendu');
+    const bande = construireBande(creerAlea((Math.random() * 2 ** 32) >>> 0), lignes, etendu);
 
     // Les nœuds existants sont réemployés plutôt que recréés : Astro leur a
     // apposé l'attribut de portée de ses styles, qu'un élément fabriqué ici
     // n'aurait pas — il s'afficherait sans aucune mise en forme.
     flux.querySelectorAll<HTMLElement>('.bruit__ligne').forEach((p, i) => {
       const l = bande[i % bande.length];
-      const chevron = p.firstElementChild;
+      const texte = p.querySelector('.bruit__texte');
       p.classList.remove('bruit__ligne--alerte', 'bruit__ligne--nasty');
       if (l.niveau !== 'normal') p.classList.add(`bruit__ligne--${l.niveau}`);
-      p.textContent = '';
-      if (chevron) p.append(chevron);
-      p.append(` ${l.texte}`);
+      if (texte) texte.textContent = l.texte;
+      // Le motif suit le numéro de ligne ; seuls ses fragments voisins varient.
+      const fragments = l.fragments;
+      if (fragments) {
+        p.querySelectorAll('.bruit__fragments > span').forEach((span, j) => {
+          span.textContent = fragments[j];
+        });
+      }
     });
+
+    if (etendu) {
+      // Les entrées longues peuvent occuper plusieurs lignes. Le pas du
+      // défilement est une ligne d'écran, y compris après un redimensionnement
+      // ou le chargement de la police. La bande contient deux copies identiques.
+      new ResizeObserver(([entree]) => {
+        const interligne = parseFloat(getComputedStyle(flux).lineHeight);
+        const pas = Math.round(entree.contentRect.height / (2 * interligne));
+        // La vue fixe en colonnes n'a que la hauteur du cadre.
+        if (pas >= Math.max(1, lignes)) {
+          journal.style.setProperty('--taille-bande', String(pas));
+          journal.dataset.mesure = '';
+        }
+      }).observe(flux);
+    }
 
     // Les commandes sont redistribuées dans un autre ordre. Leur longueur pilote
     // le nombre de pas de la frappe : sans mise à jour de --n, une commande
     // courte hériterait du compte de celle qu'elle remplace.
     const ordre = [...COMMANDES].sort(() => Math.random() - 0.5);
-    document.querySelectorAll<HTMLElement>('.bruit__saisie').forEach((slot, i) => {
+    journal.querySelectorAll<HTMLElement>('.bruit__saisie').forEach((slot, i) => {
       const cmd = ordre[i % ordre.length];
       const tape = slot.querySelector<HTMLElement>('.bruit__tape');
       if (!tape) return;
@@ -123,6 +155,17 @@ const animations = `
       slot.style.setProperty('--n', String(cmd.length));
     });
   }
+
+  // Sur téléphone, le penseur ASCII remplace le journal. Si une rotation révèle
+  // le journal, le préparer alors une seule fois.
+  const mobile = matchMedia('(max-width: 640px)');
+  document.querySelectorAll<HTMLElement>('.bruit').forEach((journal) => {
+    if (mobile.matches) {
+      mobile.addEventListener('change', () => preparerJournal(journal), { once: true });
+    } else {
+      preparerJournal(journal);
+    }
+  });
 </script>
 
 <style>
@@ -140,10 +183,16 @@ const animations = `
 
   .bruit__fenetre {
     /* Hauteur figée en lignes : le cadre ne bouge pas pendant le défilement. */
-    height: calc(var(--lignes-visibles) * 1.8em);
+    height: calc(var(--lignes-visibles) * 1lh);
     overflow: hidden;
     /* Le flux s'estompe aux deux bords plutôt que d'être tranché net. */
-    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--fondu-bruit, 18%),
+      #000 calc(100% - var(--fondu-bruit, 18%)),
+      transparent
+    );
   }
 
   .bruit__flux {
@@ -158,10 +207,13 @@ const animations = `
 
   .bruit__ligne {
     margin: 0;
-    /* Pas de retour à la ligne : la coupe nette au bord donne l'impression
-       d'un flux qui continue hors-champ. */
-    white-space: pre;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     opacity: 0.6;
+  }
+
+  .bruit__marge {
+    display: none;
   }
 
   /* Le même 0.6 ne rend pas la même chose dans les deux modes. Sur fond
@@ -220,18 +272,124 @@ const animations = `
     opacity: 0.8;
   }
 
+  @media (min-width: 641px) {
+    .bruit--etendu {
+      --fondu-bruit: 0.5lh;
+      font-size: 0.75rem;
+      line-height: 2;
+    }
+
+    .bruit--etendu .bruit__ligne {
+      display: flex;
+      align-items: flex-start;
+      opacity: 1;
+    }
+
+    .bruit--etendu .bruit__message {
+      min-width: 0;
+    }
+
+    /* Le message prend sa largeur naturelle, jusqu'au bord du journal. Seul
+       l'espace restant sert aux fragments et, s'il tient, au dessin SSH. */
+    .bruit__marge {
+      display: flex;
+      flex: 1 1 0px;
+      container: marge-bruit / inline-size;
+      min-width: 0;
+      white-space: pre;
+    }
+
+    .bruit__fragments {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      height: 1lh;
+      overflow: hidden;
+      flex-wrap: wrap;
+      align-content: start;
+      column-gap: 2ch;
+      color: color-mix(in srgb, var(--dim) 75%, var(--void));
+    }
+
+    /* L'amorce réserve la première ligne : même le premier fragment passe
+       entièrement sur la ligne masquée s'il ne tient pas. */
+    .bruit__fragments::before {
+      content: '';
+      height: 1lh;
+    }
+
+    .bruit__fragments > span {
+      flex: none;
+    }
+
+    .bruit__motif {
+      display: none;
+    }
+
+    @container marge-bruit (min-width: 21ch) {
+      .bruit__motif {
+        display: block;
+        flex: none;
+        margin-left: 2ch;
+        color: var(--dim);
+      }
+    }
+
+    .bruit--etendu .bruit__ligne--nasty {
+      width: auto;
+      padding: 0;
+      background: none;
+      animation: none;
+    }
+
+    .bruit--etendu .bruit__ligne--nasty .bruit__message {
+      padding-inline: 0.6ch;
+      background: var(--signal);
+    }
+  }
+
+  @media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+    /* Un nom distinct de « defile » : en quittant le format téléphone, le
+       déplacement et la frappe démarrent sur la même ligne. */
+    .bruit--etendu[data-mesure] .bruit__flux {
+      animation: bruit-avancer var(--duree) steps(var(--taille-bande)) infinite;
+    }
+
+    /* Deux masques : les lignes déjà reçues restent visibles ; seule la
+       dernière se découvre à la frappe, puis le journal avance d'un cran. */
+    .bruit--etendu[data-mesure] .bruit__fenetre {
+      mask-image:
+        linear-gradient(to bottom, transparent, #000 var(--fondu-bruit)),
+        linear-gradient(#000, #000);
+      mask-position: left top, left bottom;
+      mask-repeat: no-repeat;
+      animation: bruit-imprimer calc(var(--duree) / var(--taille-bande)) steps(96) infinite;
+    }
+
+    @keyframes bruit-avancer {
+      to { transform: translateY(-50%); }
+    }
+
+    @keyframes bruit-imprimer {
+      from { mask-size: 100% calc(100% - 1lh), 3ch 1lh; }
+      82%, to { mask-size: 100% calc(100% - 1lh), 100% 1lh; }
+    }
+  }
+
   /* ---------- Ligne de saisie ---------- */
+  @property --frappe-bruit {
+    syntax: '<percentage>';
+    inherits: true;
+    initial-value: 0%;
+  }
+
   .bruit__saisies {
     display: flex;
-    /* flex-start et non baseline : la pile ne contient que des éléments
-       positionnés, elle n'a donc pas de ligne de base propre à aligner.
-       Les deux côtés partageant le même interligne, leurs sommets suffisent. */
     align-items: flex-start;
     gap: 0.5ch;
     margin-top: 1em;
     padding-top: 0.7em;
     border-top: 1px solid var(--rule);
-    white-space: pre;
   }
 
   .bruit__invite {
@@ -239,61 +397,56 @@ const animations = `
     color: var(--signal);
   }
 
-  /* Hauteur d'une ligne : les commandes s'empilent au même endroit, donc le
-     cadre ne bouge pas quand on passe d'une commande courte à une longue. */
-  /* overflow-x: clip coupe une commande longue au bord, comme les lignes du
-     journal au-dessus : sans lui, la frappe d'une longue commande élargissait
-     la page et faisait défiler l'écran horizontalement sur mobile. */
+  /* Toutes les commandes occupent la même case. La plus haute réserve sa
+     place : même au passage sur deux lignes, l'invite ne fait rien sauter. */
   .bruit__pile {
-    position: relative;
-    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    flex: 1;
     min-width: 0;
-    height: 1.8em;
-    overflow-x: clip;
   }
 
   .bruit__saisie {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: flex;
-    align-items: baseline;
-    /* Masquée par défaut : chaque commande n'apparaît qu'à son tour, sinon
-       toutes seraient visibles avant le premier tour d'animation. */
+    grid-area: 1 / 1;
+    min-width: 0;
     opacity: 0;
-    animation: bruit-creneau var(--cycle) linear var(--retard) infinite;
+    animation:
+      bruit-creneau var(--cycle) linear var(--retard) infinite,
+      bruit-taper var(--cycle) steps(var(--n)) var(--retard) infinite;
   }
 
-  /* Le texte est révélé par sa largeur, en autant de pas qu'il a de
-     caractères : chaque pas découvre exactement une lettre, ce qui donne
-     la frappe. La chasse fixe est ce qui rend le calcul en `ch` exact. */
-  .bruit__tape {
-    display: inline-block;
-    width: 0;
-    overflow: hidden;
-    color: var(--text);
-    vertical-align: bottom;
-    animation: bruit-taper var(--cycle) steps(var(--n)) var(--retard) infinite;
-  }
-
-  .bruit__curseur {
-    display: inline-block;
-    width: 0.6em;
-    height: 1em;
-    background: var(--signal);
-    translate: 0 0.12em;
+  /* Le ruban d'encre et son curseur suivent le texte jusque sur la ligne
+     suivante. « slice » peint un seul fond à travers les retours à la ligne. */
+  .bruit__commande {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-decoration-break: slice;
+    background: linear-gradient(var(--encre-curseur, var(--signal)) 0 0)
+      var(--frappe-bruit) center / 1ch 1em no-repeat;
     animation: clignote 1.05s steps(1, end) infinite;
   }
 
+  .bruit__commande::after {
+    content: '\00a0';
+  }
+
+  .bruit__tape {
+    color: transparent;
+    background: linear-gradient(var(--text) 0 0) left / var(--frappe-bruit) 100% no-repeat;
+    background-clip: text;
+    box-decoration-break: slice;
+  }
+
   @keyframes clignote {
-    0%,
-    49% {
-      opacity: 1;
-    }
     50%,
     100% {
-      opacity: 0;
+      --encre-curseur: transparent;
     }
+  }
+
+  @media (forced-colors: active) {
+    .bruit__tape { color: CanvasText; }
   }
 
   /* Le défilement d'un journal est exactement le type de mouvement que ce
@@ -301,9 +454,26 @@ const animations = `
   @media (prefers-reduced-motion: reduce) {
     .bruit__flux,
     .bruit__ligne--nasty,
-    .bruit__curseur,
+    .bruit__commande,
     .bruit__saisie {
       animation: none;
+    }
+
+    /* En lecture fixe, une entrée qui ne tient pas en bas passe tout entière
+       dans la colonne suivante, hors du cadre. Aucune phrase à moitié lisible. */
+    .bruit__fenetre {
+      mask-image: none;
+    }
+
+    .bruit__flux {
+      height: 100%;
+      columns: 1;
+      column-fill: auto;
+      column-gap: 0;
+    }
+
+    .bruit__ligne {
+      break-inside: avoid;
     }
 
     /* Tout figer laisserait les commandes superposées et illisibles :
@@ -314,11 +484,13 @@ const animations = `
 
     .bruit__saisie:first-child {
       opacity: 1;
+      --frappe-bruit: 100%;
     }
+  }
 
-    .bruit__tape {
-      width: calc(var(--n) * 1ch);
-      animation: none;
+  @media (max-width: 640px) {
+    .bruit {
+      display: none;
     }
   }
 </style>

@@ -38,10 +38,9 @@ export const dossiers: { id: string; libelle: string }[] = [
  *    'motos'    course de motos de lumière, façon Tron : elles parcourent la
  *               page, tirent un mur de lumière derrière elles et tournent à
  *               angle droit sur les éléments ;
- *    'aucun'    pas de fond animé : une seule moto de lumière file alors sur
- *               la ligne qui ferme le hero.
+ *    'aucun'    pas de course ni de traînée, le filet du hero reste fixe.
  *  Les animations vivent dans src/components/fonds/. */
-export const fondAnime: 'motos' | 'aucun' = 'motos';
+export const fondAnime: 'motos' | 'aucun' = 'aucun';
 
 /** Effet du grand titre de l'accueil ({"_system engineer"}). Une seule
  *  valeur à changer (voir le README, « Apparence de l'accueil ») :
@@ -53,8 +52,8 @@ export const effetTitre: 'ombre' | 'balayage' = 'ombre';
 
 /** Disposition du hero de l'accueil, sur ordinateur. Une seule valeur à
  *  changer (voir le README, « Apparence de l'accueil ») :
- *    'base'        le flux de journal sous le titre ; à droite, la fenêtre
- *                  systemctl et le bouton du CV sous elle ;
+ *    'base'        l'accroche et le journal à gauche ; à droite, le panorama
+ *                  de Coney Island et la fiche systemctl avec le lien du CV ;
  *    'superposee'  le bouton du CV sous le titre ; à droite, deux fenêtres
  *                  superposées : systemctl devant, le journal derrière, décalé
  *                  vers la droite et le bas. */
@@ -73,7 +72,7 @@ export const dispositionHero: 'base' | 'superposee' = 'base';
 export const fondHero: 'disques' | 'aucun' = 'disques';
 
 /** Panneau ajouté sous la fenêtre systemctl de l'accueil, sur ordinateur et
- *  tablette (sur téléphone, il est masqué : le fond animé y suffit). Une
+ *  tablette (sur téléphone, il est masqué). Une
  *  seule valeur à changer (voir le README, « Apparence de l'accueil ») :
  *    'disques'      duel au disque lumineux dans une arène, de part et
  *                   d'autre d'une ligne électrisée, avec le score ;
@@ -94,8 +93,8 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *  `nom` est le mot de l'intro écrit en clair sur le reste, en gris : il doit
  *  y figurer tel quel, sinon rien n'est mis en avant. */
 export const banniere = {
-  intro: " hi, i'm flynnhub, a ...",
-  nom: 'flynnhub',
+  intro: " HELLO FRIENDS, IT'S ME AGAIN, A ...",
+  nom: 'FRIENDS',
   titre: '_system engineer',
 };
 

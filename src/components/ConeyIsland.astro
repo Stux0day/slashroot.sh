@@ -1,0 +1,70 @@
+<figure
+  class="hero__illustration"
+  role="img"
+  aria-label="Coney Island dans Mr. Robot, en ASCII : la Wonder Wheel surplombe les vagues, sous un nuage et un croissant de lune. Sur l’arcade de fsociety, le U et le N de « FUN SOCIETY » sont éteints."
+  data-fond="bloc"
+>
+  <pre aria-hidden="true">           .---o---.                                          <i>.--.       _,</i>
+        o-'   [_]   '-o                                     <i>.(    )_   .'(</i>
+       [_]\    |    /[_]        <i>-v-</i>                        <i>(___.____) (  '-.</i>
+      /    -\  |  /-    \                     <i>[__][__]</i>                 <i>'--'</i>
+     |       -\|/-       |                   <i>_.o--o--o._</i>
+     o----- WONDER ------o               <i>_.-'     |     '-._</i>
+    [_]    - WHEEL -    [_]          <i>_.-'  |      |      |  '-._</i>
+       \ -/    |    \- /         <i>_.-'      |      |      |      '-._</i>
+        o-.    |    .-o       <i>.-'   |     /|\     |     /|</i>     .-----------.
+       [_] '---o---' [_]  <i>_.-'      +----/-+-\----+----/-+</i>   .'             '.
+           /  [_]  \   <i>.-'   |     /|   /  |  \   |   /  |</i>   |  <b class="enseigne">F<span class="eteint">UN</span> SOCIETY</b>  |
+          / /     \ \        <i>|    / |  /   |   \  |  /</i>    ___'-._________.-'___
+     ___/_/       \_\____    <i>|   /  | /    |    \ | /</i>     |::|  [] || []  |::|
+==.==========.=========.==========.========.========.=========.========.=========
+  <i>|/     ~   |\   ~~   |/     ~   |\   ~~  |/   ~   |\  ~~    |/   ~   |\     ~</i></pre>
+</figure>
+
+<style>
+  figure {
+    container-type: inline-size;
+  }
+
+  /* Une ligne de 81 caractères remplit la fenêtre Unit. L’espacement
+     compense la chasse de la police de repli avant le chargement de Plex. */
+  pre {
+    --colonnes: 81;
+    --case: calc(100cqi / var(--colonnes));
+    margin: 0;
+    color: color-mix(in srgb, var(--text) 65%, var(--dim));
+    font: 400 calc(var(--case) / 0.6) / 0.94 var(--mono);
+    letter-spacing: calc(var(--case) - 1ch);
+    font-variant-ligatures: none;
+    white-space: pre;
+  }
+
+  i {
+    color: var(--dim);
+    font-style: normal;
+  }
+
+  .enseigne {
+    --tube-eteint: color-mix(in srgb, var(--dim) 38%, var(--void));
+    position: relative;
+    top: -2px;
+    color: var(--signal);
+    font-weight: 500;
+  }
+
+  .eteint {
+    color: var(--tube-eteint);
+    font-weight: 400;
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .enseigne {
+      animation: neon-arcade 2.4s step-end infinite;
+    }
+  }
+
+  @keyframes neon-arcade {
+    0%, 100% { color: var(--signal); }
+    70% { color: var(--tube-eteint); }
+  }
+</style>

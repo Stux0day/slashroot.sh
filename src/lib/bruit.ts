@@ -6,7 +6,7 @@
 // que `Buffer`, disponibles partout.
 
 export type Niveau = 'normal' | 'alerte' | 'nasty';
-export type Ligne = { texte: string; niveau: Niveau };
+export type Ligne = { texte: string; niveau: Niveau; fragments?: string[]; motif?: string };
 
 /** mulberry32 : générateur pseudo-aléatoire à graine. Une graine fixe donne
  *  toujours la même suite, ce qui rend le rendu du build reproductible ; une
@@ -25,7 +25,7 @@ export const creerAlea = (graine: number) => {
  *  Sert à la fois au base64 et au mojibake. */
 const octets = (s: string) => String.fromCharCode(...new TextEncoder().encode(s));
 
-const base64 = (s: string) => btoa(octets(s));
+export const base64 = (s: string) => btoa(octets(s));
 
 /** UTF-8 relu comme du latin-1 : « é » devient « Ã© ». Le grand classique du
  *  fichier ouvert avec le mauvais jeu de caractères. */
@@ -102,7 +102,7 @@ const NUAGE = 'il n’y a pas de nuage, juste l’ordinateur de quelqu’un d’
 /** « Chat Control » : la proposition européenne CSAR, qui prévoit le dépistage
  *  des messages privés côté client. Mélange d'avertissements système et de mots
  *  d'ordre — le registre du reste du flux. */
-const CHAT_CONTROL = [
+const MESSAGES_CHAT_CONTROL = [
   'CSAR 2022/0155: client-side scanning REQUESTED on every private message',
   'WARNING: your end-to-end encryption is read before it is encrypted',
   'detection order issued  ->  scope: all messages, all users, no suspicion',
@@ -114,9 +114,16 @@ const CHAT_CONTROL = [
   'confidentiality of correspondence: DEPRECATED',
   '#StopChatControl  —  scanning everyone is not targeting anyone',
   '#StopChatControl  —  privacy is not a feature flag',
+];
+
+const CHAT_CONTROL = [
+  ...MESSAGES_CHAT_CONTROL,
   `#StopChatControl  ${leet('e2ee or nothing')}`,
   `${base64('stop scanning my messages')}  #StopChatControl`,
 ];
+
+/** Les phrases en clair du bruit, reprises comme pensées sur téléphone. */
+export const PENSEES_BRUIT = [...MESSAGES, NASTY, ...MESSAGES_CHAT_CONTROL];
 
 /** Commandes tapées sous le flux, l'une après l'autre. */
 export const COMMANDES = [
@@ -132,7 +139,7 @@ export const COMMANDES = [
 ];
 
 /** Construit une bande de `lignes` entrées à partir d'une source aléatoire. */
-export const construireBande = (alea: () => number, lignes: number): Ligne[] => {
+export const construireBande = (alea: () => number, lignes: number, etendu = false): Ligne[] => {
   const piocher = <T,>(t: readonly T[]): T => t[Math.floor(alea() * t.length)];
   const entre = (min: number, max: number) => min + Math.floor(alea() * (max - min + 1));
 
@@ -243,10 +250,27 @@ export const construireBande = (alea: () => number, lignes: number): Ligne[] => 
   // avertissements est la phrase vedette : elle revient donc toutes les huit
   // lignes environ, en alternance avec le reste du bloc OpenSSH.
   let alertes = 0;
-  return Array.from({ length: lignes }, (_, i) => {
+  const bande: Ligne[] = Array.from({ length: lignes }, (_, i) => {
     if (i % 4 !== 1) return { texte: suivant(), niveau: 'normal' as const };
     return alertes++ % 2 === 1
       ? { texte: piocher(ALERTE), niveau: 'alerte' as const }
       : { texte: NASTY, niveau: 'nasty' as const };
   });
+
+  if (etendu) {
+    // Prolonger chaque message sans changer le tirage du journal compact.
+    // De temps en temps, les lignes successives reconstituent une empreinte SSH.
+    bande.forEach((ligne, i) => {
+      ligne.fragments = melanger([
+        soupe(),
+        piocher(['..::|::..', '░▒▓█▓▒░', '_/\\__.._/\\_', '<~..~>']),
+        base64(piocher(MESSAGES)).slice(0, 28),
+        piocher(MESSAGES),
+        empreinte().slice(0, 23),
+        leet(piocher(MESSAGES)),
+      ]).slice(0, 3);
+      ligne.motif = RANDOMART[i % (3 * RANDOMART.length)];
+    });
+  }
+  return bande;
 };
