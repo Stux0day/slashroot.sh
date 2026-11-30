@@ -1,17 +1,87 @@
 ---
 import { base64, PENSEES_BRUIT } from '../lib/bruit';
+import { penseurMobile } from '../data/site';
 
 const secondes = 7;
 const cycle = secondes * PENSEES_BRUIT.length;
+
+/** Où la pensée, encodée en base64, s'imprime dans le dessin. Positions en
+ *  cases (colonnes de la grille de 33) et en lignes du dessin ; `lignes` est
+ *  le nombre de lignes de microtexte, `colonnes` un minimum de caractères par
+ *  ligne quand le bandeau est haut et étroit. */
+interface Message {
+  haut: number;
+  gauche: number;
+  largeur: number;
+  hauteur: number;
+  lignes: number;
+  colonnes?: number;
+  masque: string;
+}
+
+/** Départ du fil « . o O » quand la tête n'est pas à l'endroit habituel. */
+interface Fil {
+  gauche: string;
+  haut: string;
+}
+
+const PENSEURS: Record<typeof penseurMobile, { description: string; message: Message; fil?: Fil }> = {
+  // La calotte du haut-de-forme, sous le ruban étoilé.
+  affiche: {
+    description: 'Le hacker recruteur, haut-de-forme étoilé sur la capuche, te pointe du doigt : they want you',
+    message: {
+      haut: 0.95, gauche: 12, largeur: 7, hauteur: 2.9, lignes: 5,
+      masque: 'none',
+    },
+    fil: { gauche: '79%', haut: '33%' },
+  },
+  // L'ombre sous le bord de la capuche, estompée vers les joues.
+  capuche: {
+    description: 'Le hacker à capuche pointe l’index vers sa pensée',
+    message: {
+      haut: 3.4, gauche: 9.5, largeur: 14, hauteur: 3.3, lignes: 5,
+      masque: 'radial-gradient(closest-side, #000 60%, transparent)',
+    },
+  },
+  // Le revers du bonnet, où le message est tricoté d'un bord à l'autre.
+  barbu: {
+    description: 'Le vieux sysadmin au bonnet pointe l’index vers sa pensée',
+    message: {
+      haut: 5, gauche: 6.5, largeur: 19.5, hauteur: 1.8, lignes: 3,
+      masque: 'linear-gradient(to right, transparent, #000 6%, #000 94%, transparent)',
+    },
+  },
+  // Tout l'intérieur de la capuche : le code tient lieu de visage.
+  masque: {
+    description: 'Le hacker sans visage, la capuche pleine de code, pointe l’index vers sa pensée',
+    message: {
+      haut: 2.6, gauche: 9, largeur: 15, hauteur: 10.4, lignes: 12, colonnes: 21,
+      masque: 'radial-gradient(closest-side, #000 78%, transparent)',
+    },
+  },
+};
+const { description, message, fil } = PENSEURS[penseurMobile];
+
+// La pensée la plus longue remplit tout juste le bandeau ; les autres y sont
+// ressassées jusqu'à le couvrir, comme une idée qui tourne en boucle.
+const codes = PENSEES_BRUIT.map(base64);
+const colonnesCode = Math.max(
+  message.colonnes ?? 0,
+  Math.ceil(Math.max(...codes.map((code) => code.length)) / message.lignes),
+);
+const place = colonnesCode * message.lignes;
+const ligneCode = new RegExp(`.{1,${colonnesCode}}`, 'g');
+const ressasser = (code: string) => {
+  let texte = code;
+  while (texte.length < place) texte += ` ${code}`;
+  return texte.slice(0, place).match(ligneCode)?.join('\n');
+};
+
 const pensees = PENSEES_BRUIT.map((texte, i) => ({
   texte,
-  code: base64(texte),
+  code: ressasser(codes[i]),
   attente: `--attente:${i * secondes}s`,
 }));
-
-// La couronne du chapeau peut recevoir cinq lignes de microtexte.
-const colonnesCode = Math.ceil(Math.max(...pensees.map(({ code }) => code.length)) / 5);
-const ligneCode = new RegExp(`.{1,${colonnesCode}}`, 'g');
 const lecture = `@keyframes pensees-mobile-lecture {
   0% { visibility: visible; }
   ${100 / pensees.length}%, 100% { visibility: hidden; }
@@ -20,62 +90,134 @@ const lecture = `@keyframes pensees-mobile-lecture {
 
 <figure
   class="pensees-mobile"
-  aria-label="Le penseur au masque de fsociety pointe l’index vers sa pensée"
+  aria-label={description}
   aria-live="off"
   data-fond="bloc"
-  style={`--cycle:${cycle}s; --temps-pensee:${secondes}s; --colonnes-code:${colonnesCode}`}
+  style={`--cycle:${cycle}s; --temps-pensee:${secondes}s; --colonnes-code:${colonnesCode};
+    --message-haut:${message.haut}; --message-gauche:${message.gauche};
+    --message-largeur:${message.largeur}; --message-hauteur:${message.hauteur};
+    --message-masque:${message.masque}${fil ? `; --fil-gauche:${fil.gauche}; --fil-haut:${fil.haut}` : ''}`}
 >
   <div class="personnage">
     <input class="pause" type="checkbox" aria-label="Mettre les pensées en pause" title="Figer ou reprendre la pensée" />
     <div class="gravure" aria-hidden="true">
-      <pre class="dessin"><i>             .-""""""""-.
-            /:          :|
-            |:          :|
-            |:          :|
-            |:..........:|
-        ____|============|___
-      .'____..--------.._____)</i>
-          .'   __    __   '.
-         /   <b>.d##b  d##b.</b>   \
-       .(|   /'  '\ /  `\   |).
-       \ |    <span class="regard">&lt;_o) ( _o&gt;</span><span class="repos">.__,  ,__.</span>    | /
-        '|  ,    (___)   ,  |'
-         |  (\_.<b class="moustache">mMMvMMm</b>._/) |
-         |   \<b class="moustache">WMMW~^~WMMW</b>/  |
-          \    '.__--__.'  /
-           '.           .-'
-          <i>_.-</i>'._  _  .-'
-       <i>.-'   /</i>  ''--'
-     <i>.'     &lt;    &gt;o&lt;  /</i>
-    <i>/   /    \  / | \/</i>
-   <i>/   /   /  \/  |  </i>  '.__.'\
-  <i>/    \   &gt;   \  |  /   / \  \
- /______\ /_____\.|_/___/___\__\</i></pre>
-      <!-- Même ponctuation que le masque. Chaque caractère a sa place et son
-           angle pour arrondir les phalanges à l’échelle de quelques cellules. -->
-      <svg class="main" viewBox="0 0 46 44" fill="currentColor" focusable="false">
-        <g font-size="6.8">
-          <!-- Du poignet à la naissance de l’index. -->
-          <text x="6.5 5.9 4.2 8 11.2 14.4" y="41.2 34.8 27.5 22.5 20.5 18.2"
-            rotate="6 1 17 -33 -33 -15">|\(___</text>
-          <text x="17.7 21.3 27.3 28.3 31.5 34.6 37.9 39 35.2 33 27.3 25"
-            y="17.7 15.5 14.4 10 9.2 7.7 8.2 11 11.2 15.7 16.4 17.6"
-            rotate="-24 28 -36 -16 -24 -35 -12 -2 31 -23 29 33">_/-___-'/-/,</text>
-          <!-- Les doigts repliés et le pli du pouce. -->
-          <text x="24.7 26.9 31 29.2 32.4 30.1 30.5 27.7 27.4"
-            y="19 20 24.9 22.4 28.8 26.5 32.8 34.4 41.4"
-            rotate="-23 23 -23 9 -33 6 -5 12 -14">_-',','/|</text>
-          <text x="20.5 18.8 19.8 22.6 25.9" y="22.4 29.2 28.6 25.6 24"
-            rotate="36 -6 2 -26 -25">/'-__</text>
-          <g fill="var(--dim)">
-            <text x="21.5 22.9 26.2" y="32.5 29 28.1" rotate="-9 -13 -25">'__</text>
-            <text x="8.5 10.3 12.3 16.6" y="27.1 24.6 23.9 25" rotate="14 30 -28 -33">,,_-</text>
-          </g>
-        </g>
-      </svg>
-      <div class="couronne">
+      {/* Les yeux se ferment quand on fige la pensée. */}
+      {/* Affiche : le hacker recruteur. Haut-de-forme étoilé posé sur la
+          capuche, regard planté dans celui du lecteur, barbiche, et le poing
+          qui le pointe : doigts repliés, bout de l'index en boule qui vient
+          vers lui, pouce en travers. Le slogan ferme l'affiche. */}
+      {penseurMobile === 'affiche' && (
+        <pre class="dessin">           .-------.
+           |       |
+           |       |
+           |       |
+           |<b>*  *  *</b>|
+      _____|_______|_____
+      '-..___________..-'
+      <i>|</i> | <b>'-.     .-'</b> | <i>|
+      |</i> | <span class="regard"><b>(o)     (o)</b></span><span class="repos"><b>(-)     (-)</b></span> | <i>|
+      |</i> |      |      | <i>|
+      |</i> |     (_)     | <i>|
+      |</i>  \   -----   /  <i>|
+       \</i>  \  <i>\|||/</i>  /  <i>/
+   _.-' \</i>  '. <i>\|/</i> .'  <i>/ '-._
+ .'</i>         |  <i>V</i>  |          <i>'.
+/</i>           |     |     .--.   <i>\
+|</i>           !   .-.-.-. /    \  <i>|
+|</i>   <b>&gt;_</b>         /  | | | |    |  <i>|
+|</i>              |  | | |  \  /   <i>|
+|</i>              |  | | | .-'--'-.<i>|
+|</i>               \ ' ' '(_______)<i>|
+|</i>                '-...-'        <i>|
+_________</i> <b>THEY WANT YOU</b> <i>_________</i></pre>
+      )}
+      {/* Pour les trois suivants, la même main : l'index tendu vers la
+          pensée, l'ongle au bout, le pouce replié devant les autres doigts,
+          et le poignet qui sort d'une manchette côtelée. */}
+      {/* Capuche : la capuche en retrait (atténuée), l'ouverture qui encadre
+          le visage, puis les cordons qui pendent sur le V du sweat. */}
+      {penseurMobile === 'capuche' && (
+        <pre class="dessin"><i>           _.-"""""-._
+        .-'           '-.
+      .'</i>    _.-"""-._    <i>'.
+     /</i>    .'         '.    <i>\
+    |</i>    /             \    <i>|
+    |</i>   |               |   <i>|
+    |</i>   |               |   <i>|
+    |</i>   |  <span class="regard"><b>.=-.   .-=.</b></span><span class="repos"><b>.__.   .__.</b></span>  |   <i>|
+    |</i>   |  <span class="regard">'-o'   '-o'</span><span class="repos">           </span>  |   <i>|
+    |</i>   |       |       |   <i>|
+    |</i>   |      ,_)      |   <i>|
+    |</i>    \    .___.    /    <i>|
+     \</i>    '.         .'    <i>/
+  _.-'\</i>     '-.___.-'    _______
+<i>.'     '.</i>     |   |  .--'  ___|_)
+<i>/  ,     '-.</i>  |   | /  _  (__
+  <i>|         '.</i>| <i>V</i> |<i>.</i>| ( '-(__)
+  <i>|</i>           |   | \  '--(_)
+  <i>|</i>           !   !  \    /
+  <i>|</i>                   |  |
+  <i>|</i>                   |  |
+  <i>/</i>                  (||||)
+<i>_/__________________</i>/      \<i>____</i></pre>
+      )}
+      {/* Barbu : bonnet à côtes et son revers, lunettes rondes, grande barbe
+          qui descend sur le pull. */}
+      {penseurMobile === 'barbu' && (
+        <pre class="dessin">           .-"""""""-.
+        .-' <i>: : : : :</i> '-.
+      .' <i>: : : : : : : :</i> '.
+     / <i>: : : : : : : : : :</i> \
+    |_______________________|
+    |                       |
+    |_______________________|
+     |   <b>_.~~.     .~~._</b>   |
+    (|   .---.     .---.   |)
+    (|   <span class="regard">(  o)-----(  o)</span><span class="repos">( --)-----( --)</span>   |)
+     |   '---'  |  '---'   |
+     |<i>\</i>        (_)        <i>/</i>|
+     \  <i>\</i>   _.-"""-._   <i>/</i>  /
+ <i>_.-</i>  \   <i>\</i>  '-._.-'  <i>/</i>  _______
+<i>.'</i>     \   <i>\    |</i>    .--'  ___|_)
+<i>/  ,</i>    \   <i>\   |</i>   /  _  (__
+  <i>|</i>      '.  <i>\  |  /</i>| ( '-(__)
+  <i>|</i>        '-.<i>\|/</i>  .\  '--(_)
+  <i>|</i>           '-'    \    /
+  <i>|</i>                   |  |
+  <i>|</i>                   |  |
+  <i>/</i>                  (||||)
+<i>_/__________________</i>/      \<i>____</i></pre>
+      )}
+      {/* Masque : la même capuche, mais sans visage. Le code de la pensée en
+          tient lieu, et seuls deux yeux y luisent. */}
+      {penseurMobile === 'masque' && (
+        <pre class="dessin"><i>           _.-"""""-._
+        .-'           '-.
+      .'</i>    _.-"""-._    <i>'.
+     /</i>    .'         '.    <i>\
+    |</i>    /             \    <i>|
+    |</i>   |               |   <i>|
+    |</i>   |               |   <i>|
+    |</i>   |               |   <i>|
+    |</i>   |   <span class="regard"><b>&lt;o&gt;   &lt;o&gt;</b></span><span class="repos"><b>&lt;-&gt;   &lt;-&gt;</b></span>   |   <i>|
+    |</i>   |               |   <i>|
+    |</i>   |               |   <i>|
+    |</i>    \             /    <i>|
+     \</i>    '.         .'    <i>/
+  _.-'\</i>     '-.___.-'    _______
+<i>.'     '.</i>     |   |  .--'  ___|_)
+<i>/  ,     '-.</i>  |   | /  _  (__
+  <i>|         '.</i>| <i>V</i> |<i>.</i>| ( '-(__)
+  <i>|</i>           |   | \  '--(_)
+  <i>|</i>           !   !  \    /
+  <i>|</i>                   |  |
+  <i>|</i>                   |  |
+  <i>/</i>                  (||||)
+<i>_/__________________</i>/      \<i>____</i></pre>
+      )}
+      <div class="message">
         {pensees.map(({ code, attente }) => (
-          <pre class="instant code" style={attente}>{code.match(ligneCode)?.join('\n')}</pre>
+          <pre class="instant code" style={attente}>{code}</pre>
         ))}
       </div>
     </div>
@@ -115,8 +257,8 @@ const lecture = `@keyframes pensees-mobile-lecture {
       user-select: none;
     }
 
-    /* Le dessin et le message tissé dans le haut-de-forme partagent
-       la même grille, y compris avant le chargement d’IBM Plex Mono. */
+    /* Le dessin et le message tissé dedans partagent la même grille, y
+       compris avant le chargement d’IBM Plex Mono. */
     .gravure {
       --case: calc(100cqi / 33);
       position: relative;
@@ -143,32 +285,23 @@ const lecture = `@keyframes pensees-mobile-lecture {
       font-weight: 700;
     }
 
-    /* Le poignet rejoint la manche à deux lignes du bas du dessin. */
-    .main {
+    /* Le code de la pensée, posé à l’endroit que chaque penseur lui réserve
+       (voir PENSEURS) : l’ombre de la capuche, le revers du bonnet, ou tout
+       le visage. Le masque l’estompe sur les bords. */
+    .message {
       position: absolute;
-      left: calc(21.5 * var(--case));
-      bottom: 2.1lh;
-      width: calc(10.4 * var(--case));
-      letter-spacing: 0;
-    }
-
-    :global(:root[data-theme='clair']) .moustache {
-      color: var(--dim);
-    }
-
-    .couronne {
-      position: absolute;
-      top: 1lh;
-      left: calc(14 * var(--case));
-      width: calc(10 * var(--case));
-      height: 3lh;
+      top: calc(var(--message-haut) * 1lh);
+      left: calc(var(--message-gauche) * var(--case));
+      width: calc(var(--message-largeur) * var(--case));
+      height: calc(var(--message-hauteur) * 1lh);
       display: grid;
       align-items: center;
       color: var(--dim);
+      mask-image: var(--message-masque);
     }
 
     .code {
-      --maille: calc(10 * var(--case) / var(--colonnes-code));
+      --maille: calc(var(--message-largeur) * var(--case) / var(--colonnes-code));
       font-size: calc(var(--maille) / 0.6);
       line-height: 1;
       letter-spacing: calc(var(--maille) - 1ch);
@@ -176,8 +309,8 @@ const lecture = `@keyframes pensees-mobile-lecture {
 
     .fil {
       position: absolute;
-      left: 93.5%;
-      top: 44%;
+      left: var(--fil-gauche, 93.5%);
+      top: var(--fil-haut, 44%);
       transform: rotate(-28deg);
       transform-origin: left center;
       color: var(--dim);
@@ -243,7 +376,7 @@ const lecture = `@keyframes pensees-mobile-lecture {
     }
 
     @container pensees (max-width: 15rem) {
-      /* En gros caractères, la pensée passe au-dessus du chapeau. */
+      /* En gros caractères, la pensée passe au-dessus de la capuche. */
       figcaption { grid-area: 1 / 1 / 2 / -1; }
       .personnage { grid-area: 2 / 1; margin-top: 0.65rem; }
       .fil { top: 13%; left: 85%; transform: rotate(-44deg); }

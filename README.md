@@ -56,7 +56,7 @@ Un thème renseigne ces variables, dans ses deux variantes :
 
 ## 🖥️ Apparence de l'accueil
 
-Cinq réglages, chacun **une seule valeur** à changer dans [`src/data/site.ts`](src/data/site.ts). Le serveur de
+Six réglages, chacun **une seule valeur** à changer dans [`src/data/site.ts`](src/data/site.ts). Le serveur de
 dev recharge la page tout seul.
 
 | Réglage           | Valeurs                                            | Par défaut | Ce que ça change                                |
@@ -66,6 +66,7 @@ dev recharge la page tout seul.
 | `fondHero`        | `'disques'`, `'aucun'`                             | `'disques'` | le duel joué dans le haut de page, sur ordinateur et tablette |
 | `panneauHero`     | `'disques'`, `'motos'`, `'supervision'`, `'horloge'`, `'aucun'` | `'aucun'` | l'encart sous la fenêtre `systemctl` |
 | `fondAnime`       | `'motos'`, `'aucun'`                               | `'aucun'`  | le fond animé de l'accueil, sur téléphone       |
+| `penseurMobile`   | `'affiche'`, `'capuche'`, `'barbu'`, `'masque'`    | `'affiche'` | le personnage ASCII qui pense, sur téléphone   |
 
 ### Passer le titre en balayage CRT
 
@@ -94,8 +95,8 @@ export const dispositionHero: 'base' | 'superposee' = 'superposee';
   `systemctl` devant et le journal derrière, décalé vers la droite et le bas.
 
 À 1100 px et en dessous, les deux colonnes s'empilent. Sur téléphone (jusqu'à 640 px), le panorama disparaît.
-À la place du journal et de son invite, un personnage ASCII porte le masque de fsociety et pointe l’index vers sa pensée.
-Les points `. o O` relient son regard aux phrases de `PENSEES_BRUIT`. Le haut-de-forme porte la même pensée
+À la place du journal et de son invite, le hacker recruteur de l’affiche « THEY WANT YOU » pointe le lecteur du doigt.
+Les points `. o O` relient son regard aux phrases de `PENSEES_BRUIT`. Son haut-de-forme étoilé porte la même pensée
 en base64 (UTF-8). La pensée change toutes les sept secondes, même sans JavaScript. Toucher le personnage
 fige la pensée ; un second toucher reprend la lecture. En mouvement réduit, seule la première s'affiche.
 En `'base'`, le bouton du CV et la fenêtre `systemctl` suivent.

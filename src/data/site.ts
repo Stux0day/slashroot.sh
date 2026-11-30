@@ -42,6 +42,20 @@ export const dossiers: { id: string; libelle: string }[] = [
  *  Les animations vivent dans src/components/fonds/. */
 export const fondAnime: 'motos' | 'aucun' = 'aucun';
 
+/** Penseur de l'accueil, sur téléphone : le personnage ASCII qui remplace le
+ *  journal et montre ses pensées. Une seule valeur à changer :
+ *    'affiche'  le hacker recruteur, façon affiche « They want you » :
+ *               haut-de-forme étoilé sur la capuche, il pointe le lecteur
+ *               du doigt ; la pensée s'imprime dans la calotte du chapeau ;
+ *    'capuche'  un hacker à capuche ; la pensée, encodée en base64, fait
+ *               l'ombre sous le bord de la capuche ;
+ *    'barbu'    un vieux sysadmin à bonnet, lunettes rondes et grande barbe ;
+ *               la pensée est tricotée dans le revers du bonnet ;
+ *    'masque'   le hacker sans visage : sous la capuche, le code de la pensée
+ *               tient lieu de visage et seuls deux yeux y luisent.
+ *  Les dessins vivent dans src/components/PenseesMobile.astro. */
+export const penseurMobile: 'affiche' | 'capuche' | 'barbu' | 'masque' = 'affiche';
+
 /** Effet du grand titre de l'accueil ({"_system engineer"}). Une seule
  *  valeur à changer (voir le README, « Apparence de l'accueil ») :
  *    'ombre'     ombre pixel : chaque lettre est doublée d'une ombre franche,
