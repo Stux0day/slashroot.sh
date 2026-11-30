@@ -44,9 +44,8 @@ export const fondAnime: 'motos' | 'aucun' = 'aucun';
 
 /** Penseur de l'accueil, sur téléphone : le personnage ASCII qui remplace le
  *  journal et montre ses pensées. Une seule valeur à changer :
- *    'affiche'  le hacker recruteur, façon affiche « They want you » :
- *               haut-de-forme étoilé sur la capuche, il pointe le lecteur
- *               du doigt ; la pensée s'imprime dans la calotte du chapeau ;
+ *    'affiche'  l’Oncle Sam de « I WANT YOU » pointe le lecteur du doigt ;
+ *               la pensée s’imprime dans son haut-de-forme étoilé ;
  *    'capuche'  un hacker à capuche ; la pensée, encodée en base64, fait
  *               l'ombre sous le bord de la capuche ;
  *    'barbu'    un vieux sysadmin à bonnet, lunettes rondes et grande barbe ;

@@ -95,7 +95,7 @@ export const dispositionHero: 'base' | 'superposee' = 'superposee';
   `systemctl` devant et le journal derrière, décalé vers la droite et le bas.
 
 À 1100 px et en dessous, les deux colonnes s'empilent. Sur téléphone (jusqu'à 640 px), le panorama disparaît.
-À la place du journal et de son invite, le hacker recruteur de l’affiche « THEY WANT YOU » pointe le lecteur du doigt.
+À la place du journal et de son invite, l’Oncle Sam de l’affiche « I WANT YOU » pointe le lecteur du doigt.
 Les points `. o O` relient son regard aux phrases de `PENSEES_BRUIT`. Son haut-de-forme étoilé porte la même pensée
 en base64 (UTF-8). La pensée change toutes les sept secondes, même sans JavaScript. Toucher le personnage
 fige la pensée ; un second toucher reprend la lecture. En mouvement réduit, seule la première s'affiche.

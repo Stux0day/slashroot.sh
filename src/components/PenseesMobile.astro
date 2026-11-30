@@ -6,7 +6,7 @@ const secondes = 7;
 const cycle = secondes * PENSEES_BRUIT.length;
 
 /** Où la pensée, encodée en base64, s'imprime dans le dessin. Positions en
- *  cases (colonnes de la grille de 33) et en lignes du dessin ; `lignes` est
+ *  colonnes et en lignes de la grille du portrait ; `lignes` est
  *  le nombre de lignes de microtexte, `colonnes` un minimum de caractères par
  *  ligne quand le bandeau est haut et étroit. */
 interface Message {
@@ -26,14 +26,14 @@ interface Fil {
 }
 
 const PENSEURS: Record<typeof penseurMobile, { description: string; message: Message; fil?: Fil }> = {
-  // La calotte du haut-de-forme, sous le ruban étoilé.
+  // La calotte du haut-de-forme, au-dessus du ruban étoilé.
   affiche: {
-    description: 'Le hacker recruteur, haut-de-forme étoilé sur la capuche, te pointe du doigt : they want you',
+    description: 'L’Oncle Sam au haut-de-forme étoilé te regarde et pointe son index vers toi : « I WANT YOU ».',
     message: {
-      haut: 0.95, gauche: 12, largeur: 7, hauteur: 2.9, lignes: 5,
+      haut: 1.45, gauche: 16, largeur: 11, hauteur: 3.2, lignes: 5,
       masque: 'none',
     },
-    fil: { gauche: '79%', haut: '33%' },
+    fil: { gauche: '84%', haut: '40%' },
   },
   // L'ombre sous le bord de la capuche, estompée vers les joues.
   capuche: {
@@ -100,36 +100,41 @@ const lecture = `@keyframes pensees-mobile-lecture {
 >
   <div class="personnage">
     <input class="pause" type="checkbox" aria-label="Mettre les pensées en pause" title="Figer ou reprendre la pensée" />
-    <div class="gravure" aria-hidden="true">
+    <div class:list={['gravure', penseurMobile === 'affiche' && 'gravure--affiche']} aria-hidden="true">
       {/* Les yeux se ferment quand on fige la pensée. */}
-      {/* Affiche : le hacker recruteur. Haut-de-forme étoilé posé sur la
-          capuche, regard planté dans celui du lecteur, barbiche, et le poing
-          qui le pointe : doigts repliés, bout de l'index en boule qui vient
-          vers lui, pouce en travers. Le slogan ferme l'affiche. */}
+      {/* D’après l’affiche de James Montgomery Flagg (1917) : le bord du
+          chapeau remonte à droite, le bout de l’index passe devant le poing. */}
       {penseurMobile === 'affiche' && (
-        <pre class="dessin">           .-------.
-           |       |
-           |       |
-           |       |
-           |<b>*  *  *</b>|
-      _____|_______|_____
-      '-..___________..-'
-      <i>|</i> | <b>'-.     .-'</b> | <i>|
-      |</i> | <span class="regard"><b>(o)     (o)</b></span><span class="repos"><b>(-)     (-)</b></span> | <i>|
-      |</i> |      |      | <i>|
-      |</i> |     (_)     | <i>|
-      |</i>  \   -----   /  <i>|
-       \</i>  \  <i>\|||/</i>  /  <i>/
-   _.-' \</i>  '. <i>\|/</i> .'  <i>/ '-._
- .'</i>         |  <i>V</i>  |          <i>'.
-/</i>           |     |     .--.   <i>\
-|</i>           !   .-.-.-. /    \  <i>|
-|</i>   <b>&gt;_</b>         /  | | | |    |  <i>|
-|</i>              |  | | |  \  /   <i>|
-|</i>              |  | | | .-'--'-.<i>|
-|</i>               \ ' ' '(_______)<i>|
-|</i>                '-...-'        <i>|
-_________</i> <b>THEY WANT YOU</b> <i>_________</i></pre>
+        <>
+          <pre class="dessin">               __..------..__
+            .-'              `-.
+           ( <i>//</i>              <i>|</i>  )
+            \ <i>|</i>              <i>|</i> /
+             \<i>|</i>              <i>|</i>/
+              |<i>::</i><b>*   *   *</b><i>::</i>|
+         __..-|_____________|___.-'
+       <i>(</i>`-.._____....----''   _.-'
+        `--..______....---"""`~.
+          ,~(' <b>_.._     _.._</b>  )~)
+         ( ,| <b>`-._\\   //_.-'</b> | (
+          ) )  <b><span class="regard">&lt;o&gt;     &lt;o&gt;</span><span class="repos">.__     __.</span></b>  ( ,)
+         (~ |   `'   ||  '`  |~'
+          `~|   /   ,|_)  \  |
+            \  (  _.---.   ) /
+        <i>__.-'</i>\     `--'     /<i>'-.__</i>
+     <i>.-'  _/</i>  `._ <b>\w|w/</b> _.'  <i>\_   `-.</i>
+   <i>.'    /</i>    .-'\ <b>\|/</b> /<em>&gt;--.</em>   <i>\     '.</i>
+  <i>/   _.' </i> .-'    `.V /<em>'-._/</em>    <i>'._    \</i>
+ <i>/    \</i>    / <b>.--.</b>   `-. _    <i>  _/     |</i>
+ <i>|     \</i>  / <b>/ ,-.)</b>     ' `.  <i>.'       |</i>
+ <i>|    .-'</i>(  <b>\ `_/</b>`-.__  .-) <i>/         |</i>
+ <i>|  .'</i>   |   <b>`-'</b>._   `-' / <i>/          |</i>
+ <i>| /    /</i> \    `-.___.-' )<i>/           |</i>
+ <i>|     /   </i>\   `-.__..-' <i>/            |</i>
+ <i>|    / .-'</i> '.    _.'  <i>/             |</i>
+ <i>|   /-'      </i>`--'    <i>/              |</i></pre>
+          <span class="devise" lang="en">I WANT <b>YOU</b></span>
+        </>
       )}
       {/* Pour les trois suivants, la même main : l'index tendu vers la
           pensée, l'ongle au bout, le pouce replié devant les autres doigts,
@@ -267,6 +272,25 @@ _________</i> <b>THEY WANT YOU</b> <i>_________</i></pre>
       font-variant-ligatures: none;
       text-size-adjust: none;
       -webkit-text-size-adjust: none;
+    }
+
+    .gravure--affiche {
+      --case: calc(100cqi / 40);
+      line-height: 0.89;
+    }
+
+    .gravure--affiche em,
+    .devise b {
+      color: var(--signal);
+      font: inherit;
+    }
+
+    .devise {
+      display: block;
+      margin-top: 0.22em;
+      text-align: center;
+      font: 700 10cqi / 1.05 var(--display);
+      letter-spacing: 0.06em;
     }
 
     .dessin,
