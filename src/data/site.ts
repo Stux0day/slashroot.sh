@@ -115,7 +115,7 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *    'metro'         un plan de ligne de métro : une station par employeur,
  *                    le terminus est l'employeur actuel, tronçons de stage
  *                    en pointillés (src/components/ExperienceMetro.astro). */
-export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' = 'git';
+export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' = 'metro';
 
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :
@@ -195,6 +195,22 @@ export const experiences: Experience[] = [
   { debut: 'Novembre 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Temir Informatique' },
   { debut: 'Janvier 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
   { debut: 'Mars 2014', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
+];
+
+/** Une activité menée en parallèle des postes, toujours en cours. Elle ne
+ *  s'insère pas dans la suite des employeurs : chaque présentation de la
+ *  section « expérience » l'affiche à part, à côté du poste actuel. */
+export interface ActiviteParallele {
+  /** Date de début : « 2022 », ou mois et année comme dans `experiences`. */
+  debut: string;
+  role: string;
+  organisme: string;
+  /** Précision facultative, affichée en petit. */
+  note?: string;
+}
+
+export const enParallele: ActiviteParallele[] = [
+  { debut: '2022', role: 'Intervenant IT', organisme: 'EPSI', note: 'En parallèle du poste d’ingénieur' },
 ];
 
 /** Un diplôme de la section « formations » (src/pages/index.astro). */

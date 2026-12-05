@@ -17,8 +17,13 @@
 // flex row-reverse remet la ligne dans le sens de la lecture. Chaque station
 // dessine le tronçon qui la relie à la précédente (plus ancienne).
 
-import { experiences } from '../data/site';
-import { dateCourte, regrouperParEmployeur } from '../lib/experience';
+import { enParallele, experiences } from '../data/site';
+import { dateCourte, preparerParalleles, regrouperParEmployeur } from '../lib/experience';
+
+// Activités parallèles (enParallele) : en correspondance au terminus, comme
+// une autre ligne qui s'y croise. Leur note n'est pas reprise : le titre
+// « en parallèle » la dit déjà.
+const paralleles = preparerParalleles(enParallele);
 
 const stations = regrouperParEmployeur(experiences).map((e) => {
   // Map : la dernière entrée vue d'un couple intitulé/contrat est la plus
@@ -68,6 +73,20 @@ const depart = Math.floor(stations.at(-1)!.debut);
                     </li>
                   ))}
                 </ul>
+                {s.actuel &&
+                  paralleles.map((a) => (
+                    <div class="correspondance">
+                      <p class="correspondance__titre">
+                        <span class="correspondance__arret" aria-hidden="true" />
+                        en parallèle
+                      </p>
+                      <p class="station__intitule">{a.role}</p>
+                      <p class="correspondance__organisme">
+                        {a.organisme}
+                        <span class="correspondance__note"> · {a.periode}</span>
+                      </p>
+                    </div>
+                  ))}
               </div>
             </li>
           ))
@@ -283,6 +302,57 @@ const depart = Math.floor(stations.at(-1)!.debut);
   .station__date {
     font-family: var(--mono);
     font-size: 0.68rem;
+    color: var(--dim);
+  }
+
+  /* ---------- Correspondance ----------
+     Activité parallèle, au terminus : un petit arrêt blanc, d'une autre
+     ligne, et un filet pointillé qui la sépare des postes. */
+  .correspondance {
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .correspondance__titre {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0 0 0.25rem;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    color: var(--dim);
+  }
+
+  .correspondance__arret {
+    flex: none;
+    box-sizing: border-box;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 2px solid var(--text);
+    border-radius: 50%;
+  }
+
+  .correspondance .station__intitule {
+    margin: 0;
+  }
+
+  .correspondance__organisme {
+    margin: 0.2rem 0 0;
+    font-family: var(--display);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .correspondance__note {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--dim);
   }
 

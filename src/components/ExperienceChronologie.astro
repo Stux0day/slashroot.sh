@@ -13,8 +13,8 @@
 // La fin d'un employeur est le début du suivant : une approximation, les
 // données ne donnant que des dates de début de poste.
 
-import { experiences } from '../data/site';
-import { dateCourte, regrouperParEmployeur } from '../lib/experience';
+import { enParallele, experiences } from '../data/site';
+import { dateCourte, preparerParalleles, regrouperParEmployeur } from '../lib/experience';
 
 const employeurs = regrouperParEmployeur(experiences);
 const origine = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
@@ -39,6 +39,15 @@ const segments = employeurs.map((e) => ({
   etroit: (e.fin - e.debut) / etendue < 0.08,
   stage: e.postes.every((p) => p.contrat === 'Stage'),
 }));
+
+// Activités parallèles (enParallele) : une piste fine sous la barre, de leur
+// début à aujourd'hui, et une fiche juste après celle de l'employeur actuel
+// (toujours visible, même replié).
+const paralleles = preparerParalleles(enParallele).map((a) => ({
+  ...a,
+  gauche: pct(Math.max(a.depuis, origine)),
+  largeur: `${(((terme - Math.max(a.depuis, origine)) / etendue) * 100).toFixed(3)}%`,
+}));
 ---
 
 <section id="experience" class="bloc" data-fond-filet>
@@ -58,6 +67,17 @@ const segments = employeurs.map((e) => ({
           ))
         }
       </div>
+      {
+        paralleles.length > 0 && (
+          <div class="chrono__piste chrono__piste--parallele">
+            {paralleles.map((a) => (
+              <span class="chrono__segment chrono__segment--parallele" style={`left: ${a.gauche}; width: ${a.largeur}`}>
+                <span class="chrono__nom">{a.organisme}</span>
+              </span>
+            ))}
+          </div>
+        )
+      }
       <div class="chrono__axe">
         {reperes.map((a) => (
           <span class="chrono__repere" style={`left: ${pct(a)}`}>{a}</span>
@@ -69,6 +89,7 @@ const segments = employeurs.map((e) => ({
     <ol class="chrono__fiches" id="fiches-experience" data-fond="bloc">
       {
         segments.map((s, i) => (
+          <>
           <li
             class:list={['fiche', s.actuel && 'fiche--actuel', s.stage && 'fiche--stage']}
             data-pli={i >= VISIBLES_REPLIE ? '' : undefined}
@@ -86,6 +107,20 @@ const segments = employeurs.map((e) => ({
               ))}
             </ul>
           </li>
+          {s.actuel &&
+            paralleles.map((a) => (
+              <li class="fiche fiche--parallele">
+                <p class="fiche__periode">en parallèle · {a.periode}</p>
+                <h3 class="fiche__entreprise">{a.organisme}</h3>
+                {a.note && <p class="fiche__note">{a.note}</p>}
+                <ul class="fiche__postes">
+                  <li class="fiche__poste">
+                    <span class="fiche__intitule">{a.role}</span>
+                  </li>
+                </ul>
+              </li>
+            ))}
+          </>
         ))
       }
     </ol>
@@ -149,6 +184,25 @@ const segments = employeurs.map((e) => ({
   .chrono__segment--actuel {
     border-left-color: var(--signal);
     background: color-mix(in srgb, var(--signal) 40%, var(--panel));
+  }
+
+  /* Piste des activités parallèles : plus fine, sans cadre, en blanc pour
+     la distinguer des employeurs. */
+  .chrono__piste--parallele {
+    height: 1.35rem;
+    margin-top: 0.25rem;
+    border: 0;
+    background: none;
+  }
+
+  .chrono__piste--parallele .chrono__segment {
+    top: 0.15rem;
+    bottom: 0.15rem;
+  }
+
+  .chrono__segment--parallele {
+    border-left-color: var(--text);
+    background: color-mix(in srgb, var(--text) 20%, var(--panel));
   }
 
   .chrono__nom {
@@ -215,6 +269,10 @@ const segments = employeurs.map((e) => ({
 
   .fiche--actuel {
     border-left-color: var(--signal);
+  }
+
+  .fiche--parallele {
+    border-left: 2px dashed var(--text);
   }
 
   .fiche__periode {

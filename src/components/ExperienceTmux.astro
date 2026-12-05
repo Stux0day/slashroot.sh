@@ -13,18 +13,31 @@
 // Sans JavaScript, la barre reste décorative et toutes les fenêtres
 // s'affichent l'une sous l'autre.
 
-import { experiences, identite } from '../data/site';
-import { dateCourte, regrouperParEmployeur } from '../lib/experience';
+import { enParallele, experiences, identite } from '../data/site';
+import { dateCourte, nomCourt, preparerParalleles, regrouperParEmployeur } from '../lib/experience';
 
-const employeurs = regrouperParEmployeur(experiences).map((e, i) => ({
+// Une fenêtre tmux par employeur, et une par activité parallèle
+// (enParallele), juste après celle de l'employeur actuel : 0:magellan*,
+// 1:epsi, 2:worldline…
+type Fenetre = {
+  entreprise: string;
+  note?: string;
+  periode: string;
+  actuel: boolean;
+  postes: { poste: string; contrat?: string; debut: string }[];
+};
+const employeurs = regrouperParEmployeur(experiences);
+const paralleles: Fenetre[] = preparerParalleles(enParallele).map((a) => ({
+  entreprise: a.organisme,
+  note: a.note,
+  periode: a.periode,
+  actuel: false,
+  postes: [{ poste: a.role, debut: a.debut }],
+}));
+const fenetres = [employeurs[0], ...paralleles, ...employeurs.slice(1)].map((e: Fenetre, rang) => ({
   ...e,
-  // Nom de fenêtre tmux : premier mot, en minuscules, sans accent.
-  fenetre: e.entreprise
-    .split(/[\s–-]+/)[0]
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase(),
-  rang: i,
+  fenetre: nomCourt(e.entreprise),
+  rang,
 }));
 const session = identite.service.split('.')[0];
 const premiere = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
@@ -36,7 +49,7 @@ const premiere = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
     <div class="tmux" data-fond="bloc">
       <div class="tmux__ecran">
         {
-          employeurs.map((e) => (
+          fenetres.map((e) => (
             <section
               class="tmux__fenetre"
               id={`tmux-fenetre-${e.rang}`}
@@ -58,7 +71,7 @@ const premiere = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
                     <span class="tmux__puce" aria-hidden="true">●</span>
                     <span class="tmux__intitule">{p.poste}</span>
                     <span class="tmux__meta">
-                      <span class="tmux__contrat">{p.contrat}</span>
+                      {p.contrat && <span class="tmux__contrat">{p.contrat}</span>}
                       <span class="tmux__date">{dateCourte(p.debut)}</span>
                     </span>
                   </li>
@@ -71,9 +84,9 @@ const premiere = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
 
       <div class="tmux__barre">
         <span class="tmux__session" aria-hidden="true">[{session}]</span>
-        <div class="tmux__onglets" role="tablist" aria-label="Employeurs">
+        <div class="tmux__onglets" role="tablist" aria-label="Parcours">
           {
-            employeurs.map((e) => (
+            fenetres.map((e) => (
               <button
                 class="tmux__onglet"
                 id={`tmux-onglet-${e.rang}`}
@@ -220,7 +233,9 @@ const premiere = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
     color: var(--signal);
   }
 
+  /* Colonne fixe : la date reste alignée même sans contrat. */
   .tmux__date {
+    grid-column: 4;
     font-size: 0.74rem;
     text-align: right;
     color: var(--dim);

@@ -1,28 +1,53 @@
-// Calculs communs aux deux présentations de la section « expérience »
-// (ExperienceGit.astro et ExperienceChronologie.astro).
+// Calculs communs aux présentations de la section « expérience »
+// (Experience*.astro).
 
-import type { Experience } from '../data/site';
+import type { ActiviteParallele, Experience } from '../data/site';
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
-/** « Septembre 2022 » → { annee: 2022, mois: 8 } (mois de 0 à 11). */
-export function lireDate(date: string): { annee: number; mois: number } {
-  const [mot, annee] = date.trim().split(/\s+/);
-  const mois = MOIS.indexOf(mot.toLowerCase());
-  return { annee: Number(annee), mois: mois < 0 ? 0 : mois };
+/** « Septembre 2022 » → { annee: 2022, mois: 8 } (mois de 0 à 11) ;
+ *  « 2022 » → { annee: 2022, mois: null }. */
+export function lireDate(date: string): { annee: number; mois: number | null } {
+  const mots = date.trim().split(/\s+/);
+  if (mots.length === 1) return { annee: Number(mots[0]), mois: null };
+  const mois = MOIS.indexOf(mots[0].toLowerCase());
+  return { annee: Number(mots[1]), mois: mois < 0 ? null : mois };
 }
 
-/** « Septembre 2022 » → « sept. 2022 », comme une date courte de git. */
+/** « Septembre 2022 » → « sept. 2022 », comme une date courte de git ;
+ *  « 2022 » reste « 2022 ». */
 export function dateCourte(date: string): string {
   const { annee, mois } = lireDate(date);
-  return `${MOIS_COURTS[mois]} ${annee}`;
+  return mois === null ? String(annee) : `${MOIS_COURTS[mois]} ${annee}`;
 }
 
 /** « Septembre 2022 » → 2022,67 : position sur une échelle en années. */
 export function dateDecimale(date: string): number {
   const { annee, mois } = lireDate(date);
-  return annee + mois / 12;
+  return annee + (mois ?? 0) / 12;
+}
+
+/** Nom court pour les écrans façon terminal : premier mot, minuscules, sans
+ *  accent (« Communauté de communes » → « communaute »). */
+export function nomCourt(nom: string): string {
+  return nom
+    .split(/[\s–-]+/)[0]
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+}
+
+export interface Parallele extends ActiviteParallele {
+  /** Début en année décimale. */
+  depuis: number;
+  /** « depuis 2022 », « depuis sept. 2022 ». */
+  periode: string;
+}
+
+/** Activités parallèles, avec leurs dates prêtes à afficher. */
+export function preparerParalleles(liste: ActiviteParallele[]): Parallele[] {
+  return liste.map((a) => ({ ...a, depuis: dateDecimale(a.debut), periode: `depuis ${dateCourte(a.debut)}` }));
 }
 
 export interface Employeur {

@@ -13,8 +13,12 @@
 //
 // Les données sont dans src/data/site.ts (experiences), une entrée par poste.
 
-import { experiences } from '../data/site';
-import { dateCourte } from '../lib/experience';
+import { enParallele, experiences } from '../data/site';
+import { dateCourte, preparerParalleles } from '../lib/experience';
+
+// Activités parallèles (enParallele) : une branche à côté du tronc, juste
+// sous HEAD, toujours visible même replié.
+const paralleles = preparerParalleles(enParallele);
 
 /** Employeurs visibles quand l'historique est replié. */
 const VISIBLES_REPLIE = 2;
@@ -40,6 +44,7 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
       <ol class="journal__liste" id="journal-experience">
         {
           commits.map((c) => (
+            <>
             <li
               class:list={['commit', c.tete && 'commit--tete', c.nouveau && c.rang > 0 && 'commit--branche']}
               data-pli={c.rang >= VISIBLES_REPLIE ? '' : undefined}
@@ -58,6 +63,21 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
               </span>
               {c.etiquette && c.note && <span class="commit__note">{c.note}</span>}
             </li>
+            {c.tete &&
+              paralleles.map((a) => (
+                <li class="commit commit--parallele">
+                  <span class="commit__graphe" aria-hidden="true">*</span>
+                  <span class="commit__ref">
+                    (<span class="commit__branche">{a.organisme}</span>)
+                  </span>
+                  <span class="commit__message">{a.role}</span>
+                  <span class="commit__meta">
+                    <span class="commit__date">{dateCourte(a.debut)}</span>
+                  </span>
+                  {a.note && <span class="commit__note">{a.note}</span>}
+                </li>
+              ))}
+            </>
           ))
         }
       </ol>
@@ -145,6 +165,14 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
   .commit--branche + .commit::before,
   .commit + .commit--branche::before {
     height: calc(100% + 0.9rem);
+  }
+
+  /* Activité parallèle : son étoile à droite du tronc, dont le trait continue
+     à gauche (« | * » de git log --graph). */
+  .commit--parallele .commit__graphe {
+    translate: 0.6rem 0;
+    background: none;
+    color: var(--text);
   }
 
   /* Contrat et date : groupés pour le téléphone (une seule ligne), mais
