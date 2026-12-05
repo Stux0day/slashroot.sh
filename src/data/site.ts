@@ -204,7 +204,8 @@ export const formations: Formation[] = [
   {
     annees: '2016 – 2019',
     diplome: 'BTS SIO, option SISR',
-    detail: 'Services informatiques aux organisations — solutions d’infrastructure, systèmes et réseaux',
+    detail:
+      'Bac + 2, en alternance à l’ONERA · Services informatiques aux organisations, solutions d’infrastructure, systèmes et réseaux',
     etablissement: 'Notre-Dame de Grâce, Maubeuge',
   },
   {
