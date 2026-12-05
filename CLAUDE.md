@@ -28,7 +28,8 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 
 - Deux thèmes dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir) et « béton »
   (`:root[data-theme='beton']`, page gris clair). En béton, les éléments-terminaux listés dans `:is(.topbar, .unit,
-  .bruit, .pied, .fiche-mobile__statut, .arene)` redéfinissent les variables de nuit et restent noirs. L'ancien thème
+  .bruit, .pied, .fiche-mobile__statut, .arene)` redéfinissent les variables de nuit et restent sombres, tous dans un
+  même gris `#1d2025` (fond et panneaux confondus, `--dim` éclairci). L'ancien thème
   clair crème a été supprimé à la demande : ne pas le réintroduire.
 - Canevas : l'arène lit ses couleurs sur son propre élément (donc nuit, même en béton), mais ses textes prennent
   l'encre de la page ; le fond animé du téléphone (`fond.ts`, `scene.clair`) remplace son blanc par le néon sur page

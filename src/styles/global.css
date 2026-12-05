@@ -46,6 +46,18 @@
   --voile: rgba(232, 232, 230, 0.85);
 }
 
+/* Sur la page claire, le noir de nuit (#0a0b0d) claquait trop, et deux noirs
+   différents (fond et panneaux) s'y voyaient côte à côte. Tous les terminaux
+   prennent donc un même gris très foncé, fond et panneaux confondus. --dim y
+   est éclairci pour tenir 4.5:1 (#848d9a : 4.87:1). */
+:root[data-theme='beton'] :is(.topbar, .unit, .bruit, .pied, .fiche-mobile__statut, .arene) {
+  --void: #1d2025;
+  --panel: #1d2025;
+  --rule: #33373e;
+  --dim: #848d9a;
+  --voile: rgba(29, 32, 37, 0.85);
+}
+
 /* Les terminaux ont redéfini les variables de nuit (plus haut) ; il leur faut
    encore leur propre fond et leur propre encre, sinon ils hériteraient de la
    couleur de texte déjà calculée sur la page claire. */

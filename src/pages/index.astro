@@ -571,6 +571,14 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           padding-block: 0.1875rem;
         }
 
+        /* Le lien du CV est posé dans la barre de la fiche, un terminal :
+           en thème béton, il en prend les couleurs (sinon rouge foncé de la
+           page sur gris foncé). Sur téléphone, il reste sur la page claire. */
+        :root[data-theme='beton'] .hero--base .hero__cv {
+          --signal: #ff3d3d;
+          --void: #1d2025;
+        }
+
         /* Agrandir la cible tactile sans épaissir la barre de commande. */
         @media (any-pointer: coarse) {
           .hero--base .hero__cv::after {

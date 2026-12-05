@@ -5,7 +5,8 @@ Deux thèmes, définis en tête de [`src/styles/global.css`](src/styles/global.c
 - **nuit** (par défaut) : rouge signal sur noir neutre ;
 - **béton** : page gris clair, mais les « terminaux » gardent les couleurs de nuit — barre du haut, fiche
   systemctl, journal de l'accueil, arène, pied de page, pastille « Ouvert aux opportunités ». Comme des fenêtres de
-  terminal posées sur une page claire.
+  terminal posées sur une page claire. Ces terminaux sont tous dans un même gris très foncé (`#1d2025`), plus doux que
+  le noir de nuit sur le fond clair.
 
 Le bouton ◐ de la barre du haut bascule de l'un à l'autre ; le choix est mémorisé dans le navigateur. Nuit reste le
 défaut pour tout le monde, même si l'appareil est réglé en mode clair.
