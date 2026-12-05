@@ -156,9 +156,23 @@ export const experiences: Experience[] = [
   },
   { debut: 'Septembre 2022', poste: 'Ingénieur système et Cloud', contrat: 'CDI', entreprise: 'Worldline' },
   { debut: 'Septembre 2020', poste: 'Ingénieur système', contrat: 'Alternance', entreprise: 'Worldline' },
-  { debut: 'Septembre 2019', poste: 'Administrateur système et réseau', contrat: 'Alternance', entreprise: 'SIRS' },
-  { debut: 'Septembre 2018', poste: 'Technicien des outils scientifiques', contrat: 'Alternance', entreprise: 'ONERA – The French Aerospace Lab' },
-  { debut: 'Septembre 2016', poste: 'Technicien de proximité et système', contrat: 'Alternance', entreprise: 'ONERA – The French Aerospace Lab' },
+  // Intitulés repris du CV. Nom complet de SIRS d'après le registre des
+  // entreprises (Villeneuve-d'Ascq).
+  {
+    debut: 'Septembre 2019',
+    poste: 'Administrateur système et réseaux',
+    contrat: 'Alternance',
+    entreprise: 'SIRS',
+    note: 'Systèmes d’Information à Référence Spatiale',
+  },
+  {
+    debut: 'Septembre 2018',
+    poste: 'Technicien des outils scientifiques et techniques',
+    contrat: 'Alternance',
+    entreprise: 'ONERA',
+    note: 'The French Aerospace Lab',
+  },
+  { debut: 'Septembre 2016', poste: 'Technicien système et de proximité', contrat: 'Alternance', entreprise: 'ONERA' },
   { debut: 'Janvier 2016', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Temir Informatique' },
   { debut: 'Novembre 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Temir Informatique' },
   { debut: 'Janvier 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
@@ -275,6 +289,14 @@ export const stack: LigneStack[] = [
     domaine: 'développement & automatisation',
     outils: ['Bash', 'Python', 'Go', 'Terraform', 'Git', 'CI/CD'],
   },
+  // Repris du CV : les hyperviseurs sur lesquels tournent les machines de
+  // l'infrastructure.
+  { domaine: 'virtualisation', outils: ['Proxmox', 'VMware ESXi', 'KVM'] },
+  // Repris du CV : le versant Windows du métier et l'inventaire du parc.
+  {
+    domaine: 'Windows & gestion de parc',
+    outils: ['Windows Server', 'Active Directory', 'WSUS', 'GLPI', 'OCS Inventory'],
+  },
   // « secrets » n'est pas un synonyme de sécurité, c'est ce que ces trois
   // outils font précisément : un coffre, son fork, et l'autorité qui signe.
   // C'est aussi le mot que tu emploies déjà dans tes travaux, dont le premier
@@ -285,8 +307,14 @@ export const stack: LigneStack[] = [
   // relie à l'intérieur d'un site, ce qu'un VPN relie entre plusieurs. Le
   // domaine reste à deux outils, et c'est assumé — il dit une compétence que
   // les autres ne recouvrent pas, la fondre ailleurs la ferait disparaître.
-  { domaine: 'réseaux & interconnexion', outils: ['Cisco', 'OpenVPN', 'STP', 'vLAN', 'RIP'] },
-];/** Liens affichés dans le pied de page. `cle` sert aussi de clé de logo côté
+  // OSPF et HSRP repris du CV, avec le routage et la redondance de passerelle.
+  {
+    domaine: 'réseaux & interconnexion',
+    outils: ['Cisco', 'OpenVPN', 'vLAN', 'STP', 'RIP', 'OSPF', 'HSRP'],
+  },
+];
+
+/** Liens affichés dans le pied de page. `cle` sert aussi de clé de logo côté
  *  Footer.astro : n'y mettre que 'github' ou 'linkedin' tant qu'aucune autre
  *  icône n'y est déclarée. `identite.email` reste défini plus haut mais n'est
  *  plus affiché nulle part — il est là si tu veux le remettre un jour. */

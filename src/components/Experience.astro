@@ -124,7 +124,7 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
     --colonne-graphe: 1.4rem;
     position: relative;
     display: grid;
-    grid-template-columns: var(--colonne-graphe) 5.5rem 18.5rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--colonne-graphe) 5.5rem 16rem minmax(0, 1fr) auto;
     grid-template-areas: 'graphe date ref message contrat';
     column-gap: 0.8rem;
     align-items: baseline;
@@ -260,10 +260,10 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
   }
 
   /* ---------- Une seule colonne ----------
-     Sous 1200 px, les cinq colonnes ne tiennent plus (les intitulés passent
-     sur deux lignes dès 1160 px) : étiquette, message, puis contrat et date
+     Sous 1240 px, les cinq colonnes ne tiennent plus (le plus long intitulé
+     passe sur deux lignes en dessous) : étiquette, message, puis contrat et date
      sur une même ligne, le graphe à gauche sur toute la hauteur. */
-  @media (max-width: 1200px) {
+  @media (max-width: 1240px) {
     .commit {
       grid-template-columns: var(--colonne-graphe) minmax(0, 1fr);
       grid-template-areas:
