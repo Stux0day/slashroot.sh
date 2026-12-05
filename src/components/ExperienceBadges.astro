@@ -1,0 +1,455 @@
+---
+// src/components/ExperienceBadges.astro
+//
+// Présentation 'badges' de la section « expérience » (presentationExperience,
+// src/data/site.ts) : un badge d'accès d'entreprise par employeur, et un par
+// activité parallèle (enParallele), juste après l'employeur actuel.
+// Chaque badge : fente du cordon, entreprise, titulaire, postes, validité,
+// code-barres et, en bas, la bande de catégorie (salarié, alternant,
+// stagiaire, intervenant). Un tampon dit s'il est ACTIF ou EXPIRÉ.
+//
+// Sur ordinateur, une grille ; sous 1240 px (tablette, téléphone), un
+// carrousel qu'on fait glisser, comme les travaux (le badge suivant dépasse à
+// droite).
+// Le code-barres est décoratif (aria-hidden), tiré du nom de l'entreprise :
+// toujours le même pour un même badge.
+
+import { enParallele, experiences, identite } from '../data/site';
+import { dateCourte, nomCourt, preparerParalleles, regrouperParEmployeur } from '../lib/experience';
+
+const CATEGORIES: Record<string, string> = {
+  CDI: 'Salarié',
+  CDD: 'Salarié',
+  Alternance: 'Alternant',
+  Stage: 'Stagiaire',
+  Freelance: 'Prestataire',
+};
+
+type Badge = {
+  entreprise: string;
+  note?: string;
+  periode: string;
+  actif: boolean;
+  actuel: boolean;
+  categorie: string;
+  numero: string;
+  postes: { poste: string; contrat?: string; debut: string }[];
+};
+
+const employeurs: Badge[] = regrouperParEmployeur(experiences).map((e) => {
+  // Un même intitulé avec le même contrat n'apparaît qu'une fois, à sa
+  // première date (la dernière vue, la liste allant du plus récent au plus
+  // ancien).
+  const uniques = new Map<string, (typeof e.postes)[number]>();
+  for (const p of e.postes) uniques.set(`${p.poste}|${p.contrat}`, p);
+  return {
+    entreprise: e.entreprise,
+    note: e.note,
+    periode: e.periode,
+    actif: e.actuel,
+    actuel: e.actuel,
+    categorie: CATEGORIES[e.postes[0].contrat] ?? e.postes[0].contrat,
+    numero: `${Math.floor(e.debut)}-${nomCourt(e.entreprise).slice(0, 3).toUpperCase()}`,
+    postes: [...uniques.values()],
+  };
+});
+
+const paralleles: Badge[] = preparerParalleles(enParallele).map((a) => ({
+  entreprise: a.organisme,
+  note: a.note,
+  periode: a.periode,
+  actif: true,
+  actuel: false,
+  categorie: 'Intervenant',
+  numero: `${Math.floor(a.depuis)}-${nomCourt(a.organisme).slice(0, 3).toUpperCase()}`,
+  postes: [{ poste: a.role, debut: a.debut }],
+}));
+
+const badges = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
+
+/** Code-barres : des barres de 1 à 3 px séparées de 1 à 2 px, tirées des
+ *  lettres du texte. Rendu en un seul dégradé, aussi large que ses barres. */
+function codeBarres(texte: string): string {
+  const arrets: string[] = [];
+  let x = 0;
+  const source = (texte + texte + texte).slice(0, 34);
+  for (let i = 0; i < source.length; i++) {
+    const c = source.charCodeAt(i);
+    const barre = 1 + (c % 3);
+    const blanc = 1 + ((c >> 2) % 2);
+    arrets.push(`currentColor ${x}px ${x + barre}px`, `transparent ${x + barre}px ${x + barre + blanc}px`);
+    x += barre + blanc;
+  }
+  return `width: ${x}px; background: linear-gradient(90deg, ${arrets.join(', ')})`;
+}
+
+const initiales = identite.nomComplet
+  .split(/\s+/)
+  .map((m) => m[0])
+  .join('')
+  .toUpperCase();
+---
+
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps">
+    <ul class="badges" data-fond="bloc">
+      {
+        badges.map((b, i) => (
+          <li class:list={['badge', b.actif ? 'badge--actif' : 'badge--expire', b.actuel && 'badge--actuel']}>
+            <span class="badge__fente" aria-hidden="true" />
+            <p class="badge__rang" aria-hidden="true">
+              {String(i + 1).padStart(2, '0')} / {String(badges.length).padStart(2, '0')}
+            </p>
+            <div class="badge__tete">
+              <h3 class="badge__entreprise">{b.entreprise}</h3>
+              {b.note && <p class="badge__note">{b.note}</p>}
+            </div>
+
+            <div class="badge__corps">
+              <p class="badge__tampon">{b.actif ? 'Actif' : 'Expiré'}</p>
+              <p class="badge__titulaire">
+                <span class="badge__photo" aria-hidden="true">{initiales}</span>
+                <span>
+                  <span class="badge__etiquette">Titulaire</span>
+                  <span class="badge__nom">{identite.nomComplet}</span>
+                </span>
+              </p>
+
+              <ul class="badge__postes">
+                {b.postes.map((p) => (
+                  <li class="badge__poste">
+                    <span class="badge__intitule">{p.poste}</span>
+                    <span class="badge__meta">
+                      {p.contrat && <span class="badge__contrat">{p.contrat}</span>}
+                      <span class="badge__date">{dateCourte(p.debut)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <p class="badge__validite">
+                <span class="badge__etiquette">Validité</span>
+                <span>{b.periode}</span>
+              </p>
+
+              <p class="badge__code">
+                <span class="badge__barres" aria-hidden="true" style={codeBarres(b.entreprise)} />
+                <span class="badge__numero" aria-hidden="true">
+                  {initiales}-{b.numero}
+                </span>
+              </p>
+            </div>
+
+            <p class="badge__categorie">{b.categorie}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>
+
+<style>
+  /* ---------- Grille (ordinateur, tablette) ---------- */
+  .badges {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+    gap: 1.4rem 1.2rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* ---------- Un badge ----------
+     Carte verticale aux coins arrondis, fente du cordon en haut.
+     En-tête, corps et bande de catégorie forment une sous-grille : d'un
+     badge à l'autre d'une même rangée, les en-têtes ont la même hauteur
+     (le nom ou la note peuvent passer sur deux lignes) et les titulaires
+     restent alignés. */
+  .badge {
+    position: relative;
+    display: grid;
+    grid-row: span 3;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 0.7rem;
+    background: var(--panel);
+  }
+
+  .badge__fente {
+    position: absolute;
+    top: 0.55rem;
+    left: 50%;
+    translate: -50% 0;
+    z-index: 2;
+    width: 2.6rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: var(--void);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6);
+  }
+
+  .badge__rang {
+    display: none;
+  }
+
+  /* L'en-tête : l'entreprise sur un aplat, rouge pour un badge actif. */
+  .badge__tete {
+    padding: 1.45rem 1rem 0.75rem;
+    background: color-mix(in srgb, var(--text) 9%, var(--panel));
+  }
+
+  .badge--actif .badge__tete {
+    background: var(--signal);
+  }
+
+  .badge__entreprise {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .badge--actif .badge__entreprise {
+    color: var(--void);
+  }
+
+  .badge__note {
+    margin: 0.2rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    line-height: 1.4;
+    color: var(--dim);
+  }
+
+  .badge--actif .badge__note {
+    color: color-mix(in srgb, var(--void) 75%, var(--signal));
+  }
+
+  .badge__corps {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 0.9rem 1rem 0.85rem;
+  }
+
+  .badge__titulaire {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0;
+  }
+
+  /* À la place de la photo : les initiales, sur un carré tramé. */
+  .badge__photo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.6rem;
+    height: 3rem;
+    border: 1px solid var(--rule);
+    border-radius: 0.25rem;
+    background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--text) 6%, transparent) 0 1px, transparent 1px 3px);
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--dim);
+  }
+
+  .badge__etiquette {
+    display: block;
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .badge__nom {
+    display: block;
+    font-family: var(--display);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .badge__postes {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.7rem 0 0;
+    border-top: 1px dashed var(--rule);
+    list-style: none;
+  }
+
+  .badge__intitule {
+    display: block;
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .badge__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-top: 0.2rem;
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .badge__contrat {
+    padding: 0 0.4rem;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    line-height: 1.6;
+    color: var(--dim);
+  }
+
+  .badge__date {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+  }
+
+  .badge__validite {
+    margin: auto 0 0;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: var(--text);
+  }
+
+  .badge__code {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin: 0;
+    color: var(--dim);
+  }
+
+  .badge__barres {
+    flex: none;
+    height: 1.6rem;
+    color: var(--text);
+    opacity: 0.75;
+  }
+
+  .badge__numero {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* La bande de catégorie, en pied de badge. */
+  .badge__categorie {
+    margin: 0;
+    padding: 0.35rem 1rem;
+    background: color-mix(in srgb, var(--text) 9%, var(--panel));
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  .badge--actif .badge__categorie {
+    background: color-mix(in srgb, var(--signal) 18%, var(--panel));
+    color: var(--signal);
+  }
+
+  /* Le tampon, de biais en haut à droite du corps. */
+  .badge__tampon {
+    position: absolute;
+    top: 1rem;
+    right: 0.7rem;
+    margin: 0;
+    padding: 0.1rem 0.5rem;
+    border: 2px solid currentColor;
+    border-radius: 0.25rem;
+    rotate: -12deg;
+    font-family: var(--display);
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--dim) 80%, transparent);
+    pointer-events: none;
+  }
+
+  .badge--actif .badge__tampon {
+    color: var(--signal);
+  }
+
+  /* ---------- Tablette et téléphone : carrousel ----------
+     Sous 1240 px, la grille passerait à deux ou trois badges par rangée et
+     la section dépasserait 1 500 px de haut. Comme les travaux : les badges
+     côte à côte, on les fait glisser ; le suivant dépasse à droite. */
+  @media (max-width: 1240px) {
+    .badges {
+      display: flex;
+      gap: 0.75rem;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      /* Une barre fine : à la souris, sans elle, rien ne dit qu'on peut
+         faire défiler. Masquée sur téléphone, où l'on glisse du doigt. */
+      padding-bottom: 0.6rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--rule) transparent;
+    }
+
+    /* Hors de la grille, plus de sous-grille : une colonne flexible, le
+       corps s'étire pour caler validité et code-barres en bas. */
+    .badge {
+      display: flex;
+      flex: 0 0 min(18rem, 82%);
+      flex-direction: column;
+      scroll-snap-align: start;
+    }
+
+    .badge__rang {
+      display: block;
+      position: absolute;
+      top: 0.45rem;
+      right: 0.7rem;
+      z-index: 2;
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.06em;
+      color: var(--dim);
+    }
+
+    .badge--actif .badge__rang {
+      color: var(--void);
+    }
+  }
+
+  /* Téléphone : le défilement va d'un bord d'écran à l'autre (marges
+     négatives), chaque badge s'arrête sur la marge de la page. */
+  @media (max-width: 640px) {
+    .badges {
+      margin-inline: calc(-1 * var(--marge));
+      padding-inline: var(--marge);
+      scroll-padding-inline: var(--marge);
+      padding-bottom: 0;
+      scrollbar-width: none;
+    }
+
+    .badges::-webkit-scrollbar {
+      display: none;
+    }
+  }
+</style>

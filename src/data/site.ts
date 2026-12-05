@@ -114,8 +114,11 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *                    (src/components/ExperienceTmux.astro) ;
  *    'metro'         un plan de ligne de métro : une station par employeur,
  *                    le terminus est l'employeur actuel, tronçons de stage
- *                    en pointillés (src/components/ExperienceMetro.astro). */
-export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' = 'metro';
+ *                    en pointillés (src/components/ExperienceMetro.astro) ;
+ *    'badges'        un badge d'accès d'entreprise par employeur, tamponné
+ *                    ACTIF ou EXPIRÉ ; grille sur ordinateur, carrousel
+ *                    sur téléphone (src/components/ExperienceBadges.astro). */
+export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' | 'badges' = 'metro';
 
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :

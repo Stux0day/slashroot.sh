@@ -3,10 +3,11 @@
 //
 // La section « expérience » de l'accueil, dans la présentation choisie dans
 // src/data/site.ts (presentationExperience) : 'git', 'chronologie',
-// 'tmux' ou 'metro'. Toutes rendent la même <section id="experience">,
-// visée par le lien de la barre du haut.
+// 'tmux', 'metro' ou 'badges'. Toutes rendent la même
+// <section id="experience">, visée par le lien de la barre du haut.
 
 import { presentationExperience } from '../data/site';
+import ExperienceBadges from './ExperienceBadges.astro';
 import ExperienceChronologie from './ExperienceChronologie.astro';
 import ExperienceGit from './ExperienceGit.astro';
 import ExperienceMetro from './ExperienceMetro.astro';
@@ -16,4 +17,5 @@ import ExperienceTmux from './ExperienceTmux.astro';
 {presentationExperience === 'chronologie' && <ExperienceChronologie />}
 {presentationExperience === 'tmux' && <ExperienceTmux />}
 {presentationExperience === 'metro' && <ExperienceMetro />}
+{presentationExperience === 'badges' && <ExperienceBadges />}
 {presentationExperience === 'git' && <ExperienceGit />}
