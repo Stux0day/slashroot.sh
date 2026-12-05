@@ -4,9 +4,9 @@
 /* ---------- Couleurs ----------
    Deux palettes, toutes deux sombres (pas de thème clair) :
    - « nuit », par défaut : rouge signal sur noir neutre ;
-   - « plomb » : gris moyen, au choix du visiteur via le bouton de la barre du
-     haut (Topbar.astro). Le choix est mémorisé ; ThemeScript.astro le pose
-     sur <html data-theme="plomb"> avant le premier affichage.
+   - « anthracite » : gris neutre foncé, au choix du visiteur via le bouton de
+     la barre du haut (Topbar.astro). Le choix est mémorisé ; ThemeScript.astro le pose
+     sur <html data-theme="anthracite"> avant le premier affichage.
    Dans les composants, toujours passer par ces variables, jamais une couleur
    en dur. Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte, sur le fond
    comme sur --panel. */
@@ -23,18 +23,18 @@
   --voile: rgba(10, 11, 13, 0.85);
 }
 
-/* Plomb : même hiérarchie, les panneaux un cran plus clairs que le fond.
-   Sur ce gris, le rouge signal tombe à 3.0:1 : il est éclairci vers le
-   corail (#ff9494 : 5.4:1 sur le fond, 4.55:1 sur les panneaux). */
-:root[data-theme='plomb'] {
-  --void: #363a40;
-  --panel: #41454c;
-  --rule: #575c65;
-  --text: #f2f3f5;
-  --dim: #bfc4cc;
-  --signal: #ff9494;
-  --live: #6fd47f;
-  --voile: rgba(54, 58, 64, 0.85);
+/* Anthracite : même hiérarchie, les panneaux un cran plus clairs que le fond.
+   Sur ce gris, le rouge signal ne tient plus le contraste : il est éclairci
+   (#ff7777 : 5.36:1 sur le fond, 4.57:1 sur les panneaux). */
+:root[data-theme='anthracite'] {
+  --void: #2b2d31;
+  --panel: #35383e;
+  --rule: #4b4f57;
+  --text: #eef0f3;
+  --dim: #a6abb4;
+  --signal: #ff7777;
+  --live: #5cc96f;
+  --voile: rgba(43, 45, 49, 0.85);
 }
 
 :root {

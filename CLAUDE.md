@@ -27,8 +27,8 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 ## Couleurs
 
 - Deux palettes, toutes deux sombres, dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir)
-  et « plomb » (`:root[data-theme='plomb']`, gris moyen, accent corail). Pas de thème clair (l'ancien a été supprimé à
-  la demande : ne pas le réintroduire).
+  et « anthracite » (`:root[data-theme='anthracite']`, gris neutre foncé, rouge éclairci). Pas de thème clair
+  (l'ancien a été supprimé à la demande : ne pas le réintroduire).
 - Le bouton de la barre du haut (`Topbar.astro`, `#bascule-palette`) bascule entre les deux et mémorise le choix
   (`localStorage` clé `palette`) ; `ThemeScript.astro` le réapplique avant l'affichage. Le système (prefers-color-scheme)
   n'est jamais lu : nuit reste le défaut.
