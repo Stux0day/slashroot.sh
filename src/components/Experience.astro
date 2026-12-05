@@ -1,443 +1,318 @@
 ---
 // src/components/Experience.astro
 //
-// La section « expérience » de l'accueil : une frise verticale, de
-// l'employeur le plus récent au plus ancien. Reprise de l'ancienne page CV
-// (frise centrale, cartes alternées à gauche et à droite, période en face,
-// flèche vers la frise), redessinée avec les couleurs et les polices du site.
+// La section « expérience » de l'accueil, présentée comme la sortie de
+// `git log --graph --oneline` dans une fenêtre de terminal : un commit par
+// poste, du plus récent au plus ancien ; l'employeur en étiquette de branche
+// sur le premier commit de chaque employeur ; HEAD sur le poste actuel.
 //
-// Les postes successifs chez un même employeur sont empilés dans une seule
-// carte (dix postes, six cartes). La période affichée va de l'année du
-// premier poste chez cet employeur à l'année où commence l'employeur suivant
-// (« aujourd'hui » pour l'actuel).
-//
-// Repliée par défaut : seuls les DEUX employeurs les plus récents sont
-// visibles, un bouton déplie le reste. Sans JavaScript, tout est déplié et le
-// bouton n'apparaît pas.
-//
-// Jusqu'à 1100 px, deux colonnes de cartes seraient trop étroites : la frise
-// passe à gauche et les cartes s'empilent à droite, période au-dessus.
+// Repliée par défaut : seuls les postes des DEUX employeurs les plus récents
+// sont visibles, un bouton en bas de la fenêtre affiche le reste. Sans
+// JavaScript, tout est affiché et le bouton n'apparaît pas.
 //
 // Les données sont dans src/data/site.ts (experiences), une entrée par poste.
 
-import { experiences, type Experience } from '../data/site';
+import { experiences } from '../data/site';
 
-/** Employeurs visibles quand la frise est repliée. */
+/** Employeurs visibles quand l'historique est replié. */
 const VISIBLES_REPLIE = 2;
 
-interface Employeur {
-  entreprise: string;
-  note?: string;
-  postes: Experience[];
-  periode: string;
-}
+const MOIS: Record<string, string> = {
+  janvier: 'janv.', février: 'févr.', mars: 'mars', avril: 'avr.', mai: 'mai', juin: 'juin',
+  juillet: 'juil.', août: 'août', septembre: 'sept.', octobre: 'oct.', novembre: 'nov.', décembre: 'déc.',
+};
+/** « Septembre 2022 » → « sept. 2022 », comme une date courte de git. */
+const dateCourte = (date: string) =>
+  date.replace(/^(\p{L}+)/u, (mois) => MOIS[mois.toLowerCase()] ?? mois.toLowerCase());
 
-const annee = (date: string) => date.match(/\d{4}/)?.[0] ?? date;
-
-// Regrouper les postes consécutifs d'un même employeur, dans l'ordre de la liste.
-const employeurs: Employeur[] = [];
-for (const poste of experiences) {
-  const dernier = employeurs.at(-1);
-  if (dernier && dernier.entreprise === poste.entreprise) dernier.postes.push(poste);
-  else employeurs.push({ entreprise: poste.entreprise, note: poste.note, postes: [poste], periode: '' });
-}
-employeurs.forEach((e, i) => {
-  const debut = annee(e.postes.at(-1)!.debut);
-  const fin = i === 0 ? 'aujourd’hui' : annee(employeurs[i - 1].postes.at(-1)!.debut);
-  e.periode = debut === fin ? debut : `${debut} – ${fin}`;
+// Un commit par poste ; rang de l'employeur (0 = actuel) pour le repli, et
+// étiquette sur le premier commit de chaque employeur.
+let rang = -1;
+const commits = experiences.map((e, i) => {
+  const nouveau = i === 0 || experiences[i - 1].entreprise !== e.entreprise;
+  if (nouveau) rang += 1;
+  return { ...e, date: dateCourte(e.debut), rang, etiquette: nouveau, tete: i === 0, nouveau };
 });
-
-const caches = Math.max(0, employeurs.length - VISIBLES_REPLIE);
+const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
 ---
 
 {/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
     fond animé de l'accueil (src/lib/fond.ts). */}
 <section id="experience" class="bloc" data-fond-filet>
   <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
-  <div class="bloc__corps parcours" data-visibles={VISIBLES_REPLIE}>
-    <ol class="frise" id="frise-experience" data-fond="bloc">
+  <div class="bloc__corps">
+    <div class="journal" data-fond="bloc">
+      <p class="journal__barre"><span class="journal__invite">$</span> git log --graph --oneline carrière</p>
+      <ol class="journal__liste" id="journal-experience">
+        {
+          commits.map((c) => (
+            <li
+              class:list={['commit', c.tete && 'commit--tete', c.nouveau && c.rang > 0 && 'commit--branche']}
+              data-pli={c.rang >= VISIBLES_REPLIE ? '' : undefined}
+            >
+              <span class="commit__graphe" aria-hidden="true">*</span>
+              {c.etiquette && (
+                <span class="commit__ref">
+                  ({c.tete && <span class="commit__head">HEAD → </span>}
+                  <span class="commit__branche">{c.entreprise}</span>)
+                </span>
+              )}
+              <span class="commit__message">{c.poste}</span>
+              <span class="commit__meta">
+                <span class="commit__contrat">{c.contrat}</span>
+                <span class="commit__date">{c.date}</span>
+              </span>
+              {c.etiquette && c.note && <span class="commit__note">{c.note}</span>}
+            </li>
+          ))
+        }
+      </ol>
       {
-        employeurs.map((e, i) => (
-          <li class:list={['jalon', i % 2 ? 'jalon--droite' : 'jalon--gauche', i === 0 && 'jalon--actuel']}>
-            <p class="jalon__date">{e.periode}</p>
-            <div class="jalon__carte">
-              <h3 class="jalon__entreprise">{e.entreprise}</h3>
-              {e.note && <p class="jalon__note">{e.note}</p>}
-              <ul class="postes">
-                {e.postes.map((p) => (
-                  <li class="poste">
-                    <span class="poste__intitule">{p.poste}</span>
-                    <span class="poste__contrat">{p.contrat}</span>
-                    <span class="poste__date">{p.debut}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        ))
+        caches > 0 && (
+          <button
+            class="journal__bascule"
+            type="button"
+            aria-expanded="true"
+            aria-controls="journal-experience"
+            data-replier="replier l’historique"
+            data-deplier={`afficher tout l’historique (+${caches} postes)`}
+            hidden
+          >
+            <span class="journal__fleche" aria-hidden="true">▾</span>
+            <span class="journal__libelle">replier l’historique</span>
+          </button>
+        )
       }
-    </ol>
-    {
-      caches > 0 && (
-        <button
-          class="parcours__bascule"
-          type="button"
-          aria-expanded="true"
-          aria-controls="frise-experience"
-          data-replier="Replier le parcours"
-          data-deplier={`Afficher tout le parcours (+${caches})`}
-          hidden
-        >
-          <span class="parcours__fleche" aria-hidden="true">▾</span>
-          <span class="parcours__libelle">Replier le parcours</span>
-        </button>
-      )
-    }
+    </div>
   </div>
 </section>
 
 <style>
-  /* ---------- Frise ----------
-     Un filet vertical au centre de la liste ; chaque employeur est une rangée
-     de trois colonnes : carte, frise, période (ou l'inverse une ligne sur
-     deux). Le point de chaque employeur se pose sur le filet. */
-  .frise {
-    --largeur-frise: 2.75rem;
-    --point: 0.75rem;
-    position: relative;
-    display: grid;
-    row-gap: 0.9rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .frise::before {
-    content: '';
-    position: absolute;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    left: 50%;
-    width: 2px;
-    translate: -50% 0;
-    background: var(--rule);
-  }
-
-  /* Repliée : seuls les premiers employeurs restent (le 3 de nth-child suit
-     VISIBLES_REPLIE = 2, en tête de fichier) ; le filet se prolonge sous le
-     dernier visible et s'efface, pour dire que la frise continue. */
-  .frise.est-repliee > .jalon:nth-child(n + 3) {
-    display: none;
-  }
-
-  .frise.est-repliee::before {
-    bottom: -1.5rem;
-    mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
-  }
-
-  .jalon {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--largeur-frise) minmax(0, 1fr);
-    align-items: center;
-  }
-
-  /* Le point sur la frise : un anneau rouge, plein pour l'employeur actuel. */
-  .jalon::before {
-    content: '';
-    grid-area: 1 / 2;
-    justify-self: center;
-    width: var(--point);
-    height: var(--point);
-    border: 2px solid var(--signal);
-    border-radius: 50%;
-    background: var(--void);
-    box-sizing: border-box;
-    z-index: 2;
-  }
-
-  .jalon--actuel::before {
-    background: var(--signal);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
-  }
-
-  .jalon__carte {
-    position: relative;
-    width: min(100%, 26rem);
-    padding: 0.75rem 1rem 0.85rem;
+  /* ---------- Fenêtre ----------
+     Même habit que la fiche systemctl du hero : panneau, filet, barre de
+     commande en tête. */
+  .journal {
+    max-width: 60rem;
     border: 1px solid var(--rule);
     background: var(--panel);
-  }
-
-  /* La flèche vers la frise : deux triangles superposés, le premier à la
-     couleur du filet de la carte, le second à celle de son fond. */
-  .jalon__carte::before,
-  .jalon__carte::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    translate: 0 -50%;
-    border: 9px solid transparent;
-  }
-
-  .jalon__date {
-    margin: 0;
     font-family: var(--mono);
-    font-size: 0.78rem;
-    letter-spacing: 0.02em;
+  }
+
+  .journal__barre {
+    margin: 0;
+    padding: 0.65rem 1.1rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.8rem;
     color: var(--dim);
   }
 
-  .jalon--actuel .jalon__date {
+  .journal__invite {
     color: var(--signal);
   }
 
-  /* Carte à gauche de la frise, période à droite. */
-  .jalon--gauche .jalon__carte {
-    grid-area: 1 / 1;
-    justify-self: end;
-  }
-
-  .jalon--gauche .jalon__date {
-    grid-area: 1 / 3;
-  }
-
-  .jalon--gauche .jalon__carte::before {
-    left: 100%;
-    border-left-color: var(--rule);
-  }
-
-  .jalon--gauche .jalon__carte::after {
-    left: calc(100% - 1px);
-    border-left-color: var(--panel);
-  }
-
-  /* Carte à droite de la frise, période à gauche. */
-  .jalon--droite .jalon__carte {
-    grid-area: 1 / 3;
-    justify-self: start;
-  }
-
-  .jalon--droite .jalon__date {
-    grid-area: 1 / 1;
-    text-align: right;
-  }
-
-  .jalon--droite .jalon__carte::before {
-    right: 100%;
-    border-right-color: var(--rule);
-  }
-
-  .jalon--droite .jalon__carte::after {
-    right: calc(100% - 1px);
-    border-right-color: var(--panel);
-  }
-
-  /* ---------- Contenu d'une carte ----------
-     L'employeur, puis ses postes empilés du plus récent au plus ancien,
-     séparés par un filet pointillé. */
-  .jalon__entreprise {
+  .journal__liste {
     margin: 0;
-    font-family: var(--display);
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--text);
-  }
-
-  .jalon__note {
-    margin: 0.15rem 0 0;
-    font-family: var(--mono);
-    font-size: 0.7rem;
-    color: var(--dim);
-  }
-
-  /* Flèche décorative : texte de remplacement vide, elle n'est pas lue. */
-  .jalon__note::before {
-    content: '↳ ';
-    content: '↳ ' / '';
-  }
-
-  .postes {
-    margin: 0.5rem 0 0;
-    padding: 0;
+    padding: 0.85rem 1.1rem 0.9rem;
     list-style: none;
   }
 
-  .poste {
-    display: flex;
-    flex-wrap: wrap;
+  /* ---------- Un commit ----------
+     Graphe, date, étiquette, message, contrat : cinq colonnes alignées d'une
+     ligne à l'autre, comme la sortie de git. Le trait du graphe court d'un
+     commit à l'autre ; chaque nouvel employeur ouvre un petit écart. */
+  .commit {
+    --colonne-graphe: 1.4rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--colonne-graphe) 5.5rem 18.5rem minmax(0, 1fr) auto;
+    grid-template-areas: 'graphe date ref message contrat';
+    column-gap: 0.8rem;
     align-items: baseline;
-    gap: 0.15rem 0.55rem;
+    padding-block: 0.22rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
   }
 
-  .poste + .poste {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px dashed var(--rule);
+  .commit--branche {
+    margin-top: 0.7rem;
   }
 
-  .poste__intitule {
-    font-family: var(--display);
-    font-size: 0.98rem;
-    font-weight: 600;
-    line-height: 1.25;
+  /* Le trait du graphe : de la ligne précédente jusqu'à l'étoile. */
+  .commit + .commit::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--colonne-graphe) / 2 - 0.5px);
+    bottom: calc(100% - 0.95rem);
+    height: calc(100% + 0.2rem);
+    width: 1px;
+    background: color-mix(in srgb, var(--signal) 55%, transparent);
+  }
+
+  .commit--branche + .commit::before,
+  .commit + .commit--branche::before {
+    height: calc(100% + 0.9rem);
+  }
+
+  /* Contrat et date : groupés pour le téléphone (une seule ligne), mais
+     transparents pour la grille sur ordinateur, où chacun a sa colonne. */
+  .commit__meta {
+    display: contents;
+  }
+
+  .commit__graphe {
+    grid-area: graphe;
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    padding-inline: 0.15em;
+    background: var(--panel);
+    color: var(--signal);
+    font-weight: 700;
+  }
+
+  .commit__date {
+    grid-area: date;
+    color: var(--dim);
+  }
+
+  .commit__ref {
+    grid-area: ref;
+    color: var(--live);
+  }
+
+  .commit__head {
+    color: var(--signal);
+    font-weight: 700;
+  }
+
+  .commit__message {
+    grid-area: message;
     color: var(--text);
   }
 
   /* Même pastille que les tags des travaux et les organismes des certifs. */
-  .poste__contrat {
-    padding: 0.05rem 0.45rem;
+  .commit__contrat {
+    grid-area: contrat;
+    padding: 0 0.45rem;
     border: 1px solid var(--rule);
-    font-family: var(--mono);
     font-size: 0.68rem;
-    color: var(--text);
+    line-height: 1.6;
+    color: var(--dim);
   }
 
-  .jalon--actuel .poste:first-child .poste__contrat {
+  .commit--tete .commit__contrat {
     border-color: var(--signal);
     color: var(--signal);
   }
 
-  /* La date suit le contrat sur la même ligne quand la place le permet,
-     sinon elle passe dessous d'elle-même. */
-  .poste__date {
-    font-family: var(--mono);
+  /* Le corps du commit : une ligne en retrait sous le message. */
+  .commit__note {
+    grid-column: message / -1;
     font-size: 0.72rem;
-    white-space: nowrap;
     color: var(--dim);
   }
 
-  /* ---------- Bouton replier / déplier ----------
-     Centré sous la frise sur ordinateur, posé sur son filet ; aligné sur les
-     cartes sur téléphone. */
-  .parcours {
-    display: grid;
+  /* Flèche décorative : texte de remplacement vide, elle n'est pas lue. */
+  .commit__note::before {
+    content: '↳ ';
+    content: '↳ ' / '';
   }
 
-  /* Au-delà de 1100 px (deux colonnes), la section a un rail à gauche pour « # expérience »
-     (--rail + l'écart de .bloc, global.css) : centrée dans sa colonne, la
-     frise tombait à droite du centre de l'écran. La même largeur réservée à
-     droite la ramène au milieu de la page. */
-  @media (min-width: 1101px) {
-    .parcours {
-      margin-inline-end: calc(var(--rail) + 2rem);
-    }
+  /* ---------- Repli ----------
+     Les commits des employeurs plus anciens portent data-pli. */
+  .journal.est-replie [data-pli] {
+    display: none;
   }
 
-  .parcours__bascule {
-    position: relative;
-    z-index: 2;
-    justify-self: center;
-    display: inline-flex;
+  .journal__bascule {
+    display: flex;
     align-items: center;
-    gap: 0.5em;
-    margin-top: 1.6rem;
-    padding: 0.5rem 0.95rem;
-    border: 1px solid var(--rule);
-    background: var(--panel);
-    color: var(--text);
-    font-family: var(--mono);
+    gap: 0.6em;
+    width: 100%;
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    border-top: 1px dashed var(--rule);
+    background: none;
+    color: var(--dim);
+    font: inherit;
     font-size: 0.78rem;
+    text-align: left;
     cursor: pointer;
   }
 
-  .parcours__bascule:focus-visible {
-    outline-offset: 3px;
-  }
-
-  .parcours__fleche {
+  .journal__fleche {
     color: var(--signal);
     transition: rotate 0.2s ease;
   }
 
-  .parcours__bascule[aria-expanded='true'] .parcours__fleche {
+  .journal__bascule[aria-expanded='true'] .journal__fleche {
     rotate: 180deg;
   }
 
+  .journal__bascule:focus-visible {
+    outline-offset: -3px;
+  }
+
   @media (hover: hover) {
-    .parcours__bascule:hover {
-      border-color: var(--signal);
+    .journal__bascule:hover {
       color: var(--signal);
     }
   }
 
   /* ---------- Une seule colonne ----------
-     La frise passe sur la gauche ; période au-dessus de la carte, flèche
-     vers la gauche pour toutes les cartes. */
-  @media (max-width: 1100px) {
-    .frise {
-      --largeur-frise: 1.75rem;
-      row-gap: 1rem;
+     Sous 1200 px, les cinq colonnes ne tiennent plus (les intitulés passent
+     sur deux lignes dès 1160 px) : étiquette, message, puis contrat et date
+     sur une même ligne, le graphe à gauche sur toute la hauteur. */
+  @media (max-width: 1200px) {
+    .commit {
+      grid-template-columns: var(--colonne-graphe) minmax(0, 1fr);
+      grid-template-areas:
+        'graphe ref'
+        'graphe message'
+        'graphe meta';
+      row-gap: 0.1rem;
+      padding-block: 0.35rem;
     }
 
-    .frise::before {
-      left: calc(var(--largeur-frise) / 2);
+    .commit__graphe {
+      align-self: start;
     }
 
-    .jalon {
-      grid-template-columns: var(--largeur-frise) minmax(0, 1fr);
-      row-gap: 0.35rem;
-      align-items: start;
+    .commit:not(:has(.commit__ref)) {
+      grid-template-areas:
+        'graphe message'
+        'graphe meta';
     }
 
-    .jalon::before {
-      grid-area: 2 / 1;
-      align-self: center;
+    .commit__meta {
+      grid-area: meta;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.6rem;
     }
 
-    .jalon--gauche .jalon__date,
-    .jalon--droite .jalon__date {
-      grid-area: 1 / 2;
-      text-align: left;
-      padding-inline-start: 0.6rem;
+    .commit__note {
+      grid-column: 2;
     }
 
-    .jalon--gauche .jalon__carte,
-    .jalon--droite .jalon__carte {
-      grid-area: 2 / 2;
-      justify-self: stretch;
-      width: auto;
-      margin-inline-start: 0.6rem;
-    }
-
-    .jalon--gauche .jalon__carte::before,
-    .jalon--droite .jalon__carte::before {
-      left: auto;
-      right: 100%;
-      border-left-color: transparent;
-      border-right-color: var(--rule);
-    }
-
-    .jalon--gauche .jalon__carte::after,
-    .jalon--droite .jalon__carte::after {
-      left: auto;
-      right: calc(100% - 1px);
-      border-left-color: transparent;
-      border-right-color: var(--panel);
-    }
-
-    .parcours__bascule {
-      justify-self: start;
-      margin-inline-start: calc(var(--largeur-frise, 1.75rem) + 0.6rem);
+    .commit + .commit::before {
+      bottom: calc(100% - 0.85rem);
     }
   }
 </style>
 
 <script>
-  // Replier / déplier le parcours. Repliée au chargement : seuls les premiers
-  // employeurs (data-visibles) restent affichés, la règle CSS .est-repliee
-  // masque les autres. Sans JavaScript, la frise reste entière et le bouton
-  // garde son attribut hidden.
-  const parcours = document.querySelector<HTMLElement>('#experience .parcours');
-  const frise = parcours?.querySelector<HTMLElement>('.frise');
-  const bouton = parcours?.querySelector<HTMLButtonElement>('.parcours__bascule');
+  // Replier / déplier l'historique. Replié au chargement : les commits des
+  // employeurs anciens (data-pli) sont masqués par .est-replie. Sans
+  // JavaScript, tout reste affiché et le bouton garde son attribut hidden.
+  const journal = document.querySelector<HTMLElement>('#experience .journal');
+  const bouton = journal?.querySelector<HTMLButtonElement>('.journal__bascule');
 
-  if (frise && bouton) {
-    const libelle = bouton.querySelector<HTMLElement>('.parcours__libelle');
+  if (journal && bouton) {
+    const libelle = bouton.querySelector<HTMLElement>('.journal__libelle');
     const appliquer = (deplie: boolean) => {
-      frise.classList.toggle('est-repliee', !deplie);
+      journal.classList.toggle('est-replie', !deplie);
       bouton.setAttribute('aria-expanded', String(deplie));
       if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
     };
@@ -447,8 +322,8 @@ const caches = Math.max(0, employeurs.length - VISIBLES_REPLIE);
     bouton.addEventListener('click', () => {
       const deplie = bouton.getAttribute('aria-expanded') !== 'true';
       appliquer(deplie);
-      // En repliant depuis le bas d'une longue frise, la page raccourcit d'un
-      // coup : on ramène le bouton à l'écran pour ne pas perdre le lecteur.
+      // En repliant depuis le bas, la page raccourcit d'un coup : on ramène
+      // le bouton à l'écran pour ne pas perdre le lecteur.
       if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
     });
   }
