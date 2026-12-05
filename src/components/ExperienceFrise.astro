@@ -19,8 +19,8 @@
 //
 // Les activités parallèles (enParallele) ont leur ligne dans la carte de
 // l'employeur actuel, sous ses postes : intitulé, organisme, contrat (en
-// rouge, comme celui du poste actuel) et rythme (« Ponctuellement »), ou à
-// défaut période (« depuis 2022 »).
+// rouge, comme celui du poste actuel), puis rythme et période
+// (« Ponctuellement depuis 2022 »).
 //
 // Les données sont dans src/data/site.ts (experiences), une entrée par poste.
 
@@ -62,7 +62,7 @@ const paralleles = preparerParalleles(enParallele);
                       </span>
                       <span class="poste__meta">
                         {a.contrat && <span class="poste__contrat">{a.contrat}</span>}
-                        <span class="poste__date">{a.rythme ?? a.periode}</span>
+                        <span class="poste__date">{a.rythme ? `${a.rythme} ${a.periode}` : a.periode}</span>
                       </span>
                     </li>
                   ))}
@@ -282,6 +282,13 @@ const paralleles = preparerParalleles(enParallele);
     align-items: baseline;
     gap: 0.55rem;
     white-space: nowrap;
+  }
+
+  /* « Ponctuellement depuis 2022 » est long : sur un écran étroit, il passe
+     à la ligne à côté de sa pastille plutôt que de sortir de la carte. */
+  .poste--parallele .poste__meta,
+  .poste--parallele .poste__date {
+    white-space: normal;
   }
 
   .poste__date {

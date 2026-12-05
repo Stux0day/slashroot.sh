@@ -222,8 +222,8 @@ export interface ActiviteParallele {
   role: string;
   organisme: string;
   contrat?: Experience['contrat'];
-  /** Rythme de l'activité (« Ponctuellement ») : la frise l'affiche à la
-   *  place de la période. */
+  /** Rythme de l'activité (« Ponctuellement ») : la frise l'affiche devant
+   *  la période (« Ponctuellement depuis 2022 »). */
   rythme?: string;
   /** Précision facultative, affichée en petit. */
   note?: string;
