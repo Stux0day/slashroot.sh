@@ -7,7 +7,7 @@
 import { type CollectionEntry, getCollection } from 'astro:content';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { certifs, dossiers as dossiersDeclares, formations, identite } from '../data/site';
+import { certifs, dossiers as dossiersDeclares, identite } from '../data/site';
 import MenuMobile from './MenuMobile.astro';
 
 // Le logo est le dessin du favicon, lu au build et écrit dans la page : un seul
@@ -144,14 +144,10 @@ const construireArbre = (
 };
 
 const parDossier = regrouperPar(tousLesArticles, 0);
-// Sections de l'accueil, dans l'ordre de la page : ancre (id de la section)
-// et libellé affiché, qui peut porter un accent que l'ancre n'a pas. Sur
-// ordinateur, elles sont rangées dans le menu « _CV » ; cinq liens côte à
-// côte ne tenaient plus sur la ligne (les dossiers du centre débordaient
-// dessus entre 1200 et 1920 px). Le menu mobile les liste toutes.
+// Ancre (id de la section sur l'accueil) et libellé affiché, qui peut porter
+// un accent que l'ancre n'a pas.
 const sections = [
   { id: 'experience', libelle: 'expérience' },
-  ...(formations.length ? [{ id: 'formations', libelle: 'formations' }] : []),
   { id: 'stack', libelle: 'stack' },
   { id: 'travaux', libelle: 'travaux' },
   ...(certifs.length ? [{ id: 'certifs', libelle: 'certifs' }] : []),
@@ -263,21 +259,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   </nav>
 
   <nav class="topbar__nav" aria-label="Sections du site">
-    {/* Même mécanique que les dossiers du centre : survol ou focus clavier,
-        sans JavaScript. */}
-    <div class="dossier dossier--cv">
-      <button class="dossier__nom" type="button">_CV</button>
-      <ul class="dossier__menu">
-        {sections.map((section, i) => (
-          <li class="arbre arbre--article">
-            <span class="arbre__branche" aria-hidden="true">
-              {i === sections.length - 1 ? '└─ ' : '├─ '}
-            </span>
-            <a href={`/#${section.id}`}>{section.libelle}</a>
-          </li>
-        ))}
-      </ul>
-    </div>
+    {sections.map((section) => <a href={`/#${section.id}`}>{section.libelle}</a>)}
     <MenuMobile {sections} {dossiers} />
   </nav>
 </header>
@@ -393,11 +375,28 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     gap: clamp(0.9rem, 1.1vw, 1.3rem);
   }
 
-  /* Menu « _CV » : au bord droit de l'écran, il s'ouvre vers la gauche. */
-  .dossier--cv .dossier__menu {
-    right: 0;
-    left: auto;
-    min-width: 12rem;
+  /* Même police et même encre que les dossiers du centre : ces liens restent un
+     cran en dessous par la taille, pas par un gris plus clair : l'échelle donne
+     déjà la hiérarchie. Le plancher du clamp est à 1rem : en dessous, le
+     décalage des lettres de Rubik Glitch cesse d'être lisible.
+
+     Les libellés sont en minuscules dans le markup ; Zen Tokyo Zoo, qui les
+     rendait auparavant, ne dessine que des capitales. text-transform reprend
+     donc à sa charge ce que la police faisait implicitement.
+
+     Le sélecteur vise les liens et non le conteneur : le bouton du menu
+     mobile garde sa propre police. */
+  .topbar__nav a {
+    color: var(--text);
+    font-family: var(--font-rubik-glitch), var(--mono);
+    font-size: clamp(1rem, 1.3vw, 1.3rem);
+    line-height: 1;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .topbar__nav a:hover {
+    color: var(--signal);
   }
 
   /* ---------- Dossiers ---------- */
@@ -496,12 +495,12 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     transition-delay: 0s;
   }
 
-  /* Tant que le curseur est sur un dossier (« _CV » compris), seul
+  /* Tant que le curseur est quelque part dans la zone des dossiers, seul
      celui qu'il occupe reste ouvert : les autres se ferment sur-le-champ,
      sans fondu — c'est le fondu qui les faisait se superposer.
      Le délai d'une seconde ne joue donc que lorsqu'on quitte la zone
      entièrement, c'est-à-dire quand on descend cliquer sur un article. */
-  .topbar:has(.dossier:hover) .dossier:not(:hover) .dossier__menu:not(:focus-within) {
+  .topbar__dossiers:hover .dossier:not(:hover) .dossier__menu:not(:focus-within) {
     visibility: hidden;
     opacity: 0;
     transition: none;
@@ -639,8 +638,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       position: static;
     }
 
-    .dossier__menu,
-    .dossier--cv .dossier__menu {
+    .dossier__menu {
       top: 100%;
       left: var(--marge);
       right: var(--marge);
@@ -667,9 +665,8 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       overflow-wrap: anywhere;
     }
 
-    /* Sur téléphone, le menu ☰ (MenuMobile) liste dossiers et sections. */
     .topbar__dossiers,
-    .topbar__nav > .dossier {
+    .topbar__nav > a {
       display: none;
     }
 
