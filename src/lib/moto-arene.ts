@@ -88,7 +88,7 @@ function dessinerMur(
   ctx.stroke();
   for (let i = sections.length - 1; i >= 0; i--) ctx.lineTo(sections[i].x, sections[i].bas);
   ctx.closePath();
-  ctx.globalAlpha = (p.jour ? 0.19 : 0.34) * (1 - descente);
+  ctx.globalAlpha = 0.34 * (1 - descente);
   ctx.fill();
   ctx.restore();
 }

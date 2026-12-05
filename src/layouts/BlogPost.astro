@@ -226,7 +226,7 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 	}
 
 	/* Même --signal que les titres de section plus bas : l'article est alors
-	   coloré de bout en bout par le seul accent du thème, du titre principal
+	   coloré de bout en bout par le seul accent du site, du titre principal
 	   au moindre h4. Le blanc que portait ce h1 en faisait le seul élément de
 	   la page à ne pas suivre cette règle. */
 	.entete h1 {
@@ -275,9 +275,8 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		line-height: 1.75;
 	}
 
-	/* Les titres de section prennent --signal, l'accent du thème actif : c'est
-	   la seule couleur du site, et elle change avec le thème sans que rien ne
-	   soit à retoucher ici.
+	/* Les titres de section prennent --signal, l'accent du site (global.css) :
+	   c'est sa seule couleur.
 
 	   Le corps de l'article est en --dim et le gras en --text : les titres
 	   passent donc devant les deux, et le repérage dans un article long se

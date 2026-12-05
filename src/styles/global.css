@@ -1,23 +1,23 @@
-/* ---------- Thème actif ----------
-   Une seule ligne à changer pour repeindre tout le site. Douze thèmes dans
-   ./themes/, classés par teinte de l'accent :
-
-     rouge      rouge signal          magenta    rose vif
-     sepia      brun désaturé         amethyste  violet
-     ambre      ambre de terminal     indigo     bleu-violet
-     acide      vert-jaune            nord       bleu arctique
-     phosphore  vert cathodique       tron       cyan électrique
-     lagune     turquoise             graphite   aucune couleur
-
-   Chacun définit sa variante sombre et sa variante claire, donc la bascule
-   jour/nuit fonctionne quel que soit le thème choisi.
-
-   Doit rester en première ligne : un @import placé après d'autres règles
-   est ignoré par la spécification CSS. */
-@import './themes/rouge.css';
-
 /* Jetons de design + reset + primitives réellement partagées.
    Tout ce qui est spécifique à un composant reste dans son <style> scopé. */
+
+/* ---------- Couleurs ----------
+   Le site n'a qu'une palette : rouge signal sur noir neutre. Plus de mode
+   clair ni de palettes interchangeables. Dans les composants, toujours passer
+   par ces variables, jamais une couleur en dur.
+   Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte. */
+:root {
+  color-scheme: dark;
+
+  --void: #0a0b0d; /* fond de page */
+  --panel: #101216; /* fenêtres, cartes : un cran au-dessus du fond */
+  --rule: #1e2128; /* filets et bordures */
+  --text: #dde1e6;
+  --dim: #78818f; /* texte secondaire */
+  --signal: #ff3d3d; /* l'accent */
+  --live: #3fb950; /* état OK, comme sur un terminal */
+  --voile: rgba(10, 11, 13, 0.85);
+}
 
 :root {
   /* Les variables --font-plex-* sont posées par les composants <Font> d'Astro

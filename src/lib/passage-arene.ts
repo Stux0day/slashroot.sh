@@ -155,7 +155,7 @@ function dessinerTrajet(p: Pinceau, haut: Pose, bas: Pose, passage: Passage, ech
     ctx.translate(-4 * haut.face * echelle, -BUSTE * echelle);
     dessinerSillage(
       ctx, trace, pieds, RAYON_SILLAGE * echelle * resteSillage, Math.PI * chute,
-      couleurs[haut.teinte], couleurs[p.jour ? '--void' : '--text'],
+      couleurs[haut.teinte], couleurs['--text'],
     );
     ctx.restore();
   }

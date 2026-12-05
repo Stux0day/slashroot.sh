@@ -12,8 +12,8 @@
 // Le dessin des motos et des murs reprend celui du fond « motos » du téléphone
 // (src/components/fonds/Motos.astro).
 //
-// Purement décoratif (aria-hidden). Couleurs du thème, relues à chaque bascule
-// jour/nuit. L'animation s'arrête quand le panneau sort de l'écran ; si le
+// Purement décoratif (aria-hidden). Couleurs du site, lues au démarrage.
+// L'animation s'arrête quand le panneau sort de l'écran ; si le
 // système demande moins d'animations, il reste une image fixe, prise en pleine
 // manche.
 ---
@@ -80,7 +80,6 @@
     const manche = racine.querySelector<HTMLElement>('[data-manche]');
     const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
     const couleurs: Record<string, string> = {};
-    let jour = false;
 
     // Arène : L × H cases, centrées dans le canevas.
     let largeur = 0;
@@ -192,7 +191,6 @@
       for (const nom of ['--text', '--signal', '--void', '--rule']) {
         couleurs[nom] = style.getPropertyValue(nom).trim();
       }
-      jour = document.documentElement.dataset.theme === 'clair';
       dessinerQuadrillage();
     };
 
@@ -388,7 +386,7 @@
     /** Le mur : halo, cœur coloré et filament vif, jusqu'à la moto. */
     const dessinerMur = (m: Moto, t: number) => {
       const neon = couleurs[m.teinte];
-      const vif = jour ? neon : couleurs['--text'];
+      const vif = couleurs['--text'];
       ctx.beginPath();
       m.coins.forEach((c, i) => {
         const p = centre(c.x, c.y);
@@ -416,7 +414,7 @@
      *  halo, carénage plein à la couleur du fond, liserés, roues et phare. */
     const dessinerMoto = (m: Moto, t: number) => {
       const neon = couleurs[m.teinte];
-      const vif = jour ? neon : couleurs['--text'];
+      const vif = couleurs['--text'];
       const p = tete(m, t);
       ctx.save();
       ctx.translate(p.x, p.y);
@@ -492,7 +490,7 @@
       }
       for (const e of eclairs) {
         const p = e.age / VIE_ECLAIR;
-        ctx.fillStyle = jour ? couleurs[e.teinte] : couleurs['--text'];
+        ctx.fillStyle = couleurs['--text'];
         ctx.globalAlpha = (1 - p) * 0.7;
         ctx.beginPath();
         ctx.arc(e.x, e.y, 4 + 14 * p, 0, Math.PI * 2);
@@ -555,10 +553,6 @@
     };
 
     lireCouleurs();
-    new MutationObserver(() => {
-      lireCouleurs();
-      if (!image && largeur) dessiner(1);
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Redimensionné, le panneau repart d'une manche neuve (les scores restent).
     new ResizeObserver(() => {

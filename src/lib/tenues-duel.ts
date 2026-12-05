@@ -138,13 +138,12 @@ export function pinceauTenue(
 
 /** Même costume en selle, en garde et dans les images de désagrégation. */
 export function dessinerSilhouette(p: Pinceau, x: number, y: number, c: Corps) {
-  const { ctx, couleurs, jour } = p;
+  const { ctx, couleurs } = p;
   const { alpha, teinte, profil = 0, appuiSol = 0 } = c;
   const tenue = TENUES[teinte];
-  const sombre = couleurs[jour ? '--text' : '--void'];
-  const graphite = couleurs[jour ? '--text' : '--rule'] ?? sombre;
-  const reflet = couleurs[jour ? '--void' : '--text'];
-  // En plein jour, les bandes de Flynn sont découpées dans la couleur du papier.
+  const sombre = couleurs['--void'];
+  const graphite = couleurs['--rule'] ?? sombre;
+  const reflet = couleurs['--text'];
   const lumiere = teinte === '--text' ? reflet : couleurs[teinte];
   const { remplir, piece, avantBras, coque, circuit } = pinceauTenue(ctx, { base: graphite, reflet, lumiere }, alpha, tenue.epaisseur);
   const epaule = -HAUTEUR_EPAULE + (c.dy ?? 0);

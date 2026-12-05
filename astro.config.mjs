@@ -6,7 +6,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://example.com',
+	site: 'https://sudo.servebeer.com',
 	integrations: [mdx(), sitemap()],
 	// L'ancienne page /about ne contenait que du texte de démonstration :
 	// elle renvoie vers l'accueil, qui présente le profil.

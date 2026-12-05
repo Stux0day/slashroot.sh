@@ -17,8 +17,8 @@
 // l'arène du hero (src/components/ArenaHero.astro) : src/lib/duel.ts. Ici ne
 // vivent que l'arène et la simulation.
 //
-// Purement décoratif (aria-hidden). Couleurs du thème, relues à chaque bascule
-// jour/nuit. L'animation s'arrête quand le panneau sort de l'écran ; si le
+// Purement décoratif (aria-hidden). Couleurs du site, lues au démarrage.
+// L'animation s'arrête quand le panneau sort de l'écran ; si le
 // système demande moins d'animations, il reste une image fixe.
 ---
 
@@ -139,7 +139,7 @@
     );
     const manche = racine.querySelector<HTMLElement>('[data-manche]');
     const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const p: Pinceau = { ctx, couleurs: {}, jour: false };
+    const p: Pinceau = { ctx, couleurs: {} };
 
     let largeur = 0;
     let hauteur = 0;
@@ -213,7 +213,6 @@
       for (const nom of ['--text', '--signal', '--void', '--rule']) {
         p.couleurs[nom] = style.getPropertyValue(nom).trim();
       }
-      p.jour = document.documentElement.dataset.theme === 'clair';
       dessinerQuadrillage();
     };
 
@@ -539,10 +538,6 @@
     };
 
     lireCouleurs();
-    new MutationObserver(() => {
-      lireCouleurs();
-      if (!image && largeur) dessiner();
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Redimensionné, le duel reprend avec les combattants replacés (les
     // scores restent).

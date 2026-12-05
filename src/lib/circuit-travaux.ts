@@ -86,7 +86,7 @@ function filament(
 function dessinerDisque(
   p: Pinceau, correction: number, arcs: number[], encres: string[], t: number, lumiere: number, passage: number,
 ) {
-  const { ctx, couleurs, jour } = p;
+  const { ctx, couleurs } = p;
   const presence = Math.max(...arcs) * lumiere;
   if (!presence) return;
   const verrou = Math.min(...arcs);
@@ -97,7 +97,7 @@ function dessinerDisque(
   const halo = ctx.createRadialGradient(0, 0, 3, 0, 0, 15);
   halo.addColorStop(0, couleurs['--signal']);
   halo.addColorStop(1, transparent(couleurs['--signal']));
-  ctx.globalAlpha = presence * ((jour ? 0.10 : 0.19) + 0.2 * passage);
+  ctx.globalAlpha = presence * (0.19 + 0.2 * passage);
   ctx.fillStyle = halo;
   ctx.fillRect(-15, -15, 30, 30);
   ctx.globalAlpha = presence;
@@ -149,7 +149,7 @@ function dessinerDisque(
 }
 
 export function dessinerCircuit(p: Pinceau, prises: Appui[], meneur: number, t: number, lumiere: number, echelle: number) {
-  const { ctx, couleurs, jour } = p;
+  const { ctx, couleurs } = p;
   const [g, d] = prises;
   const largeur = d.contact.x - g.contact.x;
   const unite = Math.min(echelle, Math.abs(largeur) / 150);
@@ -202,14 +202,14 @@ export function dessinerCircuit(p: Pinceau, prises: Appui[], meneur: number, t: 
       troncon(ctx, piste, b, LARGEUR);
     }
     ctx.strokeStyle = metal;
-    ctx.globalAlpha = lumiere * intensite * (jour ? 0.10 : 0.17);
+    ctx.globalAlpha = lumiere * intensite * 0.17;
     ctx.lineWidth = epaisseur + 2.8;
     ctx.stroke();
     ctx.globalAlpha = lumiere * intensite;
     ctx.lineWidth = epaisseur;
     ctx.stroke();
     if (a > 0 && a < CENTRE) filament(ctx, piste, a - 10 * correction, a, encres[0], encres[0], lumiere);
-    if (b < LARGEUR && b > CENTRE) filament(ctx, piste, b + 10 * correction, b, encres[1], jour ? encres[1] : encres[0], lumiere);
+    if (b < LARGEUR && b > CENTRE) filament(ctx, piste, b + 10 * correction, b, encres[1], encres[0], lumiere);
   }
 
   const frontG = CENTRE * g.ouvert;
@@ -237,7 +237,7 @@ export function dessinerCircuit(p: Pinceau, prises: Appui[], meneur: number, t: 
     const distance = LARGEUR * (t - (retour ? 2.72 : 1.70)) / 0.86;
     const tete = source === 0 ? distance : LARGEUR - distance;
     const teinte = encres[source];
-    const vif = jour ? teinte : couleurs['--text'];
+    const vif = couleurs['--text'];
     if (!retour) passage = borner(1 - Math.abs(tete - CENTRE) / (13 * correction));
     filament(ctx, retour ? RETOUR : PRINCIPALE, tete - sens * 18 * correction, tete, teinte, vif, lumiere);
     const echo = tete - sens * 8 * correction;

@@ -1,58 +1,25 @@
-## 🎨 Couleurs du site (thèmes)
+## 🎨 Couleurs du site
 
-Toutes les couleurs du site viennent d'un seul thème. Pour en changer, il suffit de modifier **une seule ligne** :
-le `@import` en tête de [`src/styles/global.css`](src/styles/global.css).
+Le site n'a qu'une palette : **rouge signal sur noir neutre**. Il n'y a plus de mode clair ni de palettes
+interchangeables. Les couleurs sont définies une seule fois, en tête de
+[`src/styles/global.css`](src/styles/global.css), et tous les composants passent par ces variables :
 
-```css
-@import './themes/rouge.css';
-```
+| Variable   | Valeur    | Rôle                                                |
+| :--------- | :-------- | :-------------------------------------------------- |
+| `--void`   | `#0a0b0d` | fond de page                                        |
+| `--panel`  | `#101216` | fond des panneaux et des cartes                     |
+| `--rule`   | `#1e2128` | filets et bordures                                  |
+| `--text`   | `#dde1e6` | texte principal                                     |
+| `--dim`    | `#78818f` | texte secondaire                                    |
+| `--signal` | `#ff3d3d` | couleur d'accent (liens, titres, boutons)           |
+| `--live`   | `#3fb950` | état « OK » (vert terminal)                         |
+| `--voile`  | `rgba`    | voile semi-transparent de la barre du haut          |
 
-Remplace `rouge` par le nom d'un des thèmes du tableau ci-dessous. Le serveur de dev recharge la page tout seul.
-
-Cette ligne doit rester la **première règle** du fichier : la norme CSS ignore un `@import` placé après d'autres
-règles. Les composants utilisent les variables du thème. Seule exception : `src/pages/blog/index.astro` utilise encore
-les variables `--accent`, `--black` et `--gray` du starter Astro. Aucun thème ne les définit, donc ces styles ne
-s'appliquent pas.
-
-### Thèmes disponibles (`src/styles/themes/`)
-
-| Thème       | Fichier          | Teinte                         | Accent sombre | Accent clair |
-| :---------- | :--------------- | :----------------------------- | :------------ | :----------- |
-| `rouge`     | `rouge.css`      | rouge signal sur noir neutre   | `#ff3d3d`     | `#d42222`    |
-| `magenta`   | `magenta.css`    | rose vif                       | `#f472b6`     | `#b02a72`    |
-| `sepia`     | `sepia.css`      | brun désaturé, papier ancien   | `#c08a5e`     | `#8a5230`    |
-| `amethyste` | `amethyste.css`  | violet                         | `#b47cf5`     | `#7b30c4`    |
-| `ambre`     | `ambre.css`      | ambre de terminal              | `#f5a623`     | `#8f5c05`    |
-| `indigo`    | `indigo.css`     | bleu-violet profond            | `#8b9cff`     | `#3d4fc4`    |
-| `acide`     | `acide.css`      | vert-jaune                     | `#b6e83a`     | `#4e6b0d`    |
-| `nord`      | `nord.css`       | bleu arctique                  | `#7fc3e3`     | `#1f6e96`    |
-| `phosphore` | `phosphore.css`  | vert cathodique                | `#3ddc84`     | `#0d723d`    |
-| `tron`      | `tron.css`       | cyan électrique sur noir       | `#00e5ff`     | `#0b6b7e`    |
-| `lagune`    | `lagune.css`     | turquoise                      | `#2dd4bf`     | `#0c7063`    |
-| `graphite`  | `graphite.css`   | aucune couleur, contraste seul | `#ffffff`     | `#000000`    |
-
-Chaque thème définit une variante **sombre** (`:root` et `:root[data-theme='sombre']`) et une variante **claire**
-(`:root[data-theme='clair']`). La bascule jour/nuit de la barre du haut marche donc avec tous les thèmes.
-
-### Retoucher une couleur ou créer un thème
-
-Un thème renseigne ces variables, dans ses deux variantes :
-
-| Variable   | Rôle                                                 |
-| :--------- | :--------------------------------------------------- |
-| `--void`   | fond de page (la surface la plus sombre en mode nuit) |
-| `--panel`  | fond des panneaux et des cartes                      |
-| `--rule`   | filets et bordures                                   |
-| `--text`   | texte principal                                      |
-| `--dim`    | texte secondaire                                     |
-| `--signal` | couleur d'accent (liens, titres, boutons)            |
-| `--live`   | état « OK » (vert terminal)                          |
-| `--voile`  | voile semi-transparent de la barre du haut (`rgba`)  |
-
-- **Pour ajuster une couleur**, modifie la valeur dans le fichier du thème actif.
-- **Pour créer un thème**, copie un fichier de `src/styles/themes/`, renomme-le et change ses valeurs, puis pointe
-  le `@import` de `global.css` dessus. Les thèmes existants respectent le contraste WCAG AA (4.5:1) : vérifie
-  `--signal` et `--dim` sur `--void` et sur `--panel`, dans les deux variantes.
+- **Pour ajuster une couleur**, modifie sa valeur dans `global.css` : tout le site suit. Garde le contraste WCAG AA
+  (4.5:1) de `--signal` et `--dim` sur `--void` et sur `--panel`.
+- Dans les composants, n'écris jamais une couleur en dur : passe par ces variables.
+- Seule exception : `src/pages/blog/index.astro` utilise encore les variables `--accent`, `--black` et `--gray` du
+  starter Astro, qui ne sont définies nulle part ; ces styles ne s'appliquent donc pas.
 
 ## 🖥️ Apparence de l'accueil
 
@@ -176,7 +143,7 @@ Puis incrémente `VERSION_FAVICON` dans [`src/consts.ts`](src/consts.ts). Ce num
 icônes (`/favicon.svg?v=2`) : les navigateurs, Firefox surtout, gardent un favicon en cache sans le redemander, et
 seule une nouvelle adresse leur fait prendre le nouveau.
 
-Les couleurs du favicon sont fixes (un favicon ne lit pas les variables CSS) : si tu changes de thème, change-les
+Les couleurs du favicon sont fixes (un favicon ne lit pas les variables CSS) : si tu changes l'accent, change-les
 dans le SVG puis relance le script.
 
 Le logo de la barre du haut, à gauche de `slashroot.sh`, est ce même dessin : `Topbar.astro` lit

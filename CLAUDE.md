@@ -24,19 +24,14 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
   `--mono` et `--display` (dans `global.css`) tombent sur la police par défaut du navigateur.
 - Les dates s'affichent en français (`FormattedDate.astro`, `fr-FR`).
 
-## Couleurs / thèmes
+## Couleurs
 
-- Le thème actif se choisit à **un seul endroit** : la ligne `@import './themes/<nom>.css';` en tête de
-  `src/styles/global.css`. Elle doit rester la première règle du fichier (sinon le navigateur ignore l'`@import`).
-- Thèmes disponibles dans `src/styles/themes/` : `rouge` (actif), `magenta`, `sepia`, `amethyste`, `ambre`,
-  `indigo`, `acide`, `nord`, `phosphore`, `tron`, `lagune`, `graphite`.
-- Chaque thème définit les mêmes variables en sombre (`:root, :root[data-theme='sombre']`) et en clair
-  (`:root[data-theme='clair']`) : `--void`, `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`,
-  `--voile`. Un nouveau thème doit toutes les définir, dans les deux variantes, avec un contraste WCAG AA (4.5:1).
+- Une seule palette, sombre : rouge signal sur noir neutre. Plus de mode clair, de bascule jour/nuit ni de palettes
+  interchangeables (supprimés à la demande : ne pas les réintroduire).
+- Les variables sont définies une seule fois, dans le premier bloc `:root` de `src/styles/global.css` : `--void`,
+  `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`, `--voile`. Contraste WCAG AA (4.5:1).
 - Dans les composants, utiliser ces variables, jamais une couleur en dur.
-- « Changer la couleur du site » = changer l'`@import` ; « retoucher une teinte » = éditer le fichier du thème actif.
-- Le tableau complet (teintes, valeurs d'accent) est dans le README, section « Couleurs du site ». Garder le README,
-  ce fichier et le commentaire en tête de `global.css` à jour quand on ajoute ou renomme un thème.
+- Le tableau des valeurs est dans le README, section « Couleurs du site » : le garder à jour avec `global.css`.
 
 ## Documentation
 

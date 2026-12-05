@@ -6,7 +6,7 @@
 //   défilement : sur téléphone, le défilement se fait hors du fil JavaScript,
 //   qui a toujours une image de retard ;
 // - les éléments du site, relevés comme obstacles en coordonnées de page ;
-// - les couleurs du thème, relues à chaque bascule jour/nuit ;
+// - les couleurs du site, lues au démarrage ;
 // - la boucle d'animation, qui n'efface que les zones dessinées à l'image
 //   précédente ;
 // - l'arrêt au bureau et quand le système demande moins d'animations.
@@ -17,7 +17,7 @@
 /** Rectangle en coordonnées de page : gauche, haut, droite, bas. */
 export type Boite = { g: number; h: number; d: number; b: number };
 export type Point = { x: number; y: number };
-/** Variables CSS du thème utilisables comme couleurs. --void est le fond de
+/** Variables CSS du site utilisables comme couleurs. --void est le fond de
  *  la page : de quoi dessiner une forme pleine qui se détache par son seul
  *  contour lumineux. */
 export type Teinte = '--signal' | '--text' | '--void';
@@ -60,8 +60,6 @@ export interface Scene {
    *  de haut en bas. */
   filets: number[];
   couleurs: Record<Teinte, string>;
-  /** Vrai en thème clair : le blanc y disparaît sur le fond crème. */
-  jour: boolean;
   /** Partie de la page visible à l'écran, sous la barre collante. */
   ecran(): { haut: number; bas: number };
   /** Vrai si le carré de demi-côté `rayon` centré en (x, y) est dans la
@@ -106,7 +104,6 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
     obstacles: [],
     filets: [],
     couleurs: { '--signal': '', '--text': '', '--void': '' },
-    jour: false,
     ecran: () => ({
       haut: window.scrollY + (topbar?.offsetHeight ?? 0),
       bas: window.scrollY + scene.hauteur,
@@ -127,12 +124,7 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
     for (const nom of Object.keys(scene.couleurs) as Teinte[]) {
       scene.couleurs[nom] = style.getPropertyValue(nom).trim();
     }
-    scene.jour = document.documentElement.dataset.theme === 'clair';
   };
-  new MutationObserver(lireCouleurs).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ['data-theme'],
-  });
 
   /** Dimensionne le canevas sur la page. Ne réalloue que si la taille
    *  change vraiment : la barre d'adresse qui apparaît ou disparaît au
@@ -196,7 +188,7 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
     const dt = Math.min((instant - precedent) / 1000, 0.05);
     precedent = instant;
 
-    // Fond transparent : la page garde la couleur du thème. Le canevas a la
+    // Fond transparent : la page garde sa couleur de fond. Le canevas a la
     // taille de la page, on dessine donc directement en coordonnées de page.
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const z of sales) ctx.clearRect(z.g, z.h, z.d - z.g, z.b - z.h);
@@ -243,7 +235,7 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
   demarrer();
 }
 
-/** Conserve la teinte du thème (#rrggbb) jusqu'au bout d'un dégradé. */
+/** Conserve la teinte (#rrggbb) jusqu'au bout d'un dégradé. */
 export function avecOpacite(couleur: string, alpha: number) {
   const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(couleur);
   if (!m) return 'rgba(0, 0, 0, 0)';

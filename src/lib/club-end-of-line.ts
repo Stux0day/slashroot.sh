@@ -2,7 +2,7 @@ import { BAS_PLATEFORME, SILHOUETTE, dessinerCombattant, type Pinceau, type Pose
 import { pinceauTenue } from './tenues-duel';
 
 // Le costume commun reprend le bleu pétrole, le reflet glacé et le cyan
-// électrique du thème Tron (src/styles/themes/tron.css), de jour comme de nuit.
+// électrique façon Tron.
 const BLEUS = { base: '#0b6b7e', reflet: '#d6f6ff', lumiere: '#00e5ff' };
 const COSTUME = {
   veste: new Path2D(

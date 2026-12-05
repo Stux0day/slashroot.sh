@@ -366,7 +366,7 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     calque.hidden = true;
     canvas.after(calque);
     const ctxPassage = calque.getContext('2d');
-    const p: Pinceau = { ctx, couleurs: {}, jour: false };
+    const p: Pinceau = { ctx, couleurs: {} };
     const plage = document.createRange();
     /** Police des lignes de journal et de l'annonce : la chasse fixe du site. */
     let police = 'monospace';
@@ -665,7 +665,6 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
         p.couleurs[nom] = style.getPropertyValue(nom).trim();
       }
       police = style.getPropertyValue('--mono').trim() || 'monospace';
-      p.jour = document.documentElement.dataset.theme === 'clair';
       dessinerGrille();
     };
 
@@ -1446,10 +1445,9 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
 
     // ---------- Dessin ----------
 
-    /** Les lumières s'additionnent de nuit, comme de la lumière ; de jour,
-     *  l'addition blanchirait tout sur le fond clair. */
+    /** Les lumières s'additionnent, comme de la lumière. */
     const lumiere = () => {
-      ctx.globalCompositeOperation = p.jour ? 'source-over' : 'lighter';
+      ctx.globalCompositeOperation = 'lighter';
     };
     const normal = () => {
       ctx.globalCompositeOperation = 'source-over';
@@ -1487,7 +1485,7 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
         ctx.save();
         ctx.translate(d.x, sol);
         ctx.scale(1, 0.22);
-        ctx.globalAlpha = (1 - h / 200) * (d.puissant ? 0.5 : 0.32) * (p.jour ? 0.6 : 1);
+        ctx.globalAlpha = (1 - h / 200) * (d.puissant ? 0.5 : 0.32);
         ctx.fillStyle = halo;
         ctx.fillRect(-r, -r, 2 * r, r);
         ctx.restore();
@@ -1906,10 +1904,6 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     };
 
     lireCouleurs();
-    new MutationObserver(() => {
-      lireCouleurs();
-      if (ordinateur.matches && largeur) dessiner(true);
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Le pointeur de la souris dévie les disques. Le canevas ne reçoit aucun
     // évènement (pointer-events: none) : on écoute le hero, sans rien bloquer.

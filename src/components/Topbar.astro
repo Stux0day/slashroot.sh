@@ -1,6 +1,6 @@
 ---
 // Barre supérieure commune à tout le site : identité à gauche, dossiers
-// d'articles au centre, sections et bascule de thème à droite.
+// d'articles au centre, sections à droite.
 //
 // Les liens de sections pointent vers `/#ancre` et non `#ancre` : depuis une
 // page d'article, une ancre nue ne mènerait nulle part.
@@ -253,19 +253,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 
   <nav class="topbar__nav" aria-label="Sections du site">
     {sections.map((section) => <a href={`/#${section}`}>{section}</a>)}
-    {/* Bouton sans texte : l'aria-label porte seul le nom accessible, et le
-        title donne l'équivalent au survol pour qui n'utilise pas de lecteur
-        d'écran. Les deux sont donc obligatoires ici, pas décoratifs. */}
-    <button
-      id="bascule-theme"
-      class="bascule"
-      type="button"
-      aria-label="Changer de thème"
-      title="Changer de thème"
-    >
-      <span class="bascule__clair">☀</span>
-      <span class="bascule__sombre">☾</span>
-    </button>
     <MenuMobile {sections} {dossiers} />
   </nav>
 </header>
@@ -344,10 +331,10 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     rotate: -90deg;
   }
 
-  /* De nuit, le carré sombre du logo se confond avec la barre et seul « >_ »
-     reste visible : un liseré fin redessine le contour arrondi de l'icône
-     (rayon 6/32 du SVG). Une ombre et non une bordure : rien ne bouge. */
-  :global(:root[data-theme='sombre']) .topbar__logo {
+  /* Le carré sombre du logo se confond avec la barre et seul « >_ » reste
+     visible : un liseré fin redessine le contour arrondi de l'icône (rayon
+     6/32 du SVG). Une ombre et non une bordure : rien ne bouge. */
+  .topbar__logo {
     border-radius: 18.75%;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--dim) 45%, transparent);
   }
@@ -383,18 +370,16 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   }
 
   /* Même police et même encre que les dossiers du centre : ces liens restent un
-     cran en dessous par la taille, pas par un gris plus clair. Les teinter en
-     --dim les rendait délavés de jour pour un gain de hiérarchie que l'échelle
-     donne déjà. Le plancher du clamp est à 1rem : en dessous, le décalage des
-     lettres de Rubik Glitch cesse d'être lisible.
+     cran en dessous par la taille, pas par un gris plus clair : l'échelle donne
+     déjà la hiérarchie. Le plancher du clamp est à 1rem : en dessous, le
+     décalage des lettres de Rubik Glitch cesse d'être lisible.
 
      Les libellés sont en minuscules dans le markup ; Zen Tokyo Zoo, qui les
      rendait auparavant, ne dessine que des capitales. text-transform reprend
      donc à sa charge ce que la police faisait implicitement.
 
-     Le sélecteur vise les liens et non le conteneur, pour que la bascule de
-     thème garde sa chasse — Rubik Glitch n'a ni ☀ ni ☾ et les ferait tomber
-     dans une police de repli. */
+     Le sélecteur vise les liens et non le conteneur : le bouton du menu
+     mobile garde sa propre police. */
   .topbar__nav a {
     color: var(--text);
     font-family: var(--font-rubik-glitch), var(--mono);
@@ -418,9 +403,8 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 
   /* Les noms de dossiers reprennent la Rubik Glitch de l'identité : la barre
      parle d'une seule voix. Elle remplace Zen Tokyo Zoo, une display évidée à
-     traits fins qui posait deux problèmes — ses traits maigrissaient sur fond
-     clair et la rendaient délavée de jour, et son dessin très large faisait
-     déborder la colonne centrale sur les liens de droite.
+     traits fins dont le dessin très large faisait déborder la colonne
+     centrale sur les liens de droite.
 
      Rubik Glitch est plus étroite, mais reste une display : ces libellés sont
      descendus de 1.7rem à 1.2rem, sans quoi la colonne du milieu déborderait à
@@ -596,65 +580,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     list-style: none;
   }
 
-  /* ---------- Bascule jour / nuit ---------- */
-  /* Le symbole est seul depuis que le libellé a sauté : il porte tout le sens
-     visuel du bouton, donc il monte nettement au-dessus du reste de la barre.
-     line-height:1 empêche cette taille de creuser la hauteur du bandeau. */
-  /* La boîte est carrée et fixée en em : sans elle, elle épouserait la chasse
-     du glyphe affiché, et le croissant ☾ est nettement plus étroit que le
-     soleil ☀ — la cible de clic rétrécissait donc en thème clair, et le bouton
-     changeait de largeur à chaque bascule. */
-  .bascule {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5em;
-    /* La hauteur reste à 1 em : au-delà, c'est la bascule qui deviendrait
-       l'élément le plus haut de la grille et le bandeau s'épaissirait. */
-    height: 1em;
-    padding: 0;
-    border: 0;
-    background: none;
-    /* Même encre que les dossiers et les liens : --dim laissait le symbole en
-       retrait alors qu'il porte seul le sens du bouton. --text le fonce de jour
-       et l'éclaircit de nuit d'un seul réglage. */
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: clamp(1.75rem, 2.2vw, 2.15rem);
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  /* Le glyphe reste à 24 px pour ne pas creuser la hauteur du bandeau, mais un
-     pointeur — un doigt surtout — vise plus large que ça. Ce calque débordant
-     porte la zone sensible à ~44 px sans rien déplacer : hors flux, il ne
-     participe pas à la mise en page, et les clics qu'il reçoit reviennent au
-     bouton qui le contient. */
-  .bascule::after {
-    content: '';
-    position: absolute;
-    inset: -0.45em -0.25em;
-  }
-
-  .bascule:hover {
-    color: var(--signal);
-  }
-
-  /* Le libellé annonce le thème vers lequel on bascule. Piloté en CSS
-     plutôt qu'en JS : correct dès le premier rendu, sans script. */
-  .bascule__sombre {
-    display: none;
-  }
-
-  :root[data-theme='clair'] .bascule__clair {
-    display: none;
-  }
-
-  :root[data-theme='clair'] .bascule__sombre {
-    display: inline;
-  }
-
   /* Rubik Glitch est large : à partir d'environ 1320px, la colonne du centre
      vient heurter celle de droite. Les 1fr symétriques y sont pour beaucoup —
      ils centrent le bloc du milieu sur la page sans tenir compte du fait que la
@@ -744,16 +669,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       gap: 0.5rem;
     }
 
-    .bascule {
-      width: 2.75rem;
-      height: 2.75rem;
-      font-size: 1.5rem;
-    }
-
-    .bascule::after {
-      content: none;
-    }
-
     /* À texte agrandi, le logo conserve le lien d'accueil et son nom lu ;
        les lettres du domaine ne se tassent pas entre les commandes. */
     @container barre-telephone (max-width: 20em) {
@@ -764,25 +679,11 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
         overflow: hidden;
         clip-path: inset(50%);
       }
-
-      .bascule {
-        width: max(44px, 2rem);
-      }
     }
   }
 </style>
 
 <script>
-  document.getElementById('bascule-theme')?.addEventListener('click', () => {
-    const suivant = document.documentElement.dataset.theme === 'clair' ? 'sombre' : 'clair';
-    document.documentElement.dataset.theme = suivant;
-    try {
-      localStorage.setItem('theme', suivant);
-    } catch {
-      /* stockage indisponible : la bascule reste valable pour la session */
-    }
-  });
-
   // Double-clic sur le titre du menu = tout déplier/replier d'un coup.
   // Tout ouvert -> tout replier ; sinon (fermé ou mixte) -> tout déplier.
   // L'état est relu dans le DOM à chaque double-clic plutôt que mémorisé,

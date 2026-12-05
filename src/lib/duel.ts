@@ -21,20 +21,18 @@ export type Couleur = '--signal' | '--text';
 export type Bras = 'garde' | 'armer' | 'lancer' | 'parer' | 'rattraper' | 'victoire' | 'projeter' | 'deployer' | 'danser';
 export type Point = { x: number; y: number };
 
-/** Ce qu'il faut pour dessiner : le contexte et les couleurs du thème. */
+/** Ce qu'il faut pour dessiner : le contexte et les couleurs du site. */
 export interface Pinceau {
   ctx: CanvasRenderingContext2D;
-  /** Valeurs des couleurs du thème (--text, --signal, --void, --rule), relues sur :root. */
+  /** Valeurs des couleurs du site (--text, --signal, --void, --rule), relues sur :root. */
   couleurs: Record<string, string>;
-  /** Vrai en thème clair. */
-  jour: boolean;
   /** Famille monospace du site, lorsque la scène contient du texte. */
   police?: string;
 }
 
-/** Couleur des points vifs : l'encre du texte de nuit, presque blanche ; de
- *  jour, cette encre est sombre et se perdrait dans le néon, qui la remplace. */
-export const vif = (p: Pinceau, teinte: Couleur) => (p.jour ? p.couleurs[teinte] : p.couleurs['--text']);
+/** Couleur des points vifs : l'encre du texte, presque blanche sur le fond
+ *  sombre, quelle que soit la teinte du néon qu'ils ponctuent. */
+export const vif = (p: Pinceau, _teinte?: Couleur) => p.couleurs['--text'];
 
 /** Étendue d'un combattant autour de ses pieds : 34 px au-dessus, 10 px
  *  dessous (reflet de sa plateforme compris), 17 px de chaque côté. */
@@ -220,7 +218,7 @@ const PLATEFORME = {
 /** Dessin dans le repère des pieds. La dalle s'allume à la descente de moto
  *  et pâlit quand le combattant saute. */
 export function dessinerPlateforme(p: Pinceau, teinte: Couleur, intensite: number) {
-  const { ctx, couleurs, jour } = p;
+  const { ctx, couleurs } = p;
   const neon = couleurs[teinte];
   ctx.save();
   const reflet = ctx.createLinearGradient(0, 3, 0, BAS_PLATEFORME);
@@ -231,7 +229,7 @@ export function dessinerPlateforme(p: Pinceau, teinte: Couleur, intensite: numbe
   ctx.fill(PLATEFORME.reflet);
 
   ctx.globalAlpha = intensite;
-  ctx.fillStyle = couleurs[jour ? '--text' : '--void'];
+  ctx.fillStyle = couleurs['--void'];
   ctx.fill(PLATEFORME.tranche);
   ctx.fillStyle = couleurs['--rule'];
   ctx.fill(PLATEFORME.dessus);
@@ -242,7 +240,7 @@ export function dessinerPlateforme(p: Pinceau, teinte: Couleur, intensite: numbe
   ctx.lineWidth = 0.7;
   ctx.globalAlpha = 0.55 * intensite;
   ctx.stroke(PLATEFORME.coins);
-  ctx.strokeStyle = jour && teinte === '--text' ? couleurs['--void'] : neon;
+  ctx.strokeStyle = neon;
   ctx.lineWidth = 1;
   ctx.globalAlpha = intensite;
   ctx.stroke(PLATEFORME.lisere);
