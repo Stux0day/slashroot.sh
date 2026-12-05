@@ -15,8 +15,8 @@
 // visibles, un bouton déplie le reste. Sans JavaScript, tout est déplié et le
 // bouton n'apparaît pas.
 //
-// Sous 720 px, la frise passe à gauche et les cartes s'empilent à droite,
-// période au-dessus.
+// Jusqu'à 1100 px, deux colonnes de cartes seraient trop étroites : la frise
+// passe à gauche et les cartes s'empilent à droite, période au-dessus.
 //
 // Les données sont dans src/data/site.ts (experiences), une entrée par poste.
 
@@ -316,6 +316,16 @@ const caches = Math.max(0, employeurs.length - VISIBLES_REPLIE);
     display: grid;
   }
 
+  /* Au-delà de 1100 px (deux colonnes), la section a un rail à gauche pour « # expérience »
+     (--rail + l'écart de .bloc, global.css) : centrée dans sa colonne, la
+     frise tombait à droite du centre de l'écran. La même largeur réservée à
+     droite la ramène au milieu de la page. */
+  @media (min-width: 1101px) {
+    .parcours {
+      margin-inline-end: calc(var(--rail) + 2rem);
+    }
+  }
+
   .parcours__bascule {
     position: relative;
     z-index: 2;
@@ -356,7 +366,7 @@ const caches = Math.max(0, employeurs.length - VISIBLES_REPLIE);
   /* ---------- Une seule colonne ----------
      La frise passe sur la gauche ; période au-dessus de la carte, flèche
      vers la gauche pour toutes les cartes. */
-  @media (max-width: 720px) {
+  @media (max-width: 1100px) {
     .frise {
       --largeur-frise: 1.75rem;
       row-gap: 1rem;
