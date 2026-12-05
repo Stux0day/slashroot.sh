@@ -12,9 +12,7 @@
 // premier poste chez cet employeur à l'année où commence l'employeur suivant
 // (« aujourd'hui » pour l'actuel).
 //
-// Repliée par défaut : seuls les DEUX employeurs les plus récents sont
-// visibles, un bouton déplie le reste. Sans JavaScript, tout est déplié et le
-// bouton n'apparaît pas.
+// Toujours dépliée : tout le parcours est affiché, sans bouton de repli.
 //
 // Jusqu'à 1100 px, deux colonnes de cartes seraient trop étroites : la frise
 // passe à gauche et les cartes s'empilent à droite, période au-dessus.
@@ -28,10 +26,6 @@
 import { enParallele, experiences } from '../data/site';
 import { preparerParalleles, regrouperParEmployeur } from '../lib/experience';
 
-/** Employeurs visibles quand la frise est repliée (les activités
- *  parallèles, à côté de l'actuel, restent visibles). */
-const VISIBLES_REPLIE = 2;
-
 type Jalon = {
   entreprise: string;
   note?: string;
@@ -39,17 +33,15 @@ type Jalon = {
   postes: { poste: string; contrat?: string; debut: string }[];
   actuel: boolean;
   parallele: boolean;
-  pli: boolean;
 };
 
-const employeurs: Jalon[] = regrouperParEmployeur(experiences).map((e, i) => ({
+const employeurs: Jalon[] = regrouperParEmployeur(experiences).map((e) => ({
   entreprise: e.entreprise,
   note: e.note,
   periode: e.periode,
   postes: e.postes,
   actuel: e.actuel,
   parallele: false,
-  pli: i >= VISIBLES_REPLIE,
 }));
 
 const paralleles: Jalon[] = preparerParalleles(enParallele).map((a) => ({
@@ -59,19 +51,17 @@ const paralleles: Jalon[] = preparerParalleles(enParallele).map((a) => ({
   postes: [{ poste: a.role, debut: a.debut }],
   actuel: false,
   parallele: true,
-  pli: false,
 }));
 
 const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
-const caches = jalons.filter((j) => j.pli).length;
 ---
 
 {/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
     fond animé de l'accueil (src/lib/fond.ts). */}
 <section id="experience" class="bloc" data-fond-filet>
   <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
-  <div class="bloc__corps parcours" data-visibles={VISIBLES_REPLIE}>
-    <ol class="frise" id="frise-experience" data-fond="bloc">
+  <div class="bloc__corps parcours">
+    <ol class="frise" data-fond="bloc">
       {
         jalons.map((e, i) => (
           <li
@@ -81,7 +71,6 @@ const caches = jalons.filter((j) => j.pli).length;
               e.actuel && 'jalon--actuel',
               e.parallele && 'jalon--parallele',
             ]}
-            data-pli={e.pli ? '' : undefined}
           >
             <p class="jalon__date">{e.periode}</p>
             <div class="jalon__carte">
@@ -101,22 +90,6 @@ const caches = jalons.filter((j) => j.pli).length;
         ))
       }
     </ol>
-    {
-      caches > 0 && (
-        <button
-          class="parcours__bascule"
-          type="button"
-          aria-expanded="true"
-          aria-controls="frise-experience"
-          data-replier="Replier le parcours"
-          data-deplier={`Afficher tout le parcours (+${caches})`}
-          hidden
-        >
-          <span class="parcours__fleche" aria-hidden="true">▾</span>
-          <span class="parcours__libelle">Replier le parcours</span>
-        </button>
-      )
-    }
   </div>
 </section>
 
@@ -145,19 +118,6 @@ const caches = jalons.filter((j) => j.pli).length;
     width: 2px;
     translate: -50% 0;
     background: var(--rule);
-  }
-
-  /* Repliée : seuls les premiers employeurs restent (les autres portent
-     data-pli, voir VISIBLES_REPLIE en tête de fichier) ; le filet se
-     prolonge sous le dernier visible et s'efface, pour dire que la frise
-     continue. */
-  .frise.est-repliee > .jalon[data-pli] {
-    display: none;
-  }
-
-  .frise.est-repliee::before {
-    bottom: -1.5rem;
-    mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
   }
 
   .jalon {
@@ -343,57 +303,14 @@ const caches = jalons.filter((j) => j.pli).length;
     color: var(--dim);
   }
 
-  /* ---------- Bouton replier / déplier ----------
-     Centré sous la frise sur ordinateur, posé sur son filet ; aligné sur les
-     cartes sur téléphone. */
-  .parcours {
-    display: grid;
-  }
-
-  /* Au-delà de 1100 px (deux colonnes), la section a un rail à gauche pour « # expérience »
+  /* ---------- Centrage ----------
+     Au-delà de 1100 px (deux colonnes), la section a un rail à gauche pour « # expérience »
      (--rail + l'écart de .bloc, global.css) : centrée dans sa colonne, la
      frise tombait à droite du centre de l'écran. La même largeur réservée à
      droite la ramène au milieu de la page. */
   @media (min-width: 1101px) {
     .parcours {
       margin-inline-end: calc(var(--rail) + 2rem);
-    }
-  }
-
-  .parcours__bascule {
-    position: relative;
-    z-index: 2;
-    justify-self: center;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5em;
-    margin-top: 1.6rem;
-    padding: 0.5rem 0.95rem;
-    border: 1px solid var(--rule);
-    background: var(--panel);
-    color: var(--text);
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    cursor: pointer;
-  }
-
-  .parcours__bascule:focus-visible {
-    outline-offset: 3px;
-  }
-
-  .parcours__fleche {
-    color: var(--signal);
-    transition: rotate 0.2s ease;
-  }
-
-  .parcours__bascule[aria-expanded='true'] .parcours__fleche {
-    rotate: 180deg;
-  }
-
-  @media (hover: hover) {
-    .parcours__bascule:hover {
-      border-color: var(--signal);
-      color: var(--signal);
     }
   }
 
@@ -451,39 +368,5 @@ const caches = jalons.filter((j) => j.pli).length;
       border-left-color: transparent;
       border-right-color: var(--panel);
     }
-
-    .parcours__bascule {
-      justify-self: start;
-      margin-inline-start: calc(var(--largeur-frise, 1.75rem) + 0.6rem);
-    }
   }
 </style>
-
-<script>
-  // Replier / déplier le parcours. Repliée au chargement : seuls les premiers
-  // employeurs (data-visibles) restent affichés, la règle CSS .est-repliee
-  // masque les autres. Sans JavaScript, la frise reste entière et le bouton
-  // garde son attribut hidden.
-  const parcours = document.querySelector<HTMLElement>('#experience .parcours');
-  const frise = parcours?.querySelector<HTMLElement>('.frise');
-  const bouton = parcours?.querySelector<HTMLButtonElement>('.parcours__bascule');
-
-  if (frise && bouton) {
-    const libelle = bouton.querySelector<HTMLElement>('.parcours__libelle');
-    const appliquer = (deplie: boolean) => {
-      frise.classList.toggle('est-repliee', !deplie);
-      bouton.setAttribute('aria-expanded', String(deplie));
-      if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
-    };
-
-    appliquer(false);
-    bouton.hidden = false;
-    bouton.addEventListener('click', () => {
-      const deplie = bouton.getAttribute('aria-expanded') !== 'true';
-      appliquer(deplie);
-      // En repliant depuis le bas d'une longue frise, la page raccourcit d'un
-      // coup : on ramène le bouton à l'écran pour ne pas perdre le lecteur.
-      if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
-    });
-  }
-</script>
