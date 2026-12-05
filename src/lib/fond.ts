@@ -125,7 +125,7 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
       scene.couleurs[nom] = style.getPropertyValue(nom).trim();
     }
   };
-  // Bascule nuit / plomb (Topbar.astro) : nouvelles couleurs dès l'image suivante.
+  // Bascule nuit / anthracite (Topbar.astro) : nouvelles couleurs dès l'image suivante.
   new MutationObserver(lireCouleurs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /** Dimensionne le canevas sur la page. Ne réalloue que si la taille
