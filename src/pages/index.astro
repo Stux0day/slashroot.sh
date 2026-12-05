@@ -233,32 +233,80 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
 
       </section>
 
-      <Experience />
+      {/* PARCOURS : expérience, formations et certifs. Sur grand écran, une
+          seule section « # parcours » : l'expérience à gauche, formations et
+          certifs l'une sous l'autre à droite, chacune sous son petit titre.
+          En dessous de 1400 px, le conteneur s'efface (display: contents) et
+          les trois redeviennent des sections ordinaires, l'une après l'autre.
+          L'ancre #parcours, visée par la barre du haut, est un repère vide
+          posé en tête : le conteneur, effacé, ne pourrait pas servir de
+          cible. data-fond-filet : le conteneur fait un seul palier pour le
+          duel du haut de page quand il est affiché (ArenaHero.astro). */}
+      <div class="groupe-parcours" data-fond-filet>
+        <span id="parcours" class="groupe-parcours__ancre" aria-hidden="true"></span>
+        <p class="bloc__label groupe-parcours__label" data-fond="texte">
+          <span class="bloc__diese">#</span> parcours
+        </p>
 
-      {/* FORMATIONS : même présentation que les certifs plus bas (années,
-          établissement en pastille, diplôme), plus une ligne de détail sous
-          le diplôme pour l'intitulé complet. Données : src/data/site.ts. */}
-      {
-        formations.length > 0 && (
-          <section id="formations" class="bloc" data-fond-filet>
-            <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> formations</p>
-            <div class="bloc__corps">
-              <ul class="certifs" data-fond="bloc">
-                {formations.map((f) => (
-                  <li class="certif">
-                    <span class="certif__annee">{f.annees}</span>
-                    <span class="certif__organisme">{f.etablissement}</span>
-                    <span class="certif__intitule">
-                      {f.diplome}
-                      {f.detail && <span class="formation__detail">{f.detail}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )
-      }
+        <Experience />
+
+        <div class="groupe-parcours__cote">
+          {/* FORMATIONS : même présentation que les certifs (années,
+              établissement en pastille, diplôme), plus une ligne de détail
+              sous le diplôme. Données : src/data/site.ts. */}
+          {
+            formations.length > 0 && (
+              <section id="formations" class="bloc" data-fond-filet>
+                <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> formations</p>
+                <div class="bloc__corps">
+                  <ul class="certifs" data-fond="bloc">
+                    {formations.map((f) => (
+                      <li class="certif">
+                        <span class="certif__annee">{f.annees}</span>
+                        <span class="certif__organisme">{f.etablissement}</span>
+                        <span class="certif__intitule">
+                          {f.diplome}
+                          {f.detail && <span class="formation__detail">{f.detail}</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )
+          }
+
+          {/* CERTIFS : trois zones par ligne — année, organisme en pastille,
+              intitulé (voir le CSS de .certifs). La section disparaît tant que
+              src/data/site.ts n'en déclare aucune. */}
+          {
+            certifs.length > 0 && (
+              <section id="certifs" class="bloc" data-fond-filet>
+                <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> certifs</p>
+                <div class="bloc__corps">
+                  <ul class="certifs" data-fond="bloc">
+                    {certifs.map((c) => (
+                      <li class="certif">
+                        <span class="certif__annee">{c.annee}</span>
+                        <span class="certif__organisme">{c.organisme}</span>
+                        <span class="certif__intitule">
+                          {c.lien ? (
+                            <a href={c.lien} rel="noopener">
+                              {c.intitule}
+                            </a>
+                          ) : (
+                            c.intitule
+                          )}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+            )
+          }
+        </div>
+      </div>
 
       <Stack />
 
@@ -287,45 +335,6 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           </div>
         </div>
       </section>
-
-      {/* CERTIFS : trois zones par ligne — année, intitulé, organisme en
-          pastille. La section a d'abord réutilisé la grille clé/valeur qui
-          servait alors au stack, mais celle-ci réservait 12rem à la clé, ce
-          qui creusait un vide entre « 2025 » et le titre, et noyait
-          l'organisme derrière un tiret dans la même coulée de mono. D'où la
-          sous-grille. Ici
-          l'intitulé porte l'information et passe en police de titrage ;
-          l'année et l'organisme l'encadrent en chasse fixe, de part et
-          d'autre.
-
-          La section disparaît tant que src/data/site.ts n'en déclare aucune —
-          un bloc vide vaut moins que pas de bloc. */}
-      {
-        certifs.length > 0 && (
-          <section id="certifs" class="bloc" data-fond-filet>
-            <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> certifs</p>
-            <div class="bloc__corps">
-              <ul class="certifs" data-fond="bloc">
-                {certifs.map((c) => (
-                  <li class="certif">
-                    <span class="certif__annee">{c.annee}</span>
-                    <span class="certif__organisme">{c.organisme}</span>
-                    <span class="certif__intitule">
-                      {c.lien ? (
-                        <a href={c.lien} rel="noopener">
-                          {c.intitule}
-                        </a>
-                      ) : (
-                        c.intitule
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )
-      }
     </main>
 
     <Footer />
@@ -694,20 +703,22 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         }
 
         /* La séparation visée par une ancre reste sous la barre collante. */
-        .hero--arene ~ .bloc {
+        .hero--arene ~ .bloc,
+        .hero--arene ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
           scroll-margin-block-start: min(10.5rem, 36svh);
         }
 
         /* La chute traverse le fond des panneaux ; leur contenu se lit et
            se sélectionne au premier plan, même au passage d'un pilote. */
-        .hero--arene ~ .bloc :is(.bloc__label, .jalon > *, .journal > *, .chrono > *, .tmux > *, .metro > *, .badges > *, .departs > *, .couche > *, .panneau > *, .certif > *) {
+        .hero--arene ~ :is(.bloc, .groupe-parcours) :is(.bloc__label, .jalon > *, .journal > *, .chrono > *, .tmux > *, .metro > *, .badges > *, .departs > *, .couche > *, .panneau > *, .certif > *) {
           position: relative;
           z-index: 1;
         }
       }
 
       @media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
-        .hero--arene ~ .bloc {
+        .hero--arene ~ .bloc,
+        .hero--arene ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
           scroll-margin-block-start: max(min(10.5rem, 36svh), var(--retrait-arene, 0px));
         }
       }
@@ -910,6 +921,114 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         white-space: nowrap;
       }
 
+      /* ---------- Parcours ----------
+         Expérience, formations et certifs réunies (voir le markup). L'ancre
+         #parcours est un repère vide : présent dans les deux dispositions. */
+      .groupe-parcours__ancre {
+        display: block;
+        height: 0;
+      }
+
+      /* Sous 1400 px : le conteneur s'efface, les trois sections se suivent
+         comme les autres, chacune avec son étiquette. */
+      @media (max-width: 1399px) {
+        .groupe-parcours,
+        .groupe-parcours__cote {
+          display: contents;
+        }
+
+        .groupe-parcours__label {
+          display: none;
+        }
+      }
+
+      /* À partir de 1400 px : une seule section. Le rail porte « # parcours »,
+         l'expérience occupe la colonne large, formations et certifs la
+         colonne de droite, séparée par un filet. Les trois sections perdent
+         leur rail, leur marge et leur filet : leur étiquette devient un petit
+         titre au-dessus de leur contenu. */
+      @media (min-width: 1400px) {
+        .groupe-parcours {
+          position: relative;
+          display: grid;
+          grid-template-columns: var(--rail) minmax(0, 1.65fr) minmax(0, 1fr);
+          column-gap: 2rem;
+          align-items: start;
+          padding: clamp(2.5rem, 6vw, 4.5rem) var(--marge);
+          border-bottom: 1px solid var(--rule);
+        }
+
+        .groupe-parcours__ancre {
+          position: absolute;
+          top: 0;
+        }
+
+        .groupe-parcours__label {
+          grid-area: 1 / 1;
+        }
+
+        .groupe-parcours .bloc {
+          display: block;
+          padding: 0;
+          border: 0;
+        }
+
+        .groupe-parcours .bloc > .bloc__label {
+          margin-bottom: 1.25rem;
+        }
+
+        .groupe-parcours > .bloc {
+          grid-area: 1 / 2;
+        }
+
+        /* La frise se recentrait sur la page (marge à droite de la largeur
+           du rail) : dans sa colonne, elle reste centrée sur celle-ci. */
+        .groupe-parcours #experience .bloc__corps {
+          margin-inline-end: 0;
+        }
+
+        .groupe-parcours__cote {
+          grid-area: 1 / 3;
+          display: grid;
+          gap: 2.75rem;
+          padding-left: 2rem;
+          border-left: 1px solid var(--rule);
+        }
+
+        /* Colonne étroite : chaque entrée sur deux lignes, années et
+           pastille en tête, intitulé dessous. La pastille garde la largeur
+           de son texte (« Lycée Théophile Legrand, Louvroil » est long). */
+        .groupe-parcours__cote .certifs {
+          grid-template-columns: 1fr;
+        }
+
+        .groupe-parcours__cote .certif {
+          grid-column: 1;
+          grid-template-columns: auto minmax(0, 1fr);
+          align-items: baseline;
+          gap: 0.4rem 0.8rem;
+          padding: 0.75rem 0;
+        }
+
+        .groupe-parcours__cote .certif__annee {
+          grid-area: 1 / 1;
+        }
+
+        .groupe-parcours__cote .certif__organisme {
+          grid-area: 1 / 2;
+          justify-self: start;
+          padding: 0.1rem 0.45rem;
+          font-size: 0.66rem;
+          white-space: normal;
+        }
+
+        .groupe-parcours__cote .certif__intitule {
+          grid-area: 2 / 1 / auto / -1;
+          font-size: 0.95rem;
+          text-wrap: balance;
+        }
+      }
+
       /* ---------- Adaptatif ---------- */
       /* Sous 1100 px, la fenêtre de terminal passerait sous 400 px de large et
          couperait la plupart de ses lignes : l'identité et la colonne de
@@ -965,7 +1084,8 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           margin-inline: auto;
         }
 
-        .hero ~ .bloc {
+        .hero ~ .bloc,
+        .hero ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
           scroll-margin-block-start: 3.75rem;
         }
 

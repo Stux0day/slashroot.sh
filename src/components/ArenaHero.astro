@@ -357,7 +357,13 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
     const parcours = hero.closest('main') ?? hero;
     const barre = document.querySelector<HTMLElement>('.topbar');
-    const sections = parcours.querySelectorAll<HTMLElement>(':scope > .bloc[data-fond-filet]');
+    // Sections de l'accueil, et le regroupement « parcours » avec les siennes
+    // (index.astro) : selon la largeur, c'est lui qui est affiché, ou bien,
+    // lui effacé (display: contents), ses trois sections. mesurerPaliers ne
+    // garde que ce qui a une boîte et n'est pas dans un palier affiché.
+    const sections = parcours.querySelectorAll<HTMLElement>(
+      ':scope > .bloc[data-fond-filet], :scope > .groupe-parcours[data-fond-filet], :scope > .groupe-parcours .bloc[data-fond-filet]',
+    );
     // Le duel garde son canevas. Celui du passage n'occupe que l'espace
     // entre deux appuis, même si la page a plusieurs écrans de hauteur.
     const calque = document.createElement('canvas');
@@ -721,6 +727,9 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
         for (const section of sections) {
           const rect = section.getBoundingClientRect();
           if (!rect.height || !rect.width) continue;
+          // Section d'un regroupement affiché : c'est lui qui fait le palier.
+          const englobant = section.parentElement?.closest<HTMLElement>('[data-fond-filet]');
+          if (englobant && englobant.getClientRects().length) continue;
           const retrait = Math.min(rect.width / 8, 3 * k.demiLargeur);
           paliers.push({
             appui: 'filet',

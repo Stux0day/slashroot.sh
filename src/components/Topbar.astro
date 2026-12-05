@@ -7,7 +7,7 @@
 import { type CollectionEntry, getCollection } from 'astro:content';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { certifs, dossiers as dossiersDeclares, identite } from '../data/site';
+import { dossiers as dossiersDeclares, identite } from '../data/site';
 import MenuMobile from './MenuMobile.astro';
 
 // Le logo est le dessin du favicon, lu au build et écrit dans la page : un seul
@@ -146,11 +146,11 @@ const construireArbre = (
 const parDossier = regrouperPar(tousLesArticles, 0);
 // Ancre (id de la section sur l'accueil) et libellé affiché, qui peut porter
 // un accent que l'ancre n'a pas.
+// « parcours » réunit expérience, formations et certifs (index.astro).
 const sections = [
-  { id: 'experience', libelle: 'expérience' },
+  { id: 'parcours', libelle: 'parcours' },
   { id: 'stack', libelle: 'stack' },
   { id: 'travaux', libelle: 'travaux' },
-  ...(certifs.length ? [{ id: 'certifs', libelle: 'certifs' }] : []),
 ];
 
 const nonDeclares = [...parDossier.keys()]
