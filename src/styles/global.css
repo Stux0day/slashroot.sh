@@ -2,22 +2,11 @@
    Tout ce qui est spécifique à un composant reste dans son <style> scopé. */
 
 /* ---------- Couleurs ----------
-   Deux thèmes :
-   - « nuit », par défaut pour tout le monde : rouge signal sur noir neutre ;
-   - « béton », au choix du visiteur via le bouton de la barre du haut
-     (Topbar.astro) : page gris clair, mais les « terminaux » restent noirs.
-   Le choix est mémorisé ; ThemeScript.astro pose <html data-theme="beton">
-   avant le premier affichage. Le réglage clair/sombre du système n'est pas lu.
-   Dans les composants, toujours passer par ces variables, jamais une couleur
-   en dur. Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte, sur le fond
-   comme sur --panel, dans les deux thèmes. */
-
-/* Nuit. En béton, les mêmes valeurs sont redéfinies sur les éléments-
-   terminaux : leurs enfants héritent alors des couleurs de nuit, comme une
-   fenêtre de terminal posée sur une page claire. L'arène du hero (.arene,
-   un canevas) lit aussi ses couleurs ici : silhouettes sombres et néons. */
-:root,
-:root[data-theme='beton'] :is(.topbar, .unit, .bruit, .pied, .fiche-mobile__statut, .arene) {
+   Le site n'a qu'une palette : rouge signal sur noir neutre. Plus de mode
+   clair ni de palettes interchangeables. Dans les composants, toujours passer
+   par ces variables, jamais une couleur en dur.
+   Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte. */
+:root {
   color-scheme: dark;
 
   --void: #0a0b0d; /* fond de page */
@@ -28,58 +17,6 @@
   --signal: #ff3d3d; /* l'accent */
   --live: #3fb950; /* état OK, comme sur un terminal */
   --voile: rgba(10, 11, 13, 0.85);
-}
-
-/* Béton : page gris clair, cartes presque blanches. Le rouge est assombri
-   pour tenir le contraste sur fond clair (#c4121a : 4.96:1 sur le fond,
-   5.68:1 sur les panneaux). Rien de l'ancien thème clair crème. */
-:root[data-theme='beton'] {
-  color-scheme: light;
-
-  --void: #e8e8e6;
-  --panel: #f7f7f5;
-  --rule: #cbcbc7;
-  --text: #121212;
-  --dim: #4d4d4d;
-  --signal: #c4121a;
-  --live: #17702f;
-  --voile: rgba(232, 232, 230, 0.85);
-}
-
-/* Sur la page claire, le noir de nuit (#0a0b0d) claquait trop, et deux noirs
-   différents (fond et panneaux) s'y voyaient côte à côte. Tous les terminaux
-   prennent donc un même gris très foncé, fond et panneaux confondus. --dim y
-   est éclairci pour tenir 4.5:1 (#848d9a : 4.87:1). */
-:root[data-theme='beton'] :is(.topbar, .unit, .bruit, .pied, .fiche-mobile__statut, .arene) {
-  --void: #1d2025;
-  --panel: #1d2025;
-  --rule: #33373e;
-  --dim: #848d9a;
-  --voile: rgba(29, 32, 37, 0.85);
-}
-
-/* Les terminaux ont redéfini les variables de nuit (plus haut) ; il leur faut
-   encore leur propre fond et leur propre encre, sinon ils hériteraient de la
-   couleur de texte déjà calculée sur la page claire. */
-:root[data-theme='beton'] :is(.topbar, .unit, .bruit, .pied, .fiche-mobile__statut) {
-  color: var(--text);
-}
-
-:root[data-theme='beton'] :is(.pied, .fiche-mobile__statut) {
-  background-color: var(--void);
-}
-
-/* Le journal de l'accueil n'a pas de cadre en nuit : il défile à même la
-   page. Sur la page claire, il devient une vraie fenêtre noire. */
-:root[data-theme='beton'] .bruit {
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--rule);
-  background-color: var(--void);
-}
-
-/* Barre du haut : opaque, pour que la page claire ne transparaisse pas. */
-:root[data-theme='beton'] .topbar {
-  background-color: var(--void);
 }
 
 :root {

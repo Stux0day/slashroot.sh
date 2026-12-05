@@ -26,20 +26,10 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 
 ## Couleurs
 
-- Deux thèmes dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir) et « béton »
-  (`:root[data-theme='beton']`, page gris clair). En béton, les éléments-terminaux listés dans `:is(.topbar, .unit,
-  .bruit, .pied, .fiche-mobile__statut, .arene)` redéfinissent les variables de nuit et restent sombres, tous dans un
-  même gris `#1d2025` (fond et panneaux confondus, `--dim` éclairci). L'ancien thème
-  clair crème a été supprimé à la demande : ne pas le réintroduire.
-- Canevas : l'arène lit ses couleurs sur son propre élément (donc nuit, même en béton), mais ses textes prennent
-  l'encre de la page ; le fond animé du téléphone (`fond.ts`, `scene.clair`) remplace son blanc par le néon sur page
-  claire.
-- Le bouton de la barre du haut (`Topbar.astro`, `#bascule-palette`) bascule entre les deux et mémorise le choix
-  (`localStorage` clé `palette`) ; `ThemeScript.astro` le réapplique avant l'affichage. Le système (prefers-color-scheme)
-  n'est jamais lu : nuit reste le défaut.
-- Variables : `--void`, `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`, `--voile`. Chaque palette
-  les définit toutes, avec un contraste WCAG AA (4.5:1) sur `--void` et sur `--panel`. Les canevas relisent les
-  couleurs quand `data-theme` change (MutationObserver).
+- Une seule palette, sombre : rouge signal sur noir neutre. Plus de mode clair, de bascule jour/nuit ni de palettes
+  interchangeables (supprimés à la demande : ne pas les réintroduire).
+- Les variables sont définies une seule fois, dans le premier bloc `:root` de `src/styles/global.css` : `--void`,
+  `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`, `--voile`. Contraste WCAG AA (4.5:1).
 - Dans les composants, utiliser ces variables, jamais une couleur en dur.
 - Le tableau des valeurs est dans le README, section « Couleurs du site » : le garder à jour avec `global.css`.
 

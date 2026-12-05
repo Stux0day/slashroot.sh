@@ -413,7 +413,7 @@
   const dessinerMur = (scene: Scene, m: Moto, force: number): Boite => {
     const { ctx } = scene;
     const neon = scene.couleurs[m.teinte];
-    const vif = scene.clair ? neon : '#fff';
+    const vif = '#fff';
     const zone = { g: m.x, h: m.y, d: m.x, b: m.y };
 
     ctx.lineCap = 'square';
@@ -457,7 +457,7 @@
   const dessinerMoto = (scene: Scene, m: Moto): Boite => {
     const { ctx } = scene;
     const neon = scene.couleurs[m.teinte];
-    const vif = scene.clair ? neon : '#fff';
+    const vif = '#fff';
     const alpha = m.apparition;
 
     ctx.save();
@@ -616,7 +616,7 @@
       // Éclair d'accident : un disque vif qui s'éteint en grandissant.
       for (const e of eclairs) {
         const p = e.age / VIE_ECLAIR;
-        ctx.fillStyle = scene.clair ? scene.couleurs[e.teinte] : '#fff';
+        ctx.fillStyle = '#fff';
         ctx.globalAlpha = (1 - p) * 0.7;
         ctx.beginPath();
         ctx.arc(e.x, e.y, 4 + 14 * p, 0, Math.PI * 2);
