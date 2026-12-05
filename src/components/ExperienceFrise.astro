@@ -17,43 +17,20 @@
 // Jusqu'à 1100 px, deux colonnes de cartes seraient trop étroites : la frise
 // passe à gauche et les cartes s'empilent à droite, période au-dessus.
 //
-// Les activités parallèles (enParallele) ont leur jalon juste après
-// l'employeur actuel : point blanc, carte au filet pointillé ; leur période
-// (« depuis 2022 ») tient lieu de date de poste.
+// Les activités parallèles (enParallele) partagent la rangée de l'employeur
+// actuel : sur ordinateur, sa carte à gauche, les leurs à droite (à la place
+// de la période, qui passe au-dessus des cartes), toutes tournées vers le
+// même point ; sur téléphone, sous sa carte. Carte au filet pointillé,
+// période (« depuis 2022 ») en guise de date de poste ; leur note n'est pas
+// reprise, l'intitulé « en parallèle » la dit déjà.
 //
 // Les données sont dans src/data/site.ts (experiences), une entrée par poste.
 
 import { enParallele, experiences } from '../data/site';
 import { preparerParalleles, regrouperParEmployeur } from '../lib/experience';
 
-type Jalon = {
-  entreprise: string;
-  note?: string;
-  periode: string;
-  postes: { poste: string; contrat?: string; debut: string }[];
-  actuel: boolean;
-  parallele: boolean;
-};
-
-const employeurs: Jalon[] = regrouperParEmployeur(experiences).map((e) => ({
-  entreprise: e.entreprise,
-  note: e.note,
-  periode: e.periode,
-  postes: e.postes,
-  actuel: e.actuel,
-  parallele: false,
-}));
-
-const paralleles: Jalon[] = preparerParalleles(enParallele).map((a) => ({
-  entreprise: a.organisme,
-  note: a.note,
-  periode: a.periode,
-  postes: [{ poste: a.role, debut: a.debut }],
-  actuel: false,
-  parallele: true,
-}));
-
-const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
+const employeurs = regrouperParEmployeur(experiences);
+const paralleles = preparerParalleles(enParallele);
 ---
 
 {/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
@@ -63,36 +40,54 @@ const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
   <div class="bloc__corps parcours">
     <ol class="frise" data-fond="bloc">
       {
-        jalons.map((e, i) => (
-          <li
-            class:list={[
-              'jalon',
-              i % 2 ? 'jalon--droite' : 'jalon--gauche',
-              e.actuel && 'jalon--actuel',
-              e.parallele && 'jalon--parallele',
-            ]}
-          >
-            <p class="jalon__date">{e.periode}</p>
-            <div class="jalon__carte">
-              <h3 class="jalon__entreprise">{e.entreprise}</h3>
-              {e.note && <p class="jalon__note">{e.note}</p>}
-              <ul class="postes">
-                {e.postes.map((p) => (
-                  <li class="poste">
-                    <span class="poste__intitule">{p.poste}</span>
-                    {p.contrat && <span class="poste__contrat">{p.contrat}</span>}
-                    {!e.parallele && <span class="poste__date">{p.debut}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </li>
-        ))
+        employeurs.map((e, i) => {
+          const double = e.actuel && paralleles.length > 0;
+          return (
+            <li
+              class:list={[
+                'jalon',
+                i % 2 ? 'jalon--droite' : 'jalon--gauche',
+                e.actuel && 'jalon--actuel',
+                double && 'jalon--double',
+              ]}
+            >
+              <p class="jalon__date">{e.periode}</p>
+              <div class="jalon__carte">
+                <h3 class="jalon__entreprise">{e.entreprise}</h3>
+                {e.note && <p class="jalon__note">{e.note}</p>}
+                <ul class="postes">
+                  {e.postes.map((p) => (
+                    <li class="poste">
+                      <span class="poste__intitule">{p.poste}</span>
+                      <span class="poste__contrat">{p.contrat}</span>
+                      <span class="poste__date">{p.debut}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {double && <p class="jalon__date jalon__date--cote">en parallèle</p>}
+              {double && (
+                <div class="jalon__cote">
+                  {paralleles.map((a) => (
+                    <div class="jalon__carte jalon__carte--cote">
+                      <h3 class="jalon__entreprise">{a.organisme}</h3>
+                      <ul class="postes">
+                        <li class="poste">
+                          <span class="poste__intitule">{a.role}</span>
+                          <span class="poste__date">{a.periode}</span>
+                        </li>
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })
       }
     </ol>
   </div>
 </section>
-
 <style>
   /* ---------- Frise ----------
      Un filet vertical au centre de la liste ; chaque employeur est une rangée
@@ -146,15 +141,6 @@ const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
   }
 
-  /* Activité parallèle : point blanc et carte au filet pointillé. */
-  .jalon--parallele::before {
-    border-color: var(--text);
-  }
-
-  .jalon--parallele .jalon__carte {
-    border-style: dashed;
-  }
-
   .jalon__carte {
     position: relative;
     width: min(100%, 26rem);
@@ -187,42 +173,96 @@ const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
   }
 
   /* Carte à gauche de la frise, période à droite. */
-  .jalon--gauche .jalon__carte {
+  .jalon--gauche > .jalon__carte {
     grid-area: 1 / 1;
     justify-self: end;
   }
 
-  .jalon--gauche .jalon__date {
+  .jalon--gauche > .jalon__date {
     grid-area: 1 / 3;
   }
 
-  .jalon--gauche .jalon__carte::before {
+  .jalon--gauche > .jalon__carte::before {
     left: 100%;
     border-left-color: var(--rule);
   }
 
-  .jalon--gauche .jalon__carte::after {
+  .jalon--gauche > .jalon__carte::after {
     left: calc(100% - 1px);
     border-left-color: var(--panel);
   }
 
   /* Carte à droite de la frise, période à gauche. */
-  .jalon--droite .jalon__carte {
+  .jalon--droite > .jalon__carte {
     grid-area: 1 / 3;
     justify-self: start;
   }
 
-  .jalon--droite .jalon__date {
+  .jalon--droite > .jalon__date {
     grid-area: 1 / 1;
     text-align: right;
   }
 
-  .jalon--droite .jalon__carte::before {
+  .jalon--droite > .jalon__carte::before {
     right: 100%;
     border-right-color: var(--rule);
   }
 
-  .jalon--droite .jalon__carte::after {
+  .jalon--droite > .jalon__carte::after {
+    right: calc(100% - 1px);
+    border-right-color: var(--panel);
+  }
+
+  /* ---------- Rangée double ----------
+     L'employeur actuel et ses activités parallèles : périodes au-dessus des
+     cartes (ligne 1), cartes de part et d'autre du point (ligne 2). */
+  .jalon--double {
+    row-gap: 0.4rem;
+  }
+
+  .jalon--double::before {
+    grid-area: 2 / 2;
+  }
+
+  .jalon--double > .jalon__date {
+    grid-area: 1 / 1;
+    justify-self: end;
+    width: min(100%, 26rem);
+  }
+
+  .jalon--double > .jalon__carte {
+    grid-area: 2 / 1;
+  }
+
+  .jalon--double > .jalon__date--cote {
+    grid-area: 1 / 3;
+    justify-self: start;
+  }
+
+  .jalon--actuel .jalon__date--cote {
+    color: var(--dim);
+  }
+
+  .jalon__cote {
+    grid-area: 2 / 3;
+    display: grid;
+    gap: 0.6rem;
+    justify-self: start;
+    width: min(100%, 26rem);
+  }
+
+  /* Cartes parallèles : filet pointillé, flèche vers la gauche. */
+  .jalon__carte--cote {
+    width: auto;
+    border-style: dashed;
+  }
+
+  .jalon__carte--cote::before {
+    right: 100%;
+    border-right-color: var(--rule);
+  }
+
+  .jalon__carte--cote::after {
     right: calc(100% - 1px);
     border-right-color: var(--panel);
   }
@@ -338,35 +378,59 @@ const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
       align-self: center;
     }
 
-    .jalon--gauche .jalon__date,
-    .jalon--droite .jalon__date {
+    .jalon--gauche > .jalon__date,
+    .jalon--droite > .jalon__date {
       grid-area: 1 / 2;
       text-align: left;
       padding-inline-start: 0.6rem;
     }
 
-    .jalon--gauche .jalon__carte,
-    .jalon--droite .jalon__carte {
+    .jalon--gauche > .jalon__carte,
+    .jalon--droite > .jalon__carte {
       grid-area: 2 / 2;
       justify-self: stretch;
       width: auto;
       margin-inline-start: 0.6rem;
     }
 
-    .jalon--gauche .jalon__carte::before,
-    .jalon--droite .jalon__carte::before {
+    .jalon--gauche > .jalon__carte::before,
+    .jalon--droite > .jalon__carte::before {
       left: auto;
       right: 100%;
       border-left-color: transparent;
       border-right-color: var(--rule);
     }
 
-    .jalon--gauche .jalon__carte::after,
-    .jalon--droite .jalon__carte::after {
+    .jalon--gauche > .jalon__carte::after,
+    .jalon--droite > .jalon__carte::after {
       left: auto;
       right: calc(100% - 1px);
       border-left-color: transparent;
       border-right-color: var(--panel);
+    }
+
+    /* Rangée double : les activités parallèles sous la carte de
+       l'employeur actuel, sans point ni flèche à elles. */
+    .jalon--double > .jalon__date {
+      justify-self: stretch;
+      width: auto;
+    }
+
+    .jalon--double > .jalon__date--cote {
+      grid-area: 3 / 2;
+      margin-top: 0.45rem;
+    }
+
+    .jalon__cote {
+      grid-area: 4 / 2;
+      justify-self: stretch;
+      width: auto;
+      margin-inline-start: 0.6rem;
+    }
+
+    .jalon__carte--cote::before,
+    .jalon__carte--cote::after {
+      display: none;
     }
   }
 </style>
