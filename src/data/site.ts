@@ -222,12 +222,22 @@ export interface ActiviteParallele {
   role: string;
   organisme: string;
   contrat?: Experience['contrat'];
+  /** Rythme de l'activité (« Ponctuellement ») : la frise l'affiche à la
+   *  place de la période. */
+  rythme?: string;
   /** Précision facultative, affichée en petit. */
   note?: string;
 }
 
 export const enParallele: ActiviteParallele[] = [
-  { debut: '2022', role: 'Intervenant IT', organisme: 'EPSI', contrat: 'CDD', note: 'En parallèle du poste d’ingénieur' },
+  {
+    debut: '2022',
+    role: 'Intervenant IT',
+    organisme: 'EPSI',
+    contrat: 'CDD',
+    rythme: 'Ponctuellement',
+    note: 'En parallèle du poste d’ingénieur',
+  },
 ];
 
 /** Un diplôme de la section « formations » (src/pages/index.astro). */
