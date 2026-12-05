@@ -59,8 +59,10 @@ const paralleles = preparerParalleles(enParallele);
                   {e.postes.map((p) => (
                     <li class="poste">
                       <span class="poste__intitule">{p.poste}</span>
-                      <span class="poste__contrat">{p.contrat}</span>
-                      <span class="poste__date">{p.debut}</span>
+                      <span class="poste__meta">
+                        <span class="poste__contrat">{p.contrat}</span>
+                        <span class="poste__date">{p.debut}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -334,8 +336,15 @@ const paralleles = preparerParalleles(enParallele);
     color: var(--signal);
   }
 
-  /* La date suit le contrat sur la même ligne quand la place le permet,
-     sinon elle passe dessous d'elle-même. */
+  /* Contrat et date ne se séparent jamais : ensemble à côté de l'intitulé
+     quand la place le permet, sinon ensemble à la ligne. */
+  .poste__meta {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    white-space: nowrap;
+  }
+
   .poste__date {
     font-family: var(--mono);
     font-size: 0.72rem;
