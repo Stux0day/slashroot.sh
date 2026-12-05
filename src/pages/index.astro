@@ -29,6 +29,7 @@ import {
   dispositionHero,
   effetTitre,
   fondHero,
+  formations,
   identite,
   travaux,
 } from '../data/site';
@@ -233,6 +234,31 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
       </section>
 
       <Experience />
+
+      {/* FORMATIONS : même présentation que les certifs plus bas (années,
+          établissement en pastille, diplôme), plus une ligne de détail sous
+          le diplôme pour l'intitulé complet. Données : src/data/site.ts. */}
+      {
+        formations.length > 0 && (
+          <section id="formations" class="bloc" data-fond-filet>
+            <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> formations</p>
+            <div class="bloc__corps">
+              <ul class="certifs" data-fond="bloc">
+                {formations.map((f) => (
+                  <li class="certif">
+                    <span class="certif__annee">{f.annees}</span>
+                    <span class="certif__organisme">{f.etablissement}</span>
+                    <span class="certif__intitule">
+                      {f.diplome}
+                      {f.detail && <span class="formation__detail">{f.detail}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )
+      }
 
       <Stack />
 
@@ -845,6 +871,17 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         font-weight: 600;
         line-height: 1.3;
         color: var(--text);
+      }
+
+      /* Formations : l'intitulé complet du diplôme, en petit sous son sigle. */
+      .formation__detail {
+        display: block;
+        margin-top: 0.15rem;
+        font-family: var(--sans);
+        font-size: 0.82rem;
+        font-weight: 400;
+        line-height: 1.4;
+        color: var(--dim);
       }
 
       .certif__intitule a {

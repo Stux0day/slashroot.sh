@@ -165,6 +165,34 @@ export const experiences: Experience[] = [
   { debut: 'Mars 2014', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
 ];
 
+/** Un diplôme de la section « formations » (src/pages/index.astro). */
+export interface Formation {
+  /** Années de formation, écrites telles qu'elles s'affichent. */
+  annees: string;
+  diplome: string;
+  /** Intitulé complet ou spécialité, affiché en petit sous le diplôme. */
+  detail?: string;
+  /** Établissement et ville : la pastille. */
+  etablissement: string;
+}
+
+/** Du plus récent au plus ancien, d'après le CV. */
+export const formations: Formation[] = [
+  { annees: '2019 – 2020', diplome: 'Bachelor SysOps', etablissement: 'EPSI Lille' },
+  {
+    annees: '2016 – 2019',
+    diplome: 'BTS SIO, option SISR',
+    detail: 'Services informatiques aux organisations — solutions d’infrastructure, systèmes et réseaux',
+    etablissement: 'Notre-Dame de Grâce, Maubeuge',
+  },
+  {
+    annees: '2013 – 2016',
+    diplome: 'Bac Pro SEN',
+    detail: 'Systèmes électroniques numériques',
+    etablissement: 'Lycée Théophile Legrand, Louvroil',
+  },
+];
+
 /** Une ligne de la section « stack » : un domaine, et les outils qu'on y
  *  emploie. Chaque outil est une entrée du tableau et non un fragment d'une
  *  chaîne séparée par des virgules — c'est ce qui permet à la page d'en
