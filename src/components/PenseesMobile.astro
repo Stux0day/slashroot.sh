@@ -1,8 +1,10 @@
 ---
-import { base64, PENSEES_BRUIT } from '../lib/bruit';
+import { base64, MESSAGES_CHAT_CONTROL, PENSEES_BRUIT } from '../lib/bruit';
 import { penseurMobile } from '../data/site';
 
-const secondes = 7;
+// Durée d'affichage de chaque pensée (passée de 7 à 10 s : les plus longues,
+// sur cinq lignes, n'avaient pas le temps d'être lues).
+const secondes = 10;
 const cycle = secondes * PENSEES_BRUIT.length;
 
 /** Où la pensée, encodée en base64, s'imprime dans le dessin. Positions en
@@ -33,7 +35,7 @@ const PENSEURS: Record<typeof penseurMobile, { description: string; message: Mes
       haut: 1.45, gauche: 16, largeur: 11, hauteur: 3.2, lignes: 5,
       masque: 'none',
     },
-    fil: { gauche: '84%', haut: '40%' },
+    fil: { gauche: '86%', haut: '30%' },
   },
   // L'ombre sous le bord de la capuche, estompée vers les joues.
   capuche: {
@@ -77,11 +79,20 @@ const ressasser = (code: string) => {
   return texte.slice(0, place).match(ligneCode)?.join('\n');
 };
 
-const pensees = PENSEES_BRUIT.map((texte, i) => ({
-  texte,
-  code: ressasser(codes[i]),
-  attente: `--attente:${i * secondes}s`,
-}));
+// Les pensées liées à Chat Control portent toutes #StopChatControl, sur une
+// ligne à part au-dessus de la phrase. Les deux qui l'avaient déjà en tête
+// (« #StopChatControl  —  … ») le perdent là pour ne pas l'afficher deux fois.
+// Le journal de bureau garde les phrases d'origine.
+const HASHTAG = '#StopChatControl';
+const pensees = PENSEES_BRUIT.map((brut, i) => {
+  const chatControl = MESSAGES_CHAT_CONTROL.includes(brut);
+  return {
+    texte: chatControl ? brut.replace(/^#StopChatControl\s+—\s+/, '') : brut,
+    chatControl,
+    code: ressasser(codes[i]),
+    attente: `--attente:${i * secondes}s`,
+  };
+});
 const lecture = `@keyframes pensees-mobile-lecture {
   0% { visibility: visible; }
   ${100 / pensees.length}%, 100% { visibility: hidden; }
@@ -229,11 +240,42 @@ const lecture = `@keyframes pensees-mobile-lecture {
     <span class="fil" aria-hidden="true">. o O</span>
   </div>
   <figcaption>
-    {pensees.map(({ texte, attente }) => (
-      <p class:list={['instant', 'texte', texte.length > 38 && 'texte--long']} style={attente}>{texte}</p>
+    {pensees.map(({ texte, chatControl, attente }) => (
+      <p class="instant texte" style={attente}>
+        {chatControl && <><span class="hashtag">{HASHTAG}</span>{' '}</>}
+        {texte}
+      </p>
     ))}
   </figcaption>
 </figure>
+
+{/* Ordre aléatoire à chaque chargement : sans ça, la première pensée du
+    tableau (« l'uptime est une vanité ») ouvrait toujours la série. On mélange
+    les pensées, en déplaçant ensemble chaque phrase et son code (même rang),
+    puis on recalcule leurs retards dans le nouvel ordre. La première du
+    nouvel ordre est donc aussi celle que les règles :first-child montrent
+    d'emblée, y compris en mouvement réduit. Script en ligne, exécuté avant
+    le premier affichage : la série d'origine n'apparaît pas même un instant. */}
+<script is:inline define:vars={{ secondes }}>
+  (() => {
+    const fig = document.currentScript?.previousElementSibling;
+    if (!fig?.classList.contains('pensees-mobile')) return;
+    const textes = [...fig.querySelectorAll('figcaption > .instant')];
+    const codes = [...fig.querySelectorAll('.message > .instant')];
+    const ordre = textes.map((_, i) => i);
+    for (let i = ordre.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
+    }
+    ordre.forEach((k, rang) => {
+      for (const el of [textes[k], codes[k]]) {
+        if (!el) continue;
+        el.style.setProperty('--attente', `${rang * secondes}s`);
+        el.parentElement.append(el);
+      }
+    });
+  })();
+</script>
 
 <style is:global set:html={lecture}></style>
 <style>
@@ -245,7 +287,7 @@ const lecture = `@keyframes pensees-mobile-lecture {
     .pensees-mobile {
       display: grid;
       grid-template-columns: min(41%, 9.5rem) minmax(0, 1fr);
-      align-items: center;
+      align-items: start;
       column-gap: clamp(1.4rem, 6%, 2rem);
       container: pensees / inline-size;
       width: min(100%, 30rem);
@@ -331,11 +373,12 @@ const lecture = `@keyframes pensees-mobile-lecture {
       letter-spacing: calc(var(--maille) - 1ch);
     }
 
+    /* La bulle monte du visage vers la pensée, calée en haut (figcaption). */
     .fil {
       position: absolute;
       left: var(--fil-gauche, 93.5%);
-      top: var(--fil-haut, 44%);
-      transform: rotate(-28deg);
+      top: var(--fil-haut, 34%);
+      transform: rotate(-40deg);
       transform-origin: left center;
       color: var(--dim);
       font-size: 7cqi;
@@ -343,11 +386,16 @@ const lecture = `@keyframes pensees-mobile-lecture {
       white-space: pre;
     }
 
+    /* Calée en haut, à hauteur du chapeau : toutes les pensées démarrent au
+       même endroit, quelle que soit leur longueur. Centrée sur le dessin,
+       une phrase courte tombait au niveau de la bouche, sous la bulle, et
+       chaque pensée commençait à une hauteur différente. */
     figcaption {
       grid-area: 1 / 2;
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      align-items: center;
+      align-items: start;
+      padding-top: 0.6rem;
     }
 
     /* La plus longue pensée réserve sa place sans déplacer le personnage. */
@@ -360,20 +408,35 @@ const lecture = `@keyframes pensees-mobile-lecture {
       visibility: visible;
     }
 
+    /* Même corps pour toutes les pensées, courtes ou longues : la taille ne
+       saute plus d'une pensée à l'autre. Pas d'interlettrage négatif : IBM
+       Plex Mono est à chasse fixe, son dessin prévoit déjà l'écart entre les
+       lettres, et le resserrer tassait les minuscules. Les phrases courtes
+       avaient auparavant un corps plus gros (jusqu'à 1,5rem) et resserré,
+       qui les coupait en trois tronçons à côté du dessin.
+
+       Toutes en capitales, comme l'alerte d'OpenSSH (« IT IS POSSIBLE THAT
+       SOMEONE IS DOING SOMETHING NASTY! ») : des lettres de même hauteur, sans
+       jambages, forment des lignes nettes à côté du dessin en ASCII. Par CSS,
+       les phrases restent écrites normalement dans src/lib/bruit.ts. */
     .texte {
       margin: 0;
-      font-size: clamp(1.125rem, 5.3vw, 1.5rem);
+      font-size: clamp(1rem, 4.15vw, 1.2rem);
       font-weight: 500;
-      line-height: 1.35;
-      letter-spacing: -0.035em;
+      line-height: 1.4;
+      text-transform: uppercase;
       overflow-wrap: anywhere;
       text-wrap: balance;
     }
 
-    .texte--long {
-      font-size: clamp(1rem, 4.15vw, 1.2rem);
-      line-height: 1.4;
-      letter-spacing: -0.015em;
+    /* En-tête des pensées Chat Control : en rouge, sur sa propre ligne. Le
+       hashtag garde sa casse : « #STOPCHATCONTROL » se lirait mal. */
+    .hashtag {
+      display: block;
+      margin-bottom: 0.4em;
+      font-size: 0.8rem;
+      text-transform: none;
+      color: var(--signal);
     }
 
     .pause {

@@ -81,6 +81,9 @@ const RETRAIT = 2;
 // cette ligne n'occupe qu'environ 70 % de la colonne (voir .banniere__titre),
 // la marge restante absorbe le décalage.
 const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
+
+// Domaines : ligne « Tasks » de la fiche systemctl, pastilles sur téléphone.
+const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
 ---
 
 <!doctype html>
@@ -205,7 +208,19 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
 <span class="ln"><span>     Active: </span><span><span class="live">active (running)</span> <span class="unit__segment">since {identite.depuis}</span></span></span>
 <span class="ln"><span>   Location: </span><span class="v">{identite.ville}</span></span>
 <span class="ln"><span>     Status: </span><span class="v">"{identite.statut}"</span></span>
-<span class="ln"><span>      Tasks: </span><span class="v">infra, automatisation, sécurité, observabilité</span></span></pre>
+<span class="ln"><span>      Tasks: </span><span class="v">{taches.join(', ')}</span></span></pre>
+              </div>
+              {/* Sur téléphone, la fenêtre systemctl cède la place à une ligne
+                  d'identité et à des pastilles, comme les tags des travaux. */}
+              <div class="fiche-mobile">
+                <p class="fiche-mobile__ligne" data-fond="texte">
+                  <span class="dot" aria-hidden="true"></span>{' '}
+                  <b>{identite.role}</b> · {identite.ville.split(',')[0]} · depuis {identite.depuis}
+                </p>
+                <ul class="tags fiche-mobile__tags" data-fond="bloc">
+                  <li class="fiche-mobile__statut">{identite.statut}</li>
+                  {taches.map((t) => <li>{t}</li>)}
+                </ul>
               </div>
             </div>
             {dispositionHero === 'superposee' && <Bruit visibles={5} />}
@@ -223,12 +238,16 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
 
       <!-- TRAVAUX -->
       <section id="travaux" class="bloc" data-fond-filet>
-        <p class="bloc__label" data-fond="texte"># travaux</p>
+        <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> travaux</p>
         <div class="bloc__corps">
           <div class="grille" data-fond="bloc">
             {
-              travaux.map((t) => (
+              travaux.map((t, i) => (
                 <article class="panneau">
+                  {/* Rang dans le carrousel, sur téléphone seulement. */}
+                  <p class="panneau__rang" aria-hidden="true">
+                    {String(i + 1).padStart(2, '0')} / {String(travaux.length).padStart(2, '0')}
+                  </p>
                   <h2>{t.titre}</h2>
                   <p>{t.resume}</p>
                   <ul class="tags">
@@ -258,7 +277,7 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
       {
         certifs.length > 0 && (
           <section id="certifs" class="bloc" data-fond-filet>
-            <p class="bloc__label" data-fond="texte"># certifs</p>
+            <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> certifs</p>
             <div class="bloc__corps">
               <ul class="certifs" data-fond="bloc">
                 {certifs.map((c) => (
@@ -457,6 +476,11 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: var(--ecart-hero);
+      }
+
+      /* Version téléphone de la fiche systemctl (voir « Téléphone »). */
+      .fiche-mobile {
+        display: none;
       }
 
       .hero__entete > .bruit {
@@ -745,6 +769,10 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
         border-left-color: var(--signal);
       }
 
+      .panneau__rang {
+        display: none;
+      }
+
       .panneau h2 {
         margin: 0 0 0.75rem;
         font-family: var(--display);
@@ -913,8 +941,63 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
           scroll-margin-block-start: 3.75rem;
         }
 
+        /* Travaux en carrousel : les cartes côte à côte, on glisse du doigt.
+           Chacune prend 84 % de la largeur, la suivante dépasse donc à droite
+           pour signaler qu'il y a une suite. Le défilement va d'un bord
+           d'écran à l'autre (marges négatives) mais chaque carte s'arrête
+           sur la marge de la page (scroll-padding). */
         .grille {
-          grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+          display: flex;
+          gap: 0.75rem;
+          margin-inline: calc(-1 * var(--marge));
+          padding-inline: var(--marge);
+          overflow-x: auto;
+          overscroll-behavior-x: contain;
+          scroll-snap-type: x mandatory;
+          scroll-padding-inline: var(--marge);
+          scrollbar-width: none;
+          border: 0;
+          background: none;
+        }
+
+        .grille::-webkit-scrollbar {
+          display: none;
+        }
+
+        /* Titre, résumé puis outils calés en bas : les cartes ont toutes la
+           hauteur de la plus longue, leurs pastilles s'alignent. */
+        .panneau {
+          display: flex;
+          flex: 0 0 84%;
+          flex-direction: column;
+          padding: 1.2rem;
+          border: 1px solid var(--rule);
+          scroll-snap-align: start;
+        }
+
+        /* Pas de filet rouge au survol : au toucher, il resterait collé. */
+        .panneau:hover {
+          border-left-color: var(--rule);
+        }
+
+        .panneau .panneau__rang {
+          display: block;
+          flex: none;
+          margin: 0 0 0.6rem;
+          font-family: var(--mono);
+          font-size: 0.7rem;
+          letter-spacing: 0.06em;
+          color: var(--signal);
+        }
+
+        .panneau h2 {
+          font-size: 1.05rem;
+          text-wrap: balance;
+        }
+
+        .panneau p {
+          flex: 1;
+          font-size: 0.86rem;
         }
 
         .hero__illustration {
@@ -923,6 +1006,81 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
 
         .hero--base .hero__entete {
           gap: var(--ecart-hero);
+        }
+
+        /* Le bouton du CV répond à « I WANT YOU » : collé sous l'affiche,
+           et nettement détaché de la fiche systemctl qui suit. */
+        .hero--base .hero__terminal {
+          margin-top: calc(1rem - var(--ecart-hero));
+        }
+
+        .hero--base .hero__fiche {
+          row-gap: 2.25rem;
+        }
+
+        /* Tampon administratif posé sous l'affiche : trois étoiles (celles du
+           chapeau de l'Oncle Sam), l'intitulé en capitales grasses dans la
+           police de « I WANT YOU », un filet puis « format pdf ». Centré, à
+           la largeur de son texte et légèrement penché : en pleine largeur
+           ou en aplat, il écrasait l'affiche au-dessus.
+
+           Le grain d'encre est un bruit SVG posé en masque : le rouge manque
+           par endroits, comme un vrai coup de tampon. Le masque coupe tout ce
+           qui dépasse du cadre, l'outline du focus clavier comprise : il est
+           retiré au focus. */
+        .hero__cv {
+          justify-self: center;
+          padding: 0.5rem 1.3rem 0.55rem;
+          border: 2px solid var(--signal);
+          color: var(--signal);
+          font: 700 0.85rem / 1 var(--display);
+          letter-spacing: 0.12em;
+          text-align: center;
+          text-transform: uppercase;
+          rotate: -3deg;
+          --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 3.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+          -webkit-mask: var(--grain) 0 0 / 160px;
+          mask: var(--grain) 0 0 / 160px;
+        }
+
+        /* Décor : les étoiles ne sont pas lues (texte de remplacement vide),
+           « format pdf » l'est, c'est une information utile. */
+        .hero__cv::before {
+          content: '★  ★  ★';
+          content: '★  ★  ★' / '';
+          display: block;
+          margin-bottom: 0.4rem;
+          font-size: 0.6rem;
+          letter-spacing: 0.3em;
+          white-space: pre;
+        }
+
+        .hero__cv::after {
+          content: 'format pdf';
+          display: block;
+          margin-top: 0.45rem;
+          padding-top: 0.4rem;
+          border-top: 1px solid currentColor;
+          font: 500 0.6rem / 1 var(--mono);
+          letter-spacing: 0.25em;
+        }
+
+        /* Au toucher, le tampon s'encre. Le survol de .btn--primaire
+           (aplat) resterait collé après le toucher : il est neutralisé. */
+        .hero__cv:active {
+          background: var(--signal);
+          color: var(--void);
+        }
+
+        .hero__cv:hover:not(:active) {
+          background: transparent;
+          color: var(--signal);
+        }
+
+        .hero__cv:focus-visible {
+          -webkit-mask: none;
+          mask: none;
+          outline-offset: 4px;
         }
 
         .hero .encart {
@@ -937,76 +1095,87 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
           margin-top: 1rem;
         }
 
-        .unit--hero :is(.unit__barre, .unit__sortie) {
-          padding-inline: clamp(0.75rem, 3.5vw, 1.15rem);
+        /* La fenêtre systemctl ne s'affiche pas sur téléphone : six lignes de
+           terminal y prenaient un écran entier. Elle cède la place à
+           .fiche-mobile, une ligne d'identité et des pastilles. */
+        .unit--hero {
+          display: none;
         }
 
-        .unit--hero .unit__barre {
-          overflow-wrap: anywhere;
+        .fiche-mobile {
+          display: block;
+          font-family: var(--mono);
+          text-align: center;
         }
 
-        .unit--hero .unit__sortie {
-          line-height: 1.55;
+        .fiche-mobile__ligne {
+          margin: 0 0 0.9rem;
+          font-size: 0.85rem;
+          color: var(--dim);
+          text-wrap: balance;
         }
 
-        /* Les espaces de calage du terminal de bureau cèdent la place à deux
-           colonnes. Une valeur qui n'a plus 25ch passe sous son étiquette. */
-        .hero__fiche .unit--hero .unit__sortie .ln {
-          padding: 0;
-          text-indent: 0;
-          white-space: normal;
+        .fiche-mobile__ligne b {
+          color: var(--text);
+          font-weight: 500;
         }
 
-        .unit--hero .ln + .ln {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: baseline;
-          column-gap: 1ch;
-          margin-top: 0.45em;
+        .fiche-mobile__tags {
+          justify-content: center;
         }
 
-        .unit--hero .ln + .ln > :first-child {
-          flex: 0 0 9ch;
-        }
-
-        .unit--hero .ln + .ln > :last-child {
-          flex: 1 1 25ch;
-          min-width: 0;
-        }
-
-        .unit__role,
-        .unit__segment {
-          display: inline-block;
-          max-width: 100%;
-        }
-
-        .unit__role {
-          padding-inline-start: 1ch;
+        .fiche-mobile__tags .fiche-mobile__statut {
+          border-color: var(--live);
+          color: var(--live);
         }
       }
 
       @media (max-width: 640px) {
-        /* Trois zones sur une ligne ne tiennent plus : l'année et l'organisme
-           forment un bandeau de métadonnées, l'intitulé passe dessous sur toute
-           la largeur. On sort de la sous-grille — les colonnes n'ont plus à
-           être communes puisqu'il n'y en a plus qu'une. `start` sur la dernière
-           piste évite que la pastille ne soit étirée jusqu'au bord droit. */
+        /* Trois zones sur une ligne ne tiennent plus. Chaque certif devient
+           une ligne : l'intitulé à gauche, l'année à droite sur sa première
+           ligne, et la pastille de l'organisme sous l'intitulé. On sort de la
+           sous-grille, les colonnes n'ont plus à être communes.
+
+           `text-wrap: balance` coupe un intitulé long en deux lignes de
+           longueur voisine (« Operations & Supply Chain, / Retail & Customer
+           Experience ») au lieu de laisser un mot seul sur la seconde.
+
+           Pas de filet en haut de la liste : le bandeau de l'étiquette le
+           fait déjà. */
         .certifs {
           grid-template-columns: 1fr;
+          border-top: 0;
         }
 
         .certif {
           grid-column: 1;
-          grid-template-columns: auto 1fr;
-          gap: 0.45rem 0.9rem;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: baseline;
+          gap: 0.45rem 1rem;
+          padding: 0.8rem 0;
         }
 
-        .certif__organisme {
-          justify-self: start;
+        .certif:first-child {
+          padding-top: 0.35rem;
         }
 
         .certif__intitule {
-          grid-column: 1 / -1;
+          grid-area: 1 / 1;
+          font-size: 0.98rem;
+          text-wrap: balance;
+        }
+
+        .certif__annee {
+          grid-area: 1 / 2;
+        }
+
+        /* `start` : la pastille garde la largeur de son texte. Un peu plus
+           petite que sur ordinateur, elle accompagne l'intitulé sans peser. */
+        .certif__organisme {
+          grid-area: 2 / 1;
+          justify-self: start;
+          padding: 0.1rem 0.45rem;
+          font-size: 0.66rem;
         }
       }
 

@@ -125,6 +125,27 @@ a {
   }
 }
 
+/* Téléphone : l'étiquette (« # stack », « # travaux », « # certifs ») devient
+   un bandeau de rubrique — nom en capitales grasses, sans le « # », sur un
+   épais filet rouge. Le contenu qui suit ne trace donc pas de filet en haut
+   (premières couches de stack, liste des certifs) : il doublerait celui-ci. */
+@media (max-width: 640px) {
+  .bloc__label {
+    padding-bottom: 0.55rem;
+    border-bottom: 2px solid var(--signal);
+    font-family: var(--display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .bloc__diese {
+    display: none;
+  }
+}
+
 /* ---------- Signature : le bloc unit ----------
    Utilisé par la page d'accueil et par l'en-tête des articles : c'est
    devenu une primitive partagée, d'où sa place ici plutôt que dans le

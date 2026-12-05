@@ -24,7 +24,7 @@ import { stack } from '../../data/site';
 {/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
     fond animé de l'accueil (src/lib/fond.ts). */}
 <section id="stack" class="bloc" data-fond-filet>
-  <p class="bloc__label" data-fond="texte"># stack</p>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> stack</p>
   <div class="bloc__corps">
     <ol class="pile" data-fond="bloc">
       {
@@ -139,10 +139,55 @@ import { stack } from '../../data/site';
     }
   }
 
+  /* ---------- Téléphone ----------
+     Vingt-huit pastilles encadrées dans un bloc encadré faisaient un
+     quadrillage chargé. Ici, plus de cadre autour de la pile ni des
+     pastilles : un fond à peine teinté de l'accent suffit à les détacher,
+     les couches sont numérotées et séparées par un simple filet.
+     L'étiquette « # stack » et son décompte : voir .bloc__label dans
+     global.css, commun aux trois sections. */
   @media (max-width: 640px) {
+    .pile {
+      counter-reset: couche;
+      border: 0;
+      background: none;
+    }
+
+    /* Filet entre deux couches seulement (règle .couche + .couche) : au-dessus
+       de la première, c'est le bandeau de l'étiquette qui sépare. */
+    .couche {
+      gap: 0.7rem;
+      padding: 1.1rem 0;
+      counter-increment: couche;
+    }
+
+    .couche:first-child {
+      padding-top: 0.35rem;
+    }
+
     .couche__nom {
+      font-size: 0.8rem;
+      letter-spacing: 0.06em;
       white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    .couche__nom::before {
+      content: counter(couche, decimal-leading-zero) '  ';
+      font-family: var(--mono);
+      font-weight: 400;
+      white-space: pre;
+      color: var(--dim);
+    }
+
+    .couche__outils {
+      gap: 0.35rem;
+    }
+
+    .couche__outil {
+      padding: 0.25rem 0.6rem;
+      border: 0;
+      background: color-mix(in srgb, var(--signal) 8%, var(--panel));
     }
   }
 

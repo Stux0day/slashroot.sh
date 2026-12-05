@@ -102,7 +102,7 @@ const NUAGE = 'il n’y a pas de nuage, juste l’ordinateur de quelqu’un d’
 /** « Chat Control » : la proposition européenne CSAR, qui prévoit le dépistage
  *  des messages privés côté client. Mélange d'avertissements système et de mots
  *  d'ordre — le registre du reste du flux. */
-const MESSAGES_CHAT_CONTROL = [
+export const MESSAGES_CHAT_CONTROL = [
   'CSAR 2022/0155: client-side scanning REQUESTED on every private message',
   'WARNING: your end-to-end encryption is read before it is encrypted',
   'detection order issued  ->  scope: all messages, all users, no suspicion',
@@ -122,8 +122,29 @@ const CHAT_CONTROL = [
   `${base64('stop scanning my messages')}  #StopChatControl`,
 ];
 
+/** Phrases du bruit écartées des pensées sur téléphone (le journal de bureau
+ *  les garde). « scanning everyone… » y figure déjà parmi les pensées Chat
+ *  Control, avec son hashtag. */
+const HORS_PENSEES = new Set([
+  'un miroir n’est pas une sauvegarde',
+  'scanning everyone is not targeting anyone',
+]);
+
+/** Phrases reformulées pour les pensées sur téléphone seulement. */
+const REFORMULEES: Record<string, string> = {
+  'quis custodiet ipsos custodes': 'who watches the watchmen',
+};
+
+/** Pensées propres au téléphone, absentes du journal de bureau.
+ *  Liberté de la presse : classement mondial RSF 2026, publié le 30 avril
+ *  2026 (rsf.org/fr/pays/france) — France 25e sur 180, score 76,68 sur 100.
+ *  À mettre à jour à chaque nouvelle édition. */
+const PENSEES_EN_PLUS = ['RSF press freedom index 2026: France 25/180, score 76.68/100'];
+
 /** Les phrases en clair du bruit, reprises comme pensées sur téléphone. */
-export const PENSEES_BRUIT = [...MESSAGES, NASTY, ...MESSAGES_CHAT_CONTROL];
+export const PENSEES_BRUIT = [...MESSAGES, NASTY, ...MESSAGES_CHAT_CONTROL, ...PENSEES_EN_PLUS]
+  .filter((phrase) => !HORS_PENSEES.has(phrase))
+  .map((phrase) => REFORMULEES[phrase] ?? phrase);
 
 /** Commandes tapées sous le flux, l'une après l'autre. */
 export const COMMANDES = [
