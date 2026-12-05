@@ -100,7 +100,10 @@ export const fondHero: 'disques' | 'aucun' = 'disques';
 export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'aucun' = 'aucun';
 
 /** Présentation de la section « expérience » de l'accueil. Mêmes données
- *  (`experiences`, plus bas) dans les deux cas :
+ *  (`experiences` et `enParallele`, plus bas) dans tous les cas :
+ *    'frise'         la toute première : une frise verticale, les cartes
+ *                    d'employeur alternées à gauche et à droite, la période
+ *                    en face (src/components/ExperienceFrise.astro) ;
  *    'git'           la carrière comme un `git log --graph` dans une fenêtre
  *                    de terminal, un commit par poste, repliée par défaut
  *                    (src/components/ExperienceGit.astro) ;
@@ -117,11 +120,18 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *                    en pointillés (src/components/ExperienceMetro.astro) ;
  *    'badges'        un badge d'accès d'entreprise par employeur, tamponné
  *                    ACTIF ou EXPIRÉ ; grille sur ordinateur, carrousel
- *                    sur téléphone (src/components/ExperienceBadges.astro) ;
+ *                    sous 1240 px (src/components/ExperienceBadges.astro) ;
  *    'departs'       un tableau des départs d'aéroport : un vol par poste,
  *                    EN VOL ou ARRIVÉ, horloge et lettres qui défilent à
  *                    l'arrivée à l'écran (src/components/ExperienceDeparts.astro). */
-export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' | 'badges' | 'departs' = 'badges';
+export const presentationExperience:
+  | 'frise'
+  | 'git'
+  | 'chronologie'
+  | 'tmux'
+  | 'metro'
+  | 'badges'
+  | 'departs' = 'frise';
 
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :

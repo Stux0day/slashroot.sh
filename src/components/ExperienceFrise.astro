@@ -1,0 +1,489 @@
+---
+// src/components/ExperienceFrise.astro
+//
+// Présentation 'frise' de la section « expérience » (presentationExperience,
+// src/data/site.ts), la toute première du site : une frise verticale, de
+// l'employeur le plus récent au plus ancien. Reprise de l'ancienne page CV
+// (frise centrale, cartes alternées à gauche et à droite, période en face,
+// flèche vers la frise), redessinée avec les couleurs et les polices du site.
+//
+// Les postes successifs chez un même employeur sont empilés dans une seule
+// carte (dix postes, six cartes). La période affichée va de l'année du
+// premier poste chez cet employeur à l'année où commence l'employeur suivant
+// (« aujourd'hui » pour l'actuel).
+//
+// Repliée par défaut : seuls les DEUX employeurs les plus récents sont
+// visibles, un bouton déplie le reste. Sans JavaScript, tout est déplié et le
+// bouton n'apparaît pas.
+//
+// Jusqu'à 1100 px, deux colonnes de cartes seraient trop étroites : la frise
+// passe à gauche et les cartes s'empilent à droite, période au-dessus.
+//
+// Les activités parallèles (enParallele) ont leur jalon juste après
+// l'employeur actuel : point blanc, carte au filet pointillé ; leur période
+// (« depuis 2022 ») tient lieu de date de poste.
+//
+// Les données sont dans src/data/site.ts (experiences), une entrée par poste.
+
+import { enParallele, experiences } from '../data/site';
+import { preparerParalleles, regrouperParEmployeur } from '../lib/experience';
+
+/** Employeurs visibles quand la frise est repliée (les activités
+ *  parallèles, à côté de l'actuel, restent visibles). */
+const VISIBLES_REPLIE = 2;
+
+type Jalon = {
+  entreprise: string;
+  note?: string;
+  periode: string;
+  postes: { poste: string; contrat?: string; debut: string }[];
+  actuel: boolean;
+  parallele: boolean;
+  pli: boolean;
+};
+
+const employeurs: Jalon[] = regrouperParEmployeur(experiences).map((e, i) => ({
+  entreprise: e.entreprise,
+  note: e.note,
+  periode: e.periode,
+  postes: e.postes,
+  actuel: e.actuel,
+  parallele: false,
+  pli: i >= VISIBLES_REPLIE,
+}));
+
+const paralleles: Jalon[] = preparerParalleles(enParallele).map((a) => ({
+  entreprise: a.organisme,
+  note: a.note,
+  periode: a.periode,
+  postes: [{ poste: a.role, debut: a.debut }],
+  actuel: false,
+  parallele: true,
+  pli: false,
+}));
+
+const jalons = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
+const caches = jalons.filter((j) => j.pli).length;
+---
+
+{/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
+    fond animé de l'accueil (src/lib/fond.ts). */}
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps parcours" data-visibles={VISIBLES_REPLIE}>
+    <ol class="frise" id="frise-experience" data-fond="bloc">
+      {
+        jalons.map((e, i) => (
+          <li
+            class:list={[
+              'jalon',
+              i % 2 ? 'jalon--droite' : 'jalon--gauche',
+              e.actuel && 'jalon--actuel',
+              e.parallele && 'jalon--parallele',
+            ]}
+            data-pli={e.pli ? '' : undefined}
+          >
+            <p class="jalon__date">{e.periode}</p>
+            <div class="jalon__carte">
+              <h3 class="jalon__entreprise">{e.entreprise}</h3>
+              {e.note && <p class="jalon__note">{e.note}</p>}
+              <ul class="postes">
+                {e.postes.map((p) => (
+                  <li class="poste">
+                    <span class="poste__intitule">{p.poste}</span>
+                    {p.contrat && <span class="poste__contrat">{p.contrat}</span>}
+                    {!e.parallele && <span class="poste__date">{p.debut}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+    {
+      caches > 0 && (
+        <button
+          class="parcours__bascule"
+          type="button"
+          aria-expanded="true"
+          aria-controls="frise-experience"
+          data-replier="Replier le parcours"
+          data-deplier={`Afficher tout le parcours (+${caches})`}
+          hidden
+        >
+          <span class="parcours__fleche" aria-hidden="true">▾</span>
+          <span class="parcours__libelle">Replier le parcours</span>
+        </button>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  /* ---------- Frise ----------
+     Un filet vertical au centre de la liste ; chaque employeur est une rangée
+     de trois colonnes : carte, frise, période (ou l'inverse une ligne sur
+     deux). Le point de chaque employeur se pose sur le filet. */
+  .frise {
+    --largeur-frise: 2.75rem;
+    --point: 0.75rem;
+    position: relative;
+    display: grid;
+    row-gap: 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .frise::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 50%;
+    width: 2px;
+    translate: -50% 0;
+    background: var(--rule);
+  }
+
+  /* Repliée : seuls les premiers employeurs restent (les autres portent
+     data-pli, voir VISIBLES_REPLIE en tête de fichier) ; le filet se
+     prolonge sous le dernier visible et s'efface, pour dire que la frise
+     continue. */
+  .frise.est-repliee > .jalon[data-pli] {
+    display: none;
+  }
+
+  .frise.est-repliee::before {
+    bottom: -1.5rem;
+    mask-image: linear-gradient(#000 calc(100% - 3rem), transparent);
+  }
+
+  .jalon {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--largeur-frise) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  /* Le point sur la frise : un anneau rouge, plein pour l'employeur actuel. */
+  .jalon::before {
+    content: '';
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: var(--point);
+    height: var(--point);
+    border: 2px solid var(--signal);
+    border-radius: 50%;
+    background: var(--void);
+    box-sizing: border-box;
+    z-index: 2;
+  }
+
+  .jalon--actuel::before {
+    background: var(--signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
+  }
+
+  /* Activité parallèle : point blanc et carte au filet pointillé. */
+  .jalon--parallele::before {
+    border-color: var(--text);
+  }
+
+  .jalon--parallele .jalon__carte {
+    border-style: dashed;
+  }
+
+  .jalon__carte {
+    position: relative;
+    width: min(100%, 26rem);
+    padding: 0.75rem 1rem 0.85rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+
+  /* La flèche vers la frise : deux triangles superposés, le premier à la
+     couleur du filet de la carte, le second à celle de son fond. */
+  .jalon__carte::before,
+  .jalon__carte::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    border: 9px solid transparent;
+  }
+
+  .jalon__date {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+  }
+
+  .jalon--actuel .jalon__date {
+    color: var(--signal);
+  }
+
+  /* Carte à gauche de la frise, période à droite. */
+  .jalon--gauche .jalon__carte {
+    grid-area: 1 / 1;
+    justify-self: end;
+  }
+
+  .jalon--gauche .jalon__date {
+    grid-area: 1 / 3;
+  }
+
+  .jalon--gauche .jalon__carte::before {
+    left: 100%;
+    border-left-color: var(--rule);
+  }
+
+  .jalon--gauche .jalon__carte::after {
+    left: calc(100% - 1px);
+    border-left-color: var(--panel);
+  }
+
+  /* Carte à droite de la frise, période à gauche. */
+  .jalon--droite .jalon__carte {
+    grid-area: 1 / 3;
+    justify-self: start;
+  }
+
+  .jalon--droite .jalon__date {
+    grid-area: 1 / 1;
+    text-align: right;
+  }
+
+  .jalon--droite .jalon__carte::before {
+    right: 100%;
+    border-right-color: var(--rule);
+  }
+
+  .jalon--droite .jalon__carte::after {
+    right: calc(100% - 1px);
+    border-right-color: var(--panel);
+  }
+
+  /* ---------- Contenu d'une carte ----------
+     L'employeur, puis ses postes empilés du plus récent au plus ancien,
+     séparés par un filet pointillé. */
+  .jalon__entreprise {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .jalon__note {
+    margin: 0.15rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+  }
+
+  /* Flèche décorative : texte de remplacement vide, elle n'est pas lue. */
+  .jalon__note::before {
+    content: '↳ ';
+    content: '↳ ' / '';
+  }
+
+  .postes {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .poste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.55rem;
+  }
+
+  .poste + .poste {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--rule);
+  }
+
+  .poste__intitule {
+    font-family: var(--display);
+    font-size: 0.98rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--text);
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .poste__contrat {
+    padding: 0.05rem 0.45rem;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text);
+  }
+
+  .jalon--actuel .poste:first-child .poste__contrat {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  /* La date suit le contrat sur la même ligne quand la place le permet,
+     sinon elle passe dessous d'elle-même. */
+  .poste__date {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--dim);
+  }
+
+  /* ---------- Bouton replier / déplier ----------
+     Centré sous la frise sur ordinateur, posé sur son filet ; aligné sur les
+     cartes sur téléphone. */
+  .parcours {
+    display: grid;
+  }
+
+  /* Au-delà de 1100 px (deux colonnes), la section a un rail à gauche pour « # expérience »
+     (--rail + l'écart de .bloc, global.css) : centrée dans sa colonne, la
+     frise tombait à droite du centre de l'écran. La même largeur réservée à
+     droite la ramène au milieu de la page. */
+  @media (min-width: 1101px) {
+    .parcours {
+      margin-inline-end: calc(var(--rail) + 2rem);
+    }
+  }
+
+  .parcours__bascule {
+    position: relative;
+    z-index: 2;
+    justify-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 1.6rem;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+
+  .parcours__bascule:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .parcours__fleche {
+    color: var(--signal);
+    transition: rotate 0.2s ease;
+  }
+
+  .parcours__bascule[aria-expanded='true'] .parcours__fleche {
+    rotate: 180deg;
+  }
+
+  @media (hover: hover) {
+    .parcours__bascule:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+  }
+
+  /* ---------- Une seule colonne ----------
+     La frise passe sur la gauche ; période au-dessus de la carte, flèche
+     vers la gauche pour toutes les cartes. */
+  @media (max-width: 1100px) {
+    .frise {
+      --largeur-frise: 1.75rem;
+      row-gap: 1rem;
+    }
+
+    .frise::before {
+      left: calc(var(--largeur-frise) / 2);
+    }
+
+    .jalon {
+      grid-template-columns: var(--largeur-frise) minmax(0, 1fr);
+      row-gap: 0.35rem;
+      align-items: start;
+    }
+
+    .jalon::before {
+      grid-area: 2 / 1;
+      align-self: center;
+    }
+
+    .jalon--gauche .jalon__date,
+    .jalon--droite .jalon__date {
+      grid-area: 1 / 2;
+      text-align: left;
+      padding-inline-start: 0.6rem;
+    }
+
+    .jalon--gauche .jalon__carte,
+    .jalon--droite .jalon__carte {
+      grid-area: 2 / 2;
+      justify-self: stretch;
+      width: auto;
+      margin-inline-start: 0.6rem;
+    }
+
+    .jalon--gauche .jalon__carte::before,
+    .jalon--droite .jalon__carte::before {
+      left: auto;
+      right: 100%;
+      border-left-color: transparent;
+      border-right-color: var(--rule);
+    }
+
+    .jalon--gauche .jalon__carte::after,
+    .jalon--droite .jalon__carte::after {
+      left: auto;
+      right: calc(100% - 1px);
+      border-left-color: transparent;
+      border-right-color: var(--panel);
+    }
+
+    .parcours__bascule {
+      justify-self: start;
+      margin-inline-start: calc(var(--largeur-frise, 1.75rem) + 0.6rem);
+    }
+  }
+</style>
+
+<script>
+  // Replier / déplier le parcours. Repliée au chargement : seuls les premiers
+  // employeurs (data-visibles) restent affichés, la règle CSS .est-repliee
+  // masque les autres. Sans JavaScript, la frise reste entière et le bouton
+  // garde son attribut hidden.
+  const parcours = document.querySelector<HTMLElement>('#experience .parcours');
+  const frise = parcours?.querySelector<HTMLElement>('.frise');
+  const bouton = parcours?.querySelector<HTMLButtonElement>('.parcours__bascule');
+
+  if (frise && bouton) {
+    const libelle = bouton.querySelector<HTMLElement>('.parcours__libelle');
+    const appliquer = (deplie: boolean) => {
+      frise.classList.toggle('est-repliee', !deplie);
+      bouton.setAttribute('aria-expanded', String(deplie));
+      if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
+    };
+
+    appliquer(false);
+    bouton.hidden = false;
+    bouton.addEventListener('click', () => {
+      const deplie = bouton.getAttribute('aria-expanded') !== 'true';
+      appliquer(deplie);
+      // En repliant depuis le bas d'une longue frise, la page raccourcit d'un
+      // coup : on ramène le bouton à l'écran pour ne pas perdre le lecteur.
+      if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
+    });
+  }
+</script>
