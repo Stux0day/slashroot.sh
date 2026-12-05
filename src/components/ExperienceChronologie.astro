@@ -1,0 +1,354 @@
+---
+// src/components/ExperienceChronologie.astro
+//
+// Présentation 'chronologie' de la section « expérience »
+// (presentationExperience, src/data/site.ts) :
+//   - une barre de temps, de l'année de la première expérience à aujourd'hui,
+//     avec un segment par employeur à l'échelle de sa durée ; on voit d'un
+//     coup d'œil où le temps a été passé ;
+//   - dessous, une fiche par employeur : période, nom, postes.
+// La barre est un résumé visuel (aria-hidden) : toute l'information est
+// dans les fiches.
+//
+// La fin d'un employeur est le début du suivant : une approximation, les
+// données ne donnant que des dates de début de poste.
+
+import { experiences } from '../data/site';
+import { dateCourte, regrouperParEmployeur } from '../lib/experience';
+
+const employeurs = regrouperParEmployeur(experiences);
+const origine = Math.floor(Math.min(...employeurs.map((e) => e.debut)));
+const terme = Math.max(...employeurs.map((e) => e.fin));
+const etendue = terme - origine;
+const pct = (annee: number) => `${(((annee - origine) / etendue) * 100).toFixed(3)}%`;
+
+// Un repère toutes les deux années, à partir de la première année paire ;
+// pas trop près de la fin, où « auj. » prend la place (sur téléphone, un
+// repère à moins d'un an et demi de la fin le chevauchait).
+const reperes: number[] = [];
+for (let a = origine + (origine % 2); a <= terme - 1.5; a += 2) reperes.push(a);
+
+/** Employeurs visibles quand la liste est repliée. */
+const VISIBLES_REPLIE = 2;
+
+const segments = employeurs.map((e) => ({
+  ...e,
+  gauche: pct(e.debut),
+  largeur: `${(((e.fin - e.debut) / etendue) * 100).toFixed(3)}%`,
+  // Sous ~8 % de la barre, le nom ne tient plus dans le segment.
+  etroit: (e.fin - e.debut) / etendue < 0.08,
+  stage: e.postes.every((p) => p.contrat === 'Stage'),
+}));
+---
+
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps chrono">
+    <div class="chrono__frise" aria-hidden="true" data-fond="bloc">
+      <div class="chrono__piste">
+        {
+          segments.map((s) => (
+            <span
+              class:list={['chrono__segment', s.actuel && 'chrono__segment--actuel', s.stage && 'chrono__segment--stage']}
+              style={`left: ${s.gauche}; width: ${s.largeur}`}
+              title={`${s.entreprise} · ${s.periode}`}
+            >
+              {!s.etroit && <span class="chrono__nom">{s.entreprise}</span>}
+            </span>
+          ))
+        }
+      </div>
+      <div class="chrono__axe">
+        {reperes.map((a) => (
+          <span class="chrono__repere" style={`left: ${pct(a)}`}>{a}</span>
+        ))}
+        <span class="chrono__repere chrono__repere--fin">auj.</span>
+      </div>
+    </div>
+
+    <ol class="chrono__fiches" id="fiches-experience" data-fond="bloc">
+      {
+        segments.map((s, i) => (
+          <li
+            class:list={['fiche', s.actuel && 'fiche--actuel', s.stage && 'fiche--stage']}
+            data-pli={i >= VISIBLES_REPLIE ? '' : undefined}
+          >
+            <p class="fiche__periode">{s.periode}</p>
+            <h3 class="fiche__entreprise">{s.entreprise}</h3>
+            {s.note && <p class="fiche__note">{s.note}</p>}
+            <ul class="fiche__postes">
+              {s.postes.map((p) => (
+                <li class="fiche__poste">
+                  <span class="fiche__intitule">{p.poste}</span>
+                  <span class="fiche__contrat">{p.contrat}</span>
+                  <span class="fiche__date">{dateCourte(p.debut)}</span>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+    {
+      segments.length > VISIBLES_REPLIE && (
+        <button
+          class="chrono__bascule"
+          type="button"
+          aria-expanded="true"
+          aria-controls="fiches-experience"
+          data-replier="Replier le parcours"
+          data-deplier={`Afficher tout le parcours (+${segments.length - VISIBLES_REPLIE})`}
+          hidden
+        >
+          <span class="chrono__fleche" aria-hidden="true">▾</span>
+          <span class="chrono__libelle">Replier le parcours</span>
+        </button>
+      )
+    }
+  </div>
+</section>
+
+<style>
+  /* ---------- Barre de temps ---------- */
+  .chrono__frise {
+    position: relative;
+    padding-bottom: 1.5rem;
+  }
+
+  .chrono__piste {
+    position: relative;
+    height: 2.4rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+
+  /* Un segment par employeur. L'actuel en accent ; les stages hachurés,
+     pour dire qu'ils n'occupent pas toute la période. */
+  .chrono__segment {
+    position: absolute;
+    top: 0.4rem;
+    bottom: 0.4rem;
+    overflow: hidden;
+    border-left: 2px solid var(--dim);
+    background: color-mix(in srgb, var(--text) 13%, var(--panel));
+  }
+
+  .chrono__segment + .chrono__segment {
+    margin-left: 0;
+  }
+
+  .chrono__segment--stage {
+    border-left-color: var(--rule);
+    background: repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--text) 10%, var(--panel)) 0 3px,
+      transparent 3px 6px
+    );
+  }
+
+  .chrono__segment--actuel {
+    border-left-color: var(--signal);
+    background: color-mix(in srgb, var(--signal) 40%, var(--panel));
+  }
+
+  .chrono__nom {
+    position: absolute;
+    left: 0.45rem;
+    top: 50%;
+    translate: 0 -50%;
+    max-width: calc(100% - 0.6rem);
+    overflow: hidden;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--text);
+  }
+
+  .chrono__axe {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.2rem;
+  }
+
+  .chrono__repere {
+    position: absolute;
+    translate: -50% 0;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+  }
+
+  /* Le premier repère est au bord gauche : aligné sur lui, et non centré,
+     pour ne pas déborder de la barre. */
+  .chrono__repere:first-child {
+    translate: none;
+  }
+
+  .chrono__repere--fin {
+    right: 0;
+    translate: none;
+    color: var(--signal);
+  }
+
+  /* ---------- Fiches ---------- */
+  .chrono__fiches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    gap: 0 1.75rem;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fiche {
+    padding: 0.8rem 0 0.9rem 0.85rem;
+    border-top: 1px solid var(--rule);
+    border-left: 2px solid var(--dim);
+  }
+
+  .fiche--stage {
+    border-left-color: var(--rule);
+  }
+
+  .fiche--actuel {
+    border-left-color: var(--signal);
+  }
+
+  .fiche__periode {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--dim);
+  }
+
+  .fiche--actuel .fiche__periode {
+    color: var(--signal);
+  }
+
+  .fiche__entreprise {
+    margin: 0.1rem 0 0;
+    font-family: var(--display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .fiche__note {
+    margin: 0.1rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+  }
+
+  .fiche__postes {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.45rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fiche__poste {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.5rem;
+  }
+
+  .fiche__intitule {
+    flex-basis: 100%;
+    font-family: var(--display);
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .fiche__contrat {
+    padding: 0 0.4rem;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    line-height: 1.6;
+    color: var(--dim);
+  }
+
+  .fiche--actuel .fiche__poste:first-child .fiche__contrat {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  .fiche__date {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--dim);
+  }
+
+  /* ---------- Repli ----------
+     Seules les fiches des premiers employeurs restent ; la barre de temps,
+     elle, montre toujours tout le parcours. */
+  .chrono__fiches.est-repliee [data-pli] {
+    display: none;
+  }
+
+  .chrono__bascule {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 1rem;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+
+  .chrono__fleche {
+    color: var(--signal);
+    transition: rotate 0.2s ease;
+  }
+
+  .chrono__bascule[aria-expanded='true'] .chrono__fleche {
+    rotate: 180deg;
+  }
+
+  @media (hover: hover) {
+    .chrono__bascule:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+  }
+</style>
+
+<script>
+  // Replier / déplier les fiches. Repliées au chargement ; sans JavaScript,
+  // tout reste affiché et le bouton garde son attribut hidden.
+  const fiches = document.querySelector<HTMLElement>('#experience .chrono__fiches');
+  const bouton = document.querySelector<HTMLButtonElement>('#experience .chrono__bascule');
+
+  if (fiches && bouton) {
+    const libelle = bouton.querySelector<HTMLElement>('.chrono__libelle');
+    const appliquer = (deplie: boolean) => {
+      fiches.classList.toggle('est-repliee', !deplie);
+      bouton.setAttribute('aria-expanded', String(deplie));
+      if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
+    };
+
+    appliquer(false);
+    bouton.hidden = false;
+    bouton.addEventListener('click', () => {
+      const deplie = bouton.getAttribute('aria-expanded') !== 'true';
+      appliquer(deplie);
+      if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
+    });
+  }
+</script>

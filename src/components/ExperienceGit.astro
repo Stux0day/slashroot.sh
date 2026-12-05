@@ -1,0 +1,324 @@
+---
+// src/components/ExperienceGit.astro
+//
+// Présentation 'git' de la section « expérience » (presentationExperience,
+// src/data/site.ts), comme la sortie de
+// `git log --graph --oneline` dans une fenêtre de terminal : un commit par
+// poste, du plus récent au plus ancien ; l'employeur en étiquette de branche
+// sur le premier commit de chaque employeur ; HEAD sur le poste actuel.
+//
+// Repliée par défaut : seuls les postes des DEUX employeurs les plus récents
+// sont visibles, un bouton en bas de la fenêtre affiche le reste. Sans
+// JavaScript, tout est affiché et le bouton n'apparaît pas.
+//
+// Les données sont dans src/data/site.ts (experiences), une entrée par poste.
+
+import { experiences } from '../data/site';
+import { dateCourte } from '../lib/experience';
+
+/** Employeurs visibles quand l'historique est replié. */
+const VISIBLES_REPLIE = 2;
+
+// Un commit par poste ; rang de l'employeur (0 = actuel) pour le repli, et
+// étiquette sur le premier commit de chaque employeur.
+let rang = -1;
+const commits = experiences.map((e, i) => {
+  const nouveau = i === 0 || experiences[i - 1].entreprise !== e.entreprise;
+  if (nouveau) rang += 1;
+  return { ...e, date: dateCourte(e.debut), rang, etiquette: nouveau, tete: i === 0, nouveau };
+});
+const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
+---
+
+{/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
+    fond animé de l'accueil (src/lib/fond.ts). */}
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps">
+    <div class="journal" data-fond="bloc">
+      <p class="journal__barre"><span class="journal__invite">$</span> git log --graph --oneline carrière</p>
+      <ol class="journal__liste" id="journal-experience">
+        {
+          commits.map((c) => (
+            <li
+              class:list={['commit', c.tete && 'commit--tete', c.nouveau && c.rang > 0 && 'commit--branche']}
+              data-pli={c.rang >= VISIBLES_REPLIE ? '' : undefined}
+            >
+              <span class="commit__graphe" aria-hidden="true">*</span>
+              {c.etiquette && (
+                <span class="commit__ref">
+                  ({c.tete && <span class="commit__head">HEAD → </span>}
+                  <span class="commit__branche">{c.entreprise}</span>)
+                </span>
+              )}
+              <span class="commit__message">{c.poste}</span>
+              <span class="commit__meta">
+                <span class="commit__contrat">{c.contrat}</span>
+                <span class="commit__date">{c.date}</span>
+              </span>
+              {c.etiquette && c.note && <span class="commit__note">{c.note}</span>}
+            </li>
+          ))
+        }
+      </ol>
+      {
+        caches > 0 && (
+          <button
+            class="journal__bascule"
+            type="button"
+            aria-expanded="true"
+            aria-controls="journal-experience"
+            data-replier="replier l’historique"
+            data-deplier={`afficher tout l’historique (+${caches} postes)`}
+            hidden
+          >
+            <span class="journal__fleche" aria-hidden="true">▾</span>
+            <span class="journal__libelle">replier l’historique</span>
+          </button>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---------- Fenêtre ----------
+     Même habit que la fiche systemctl du hero : panneau, filet, barre de
+     commande en tête. */
+  .journal {
+    max-width: 60rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    font-family: var(--mono);
+  }
+
+  .journal__barre {
+    margin: 0;
+    padding: 0.65rem 1.1rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.8rem;
+    color: var(--dim);
+  }
+
+  .journal__invite {
+    color: var(--signal);
+  }
+
+  .journal__liste {
+    margin: 0;
+    padding: 0.85rem 1.1rem 0.9rem;
+    list-style: none;
+  }
+
+  /* ---------- Un commit ----------
+     Graphe, date, étiquette, message, contrat : cinq colonnes alignées d'une
+     ligne à l'autre, comme la sortie de git. Le trait du graphe court d'un
+     commit à l'autre ; chaque nouvel employeur ouvre un petit écart. */
+  .commit {
+    --colonne-graphe: 1.4rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--colonne-graphe) 5.5rem 16rem minmax(0, 1fr) auto;
+    grid-template-areas: 'graphe date ref message contrat';
+    column-gap: 0.8rem;
+    align-items: baseline;
+    padding-block: 0.22rem;
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .commit--branche {
+    margin-top: 0.7rem;
+  }
+
+  /* Le trait du graphe : de la ligne précédente jusqu'à l'étoile. */
+  .commit + .commit::before {
+    content: '';
+    position: absolute;
+    left: calc(var(--colonne-graphe) / 2 - 0.5px);
+    bottom: calc(100% - 0.95rem);
+    height: calc(100% + 0.2rem);
+    width: 1px;
+    background: color-mix(in srgb, var(--signal) 55%, transparent);
+  }
+
+  .commit--branche + .commit::before,
+  .commit + .commit--branche::before {
+    height: calc(100% + 0.9rem);
+  }
+
+  /* Contrat et date : groupés pour le téléphone (une seule ligne), mais
+     transparents pour la grille sur ordinateur, où chacun a sa colonne. */
+  .commit__meta {
+    display: contents;
+  }
+
+  .commit__graphe {
+    grid-area: graphe;
+    position: relative;
+    z-index: 1;
+    justify-self: center;
+    padding-inline: 0.15em;
+    background: var(--panel);
+    color: var(--signal);
+    font-weight: 700;
+  }
+
+  .commit__date {
+    grid-area: date;
+    color: var(--dim);
+  }
+
+  .commit__ref {
+    grid-area: ref;
+    color: var(--live);
+  }
+
+  .commit__head {
+    color: var(--signal);
+    font-weight: 700;
+  }
+
+  .commit__message {
+    grid-area: message;
+    color: var(--text);
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .commit__contrat {
+    grid-area: contrat;
+    padding: 0 0.45rem;
+    border: 1px solid var(--rule);
+    font-size: 0.68rem;
+    line-height: 1.6;
+    color: var(--dim);
+  }
+
+  .commit--tete .commit__contrat {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  /* Le corps du commit : une ligne en retrait sous le message. */
+  .commit__note {
+    grid-column: message / -1;
+    font-size: 0.72rem;
+    color: var(--dim);
+  }
+
+  /* Flèche décorative : texte de remplacement vide, elle n'est pas lue. */
+  .commit__note::before {
+    content: '↳ ';
+    content: '↳ ' / '';
+  }
+
+  /* ---------- Repli ----------
+     Les commits des employeurs plus anciens portent data-pli. */
+  .journal.est-replie [data-pli] {
+    display: none;
+  }
+
+  .journal__bascule {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    width: 100%;
+    padding: 0.6rem 1.1rem;
+    border: 0;
+    border-top: 1px dashed var(--rule);
+    background: none;
+    color: var(--dim);
+    font: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .journal__fleche {
+    color: var(--signal);
+    transition: rotate 0.2s ease;
+  }
+
+  .journal__bascule[aria-expanded='true'] .journal__fleche {
+    rotate: 180deg;
+  }
+
+  .journal__bascule:focus-visible {
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .journal__bascule:hover {
+      color: var(--signal);
+    }
+  }
+
+  /* ---------- Une seule colonne ----------
+     Sous 1240 px, les cinq colonnes ne tiennent plus (le plus long intitulé
+     passe sur deux lignes en dessous) : étiquette, message, puis contrat et date
+     sur une même ligne, le graphe à gauche sur toute la hauteur. */
+  @media (max-width: 1240px) {
+    .commit {
+      grid-template-columns: var(--colonne-graphe) minmax(0, 1fr);
+      grid-template-areas:
+        'graphe ref'
+        'graphe message'
+        'graphe meta';
+      row-gap: 0.1rem;
+      padding-block: 0.35rem;
+    }
+
+    .commit__graphe {
+      align-self: start;
+    }
+
+    .commit:not(:has(.commit__ref)) {
+      grid-template-areas:
+        'graphe message'
+        'graphe meta';
+    }
+
+    .commit__meta {
+      grid-area: meta;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+
+    .commit__note {
+      grid-column: 2;
+    }
+
+    .commit + .commit::before {
+      bottom: calc(100% - 0.85rem);
+    }
+  }
+</style>
+
+<script>
+  // Replier / déplier l'historique. Replié au chargement : les commits des
+  // employeurs anciens (data-pli) sont masqués par .est-replie. Sans
+  // JavaScript, tout reste affiché et le bouton garde son attribut hidden.
+  const journal = document.querySelector<HTMLElement>('#experience .journal');
+  const bouton = journal?.querySelector<HTMLButtonElement>('.journal__bascule');
+
+  if (journal && bouton) {
+    const libelle = bouton.querySelector<HTMLElement>('.journal__libelle');
+    const appliquer = (deplie: boolean) => {
+      journal.classList.toggle('est-replie', !deplie);
+      bouton.setAttribute('aria-expanded', String(deplie));
+      if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
+    };
+
+    appliquer(false);
+    bouton.hidden = false;
+    bouton.addEventListener('click', () => {
+      const deplie = bouton.getAttribute('aria-expanded') !== 'true';
+      appliquer(deplie);
+      // En repliant depuis le bas, la page raccourcit d'un coup : on ramène
+      // le bouton à l'écran pour ne pas perdre le lecteur.
+      if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
+    });
+  }
+</script>

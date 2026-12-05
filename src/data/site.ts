@@ -99,6 +99,21 @@ export const fondHero: 'disques' | 'aucun' = 'disques';
  *  aussi sur le panneau. Les panneaux vivent dans src/components/panneaux/. */
 export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'aucun' = 'aucun';
 
+/** Présentation de la section « expérience » de l'accueil. Mêmes données
+ *  (`experiences`, plus bas) dans les deux cas :
+ *    'git'           la carrière comme un `git log --graph` dans une fenêtre
+ *                    de terminal, un commit par poste, repliée par défaut
+ *                    (src/components/ExperienceGit.astro) ;
+ *    'chronologie'   une barre de temps de la première expérience à
+ *                    aujourd'hui, un segment par employeur à l'échelle de sa
+ *                    durée, et le détail des postes en dessous
+ *                    (src/components/ExperienceChronologie.astro) ;
+ *    'tmux'          une fenêtre de terminal avec la barre d'état de tmux :
+ *                    un onglet par employeur (0:magellan*, 1:worldline…),
+ *                    le détail de l'onglet choisi au-dessus
+ *                    (src/components/ExperienceTmux.astro). */
+export const presentationExperience: 'git' | 'chronologie' | 'tmux' = 'git';
+
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :
  *  n'écrire ici que le texte. Il s'affiche sur deux lignes, coupé à l'espace
