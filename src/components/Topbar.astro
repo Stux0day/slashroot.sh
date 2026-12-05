@@ -254,15 +254,15 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   <nav class="topbar__nav" aria-label="Sections du site">
     {sections.map((section) => <a href={`/#${section}`}>{section}</a>)}
     {/* Bascule entre les deux palettes sombres : « nuit » (par défaut) et
-        « anthracite ». Bouton à deux états : aria-pressed dit au lecteur d'écran
-        si anthracite est actif, l'aria-label nomme ce qu'il active. */}
+        « béton ». Bouton à deux états : aria-pressed dit au lecteur d'écran
+        si béton est actif, l'aria-label nomme ce qu'il active. */}
     <button
       id="bascule-palette"
       class="bascule"
       type="button"
       aria-pressed="false"
-      aria-label="Palette gris anthracite"
-      title="Changer de palette : nuit / anthracite"
+      aria-label="Thème clair béton"
+      title="Changer de thème : nuit / béton"
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
@@ -596,9 +596,9 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     list-style: none;
   }
 
-  /* ---------- Bascule de palette (nuit / anthracite) ----------
+  /* ---------- Bascule de palette (nuit / béton) ----------
      Un disque à moitié plein, dessiné en SVG (aucune police n'est requise),
-     qui fait un demi-tour quand anthracite est actif. La boîte reste à 1em de
+     qui fait un demi-tour quand béton est actif. La boîte reste à 1em de
      haut pour ne pas épaissir le bandeau ; le calque ::after élargit la zone
      sensible à ~44 px sans rien déplacer. */
   .bascule {
@@ -756,19 +756,19 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 </style>
 
 <script>
-  // Bascule nuit / anthracite. La palette est posée sur <html data-theme> (lue au
+  // Bascule nuit / béton. La palette est posée sur <html data-theme> (lue au
   // chargement par ThemeScript.astro) et mémorisée dans localStorage.
   const bascule = document.getElementById('bascule-palette');
   const synchroniser = () =>
-    bascule?.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'anthracite'));
+    bascule?.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'beton'));
   synchroniser();
   bascule?.addEventListener('click', () => {
-    const anthracite = document.documentElement.dataset.theme !== 'anthracite';
-    if (anthracite) document.documentElement.dataset.theme = 'anthracite';
+    const beton = document.documentElement.dataset.theme !== 'beton';
+    if (beton) document.documentElement.dataset.theme = 'beton';
     else delete document.documentElement.dataset.theme;
     synchroniser();
     try {
-      if (anthracite) localStorage.setItem('palette', 'anthracite');
+      if (beton) localStorage.setItem('palette', 'beton');
       else localStorage.removeItem('palette');
     } catch {
       /* stockage indisponible : le choix vaut pour la page en cours */

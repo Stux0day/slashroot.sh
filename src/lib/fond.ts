@@ -60,6 +60,8 @@ export interface Scene {
    *  de haut en bas. */
   filets: number[];
   couleurs: Record<Teinte, string>;
+  /** Vrai sur la page claire (thème béton) : le blanc y disparaîtrait. */
+  clair: boolean;
   /** Partie de la page visible à l'écran, sous la barre collante. */
   ecran(): { haut: number; bas: number };
   /** Vrai si le carré de demi-côté `rayon` centré en (x, y) est dans la
@@ -104,6 +106,7 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
     obstacles: [],
     filets: [],
     couleurs: { '--signal': '', '--text': '', '--void': '' },
+    clair: false,
     ecran: () => ({
       haut: window.scrollY + (topbar?.offsetHeight ?? 0),
       bas: window.scrollY + scene.hauteur,
@@ -124,8 +127,9 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
     for (const nom of Object.keys(scene.couleurs) as Teinte[]) {
       scene.couleurs[nom] = style.getPropertyValue(nom).trim();
     }
+    scene.clair = getComputedStyle(document.documentElement).colorScheme.includes('light');
   };
-  // Bascule nuit / anthracite (Topbar.astro) : nouvelles couleurs dès l'image suivante.
+  // Bascule nuit / béton (Topbar.astro) : nouvelles couleurs dès l'image suivante.
   new MutationObserver(lireCouleurs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /** Dimensionne le canevas sur la page. Ne réalloue que si la taille

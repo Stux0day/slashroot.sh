@@ -26,9 +26,13 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 
 ## Couleurs
 
-- Deux palettes, toutes deux sombres, dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir)
-  et « anthracite » (`:root[data-theme='anthracite']`, gris neutre foncé, rouge éclairci). Pas de thème clair
-  (l'ancien a été supprimé à la demande : ne pas le réintroduire).
+- Deux thèmes dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir) et « béton »
+  (`:root[data-theme='beton']`, page gris clair). En béton, les éléments-terminaux listés dans `:is(.topbar, .unit,
+  .bruit, .pied, .fiche-mobile__statut, .arene)` redéfinissent les variables de nuit et restent noirs. L'ancien thème
+  clair crème a été supprimé à la demande : ne pas le réintroduire.
+- Canevas : l'arène lit ses couleurs sur son propre élément (donc nuit, même en béton), mais ses textes prennent
+  l'encre de la page ; le fond animé du téléphone (`fond.ts`, `scene.clair`) remplace son blanc par le néon sur page
+  claire.
 - Le bouton de la barre du haut (`Topbar.astro`, `#bascule-palette`) bascule entre les deux et mémorise le choix
   (`localStorage` clé `palette`) ; `ThemeScript.astro` le réapplique avant l'affichage. Le système (prefers-color-scheme)
   n'est jamais lu : nuit reste le défaut.

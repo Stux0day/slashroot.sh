@@ -659,11 +659,20 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
       dessinerHorizon(g, p.couleurs, largeur, horizon, hauteurDecor);
     };
 
+    // Couleurs lues sur le canevas et non sur la page : en thème béton, l'arène
+    // fait partie des « terminaux » (global.css) et garde les couleurs de nuit,
+    // silhouettes sombres et néons sur la page claire.
+    // Les textes (journal, annonces) flottent en revanche sur la page elle-même :
+    // leur encre neutre suit le thème de la page ; l'accent reste celui de l'arène.
+    let encrePage = '';
+    const encreTexte = (teinte: string) => (teinte === '--text' ? encrePage : p.couleurs[teinte]);
+
     const lireCouleurs = () => {
-      const style = getComputedStyle(document.documentElement);
+      const style = getComputedStyle(ctx.canvas);
       for (const nom of ['--text', '--signal', '--void', '--panel', '--rule', '--dim', '--live']) {
         p.couleurs[nom] = style.getPropertyValue(nom).trim();
       }
+      encrePage = getComputedStyle(document.documentElement).getPropertyValue('--text').trim();
       police = style.getPropertyValue('--mono').trim() || 'monospace';
       dessinerGrille();
     };
@@ -1623,7 +1632,7 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
         const u = m.age / VIE_MESSAGE;
         const demi = ctx.measureText(m.texte).width / 2;
         const x = Math.min(largeur - demi - 6, Math.max(demi + 6, m.x));
-        ctx.fillStyle = p.couleurs[m.teinte];
+        ctx.fillStyle = encreTexte(m.teinte);
         ctx.globalAlpha = u < 0.6 ? 1 : (1 - u) / 0.4;
         ctx.fillText(m.texte, x, m.y - 28 * (1 - (1 - u) ** 2));
       }
@@ -1651,7 +1660,7 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
         if (reste <= 0) break;
         const ecrit = texte.slice(0, reste);
         reste -= texte.length;
-        ctx.fillStyle = p.couleurs[teinte];
+        ctx.fillStyle = encreTexte(teinte);
         ctx.fillText(ecrit, x, y);
         x += ctx.measureText(ecrit).width;
       }
@@ -1904,7 +1913,7 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     };
 
     lireCouleurs();
-    // Bascule nuit / anthracite : relire les couleurs et redessiner l'image fixe.
+    // Bascule nuit / béton : relire les couleurs et redessiner l'image fixe.
     new MutationObserver(() => {
       lireCouleurs();
       if (ordinateur.matches && largeur) dessiner(true);

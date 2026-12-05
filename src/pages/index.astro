@@ -329,6 +329,14 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         color: #fff;
       }
 
+      /* Sur la page claire, le blanc disparaîtrait : le mot passe en
+         surlignage, comme une sélection dans un terminal. */
+      :root[data-theme='beton'] .banniere__nom {
+        padding-inline: 0.15em;
+        background: var(--text);
+        color: var(--void);
+      }
+
       /* Le titre sur deux lignes, comme une affiche : sur une seule, il
          laissait la colonne de gauche presque vide à côté de la fenêtre de
          terminal. Taille calée sur la ligne la plus longue (--nb-car-max) :

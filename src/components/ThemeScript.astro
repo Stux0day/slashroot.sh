@@ -6,13 +6,13 @@
 //
 // « nuit » est la palette par défaut, quel que soit le réglage clair/sombre
 // du système : on ne lit pas prefers-color-scheme. Seul un choix explicite,
-// fait avec le bouton de la barre du haut, passe en « anthracite ».
+// fait avec le bouton de la barre du haut, passe en « béton ».
 ---
 
 <script is:inline>
   (() => {
     try {
-      if (localStorage.getItem('palette') === 'anthracite') document.documentElement.dataset.theme = 'anthracite';
+      if (localStorage.getItem('palette') === 'beton') document.documentElement.dataset.theme = 'beton';
     } catch {
       /* stockage indisponible : palette par défaut */
     }
