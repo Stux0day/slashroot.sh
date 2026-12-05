@@ -28,11 +28,13 @@ import {
   certifs,
   dispositionHero,
   effetTitre,
+  experiences,
   fondHero,
   formations,
   identite,
   travaux,
 } from '../data/site';
+import { lireDate } from '../lib/experience';
 
 // Couleurs, reset et boutons : source unique.
 import '../styles/global.css';
@@ -85,6 +87,28 @@ const nbCarLigneMax = Math.max(...lignesTitre.map((l) => l.nbCar));
 
 // Domaines : ligne « Tasks » de la fiche systemctl, pastilles sur téléphone.
 const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
+
+// --- About : les repères en tête de section ------------------------------
+// Tout est tiré des données (experiences, formations, certifs) : rien à
+// tenir à jour ici. Le nombre d'années se recalcule à chaque build.
+const posteActuel = experiences[0];
+const anneeDebut = lireDate(experiences.at(-1)!.debut).annee;
+const anneesIT = new Date().getFullYear() - anneeDebut;
+const diplome = formations[0];
+const niveauDiplome = diplome?.detail?.match(/Bac \+ \d+/)?.[0] ?? diplome?.diplome;
+// Organismes des certifs, du plus représenté au moins représenté.
+const parOrganisme = certifs.reduce((acc, c) => acc.set(c.organisme, (acc.get(c.organisme) ?? 0) + 1), new Map<string, number>());
+const organismes = [...parOrganisme.entries()].sort((a, b) => b[1] - a[1]).map(([o]) => o);
+const reperes = [
+  { libelle: 'aujourd’hui', valeur: posteActuel.poste, detail: posteActuel.entreprise, long: true },
+  { libelle: 'dans l’IT depuis', valeur: String(anneeDebut), detail: `${anneesIT} ans, stages et alternances compris` },
+  ...(diplome
+    ? [{ libelle: 'diplôme', valeur: niveauDiplome ?? '', detail: `${diplome.etablissement} · ${diplome.annees.slice(-4)}` }]
+    : []),
+  ...(certifs.length
+    ? [{ libelle: 'certifications', valeur: String(certifs.length), detail: organismes.join(' · ') }]
+    : []),
+];
 ---
 
 <!doctype html>
@@ -233,24 +257,37 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
 
       </section>
 
-      {/* PARCOURS : expérience, formations et certifs. Sur grand écran, une
-          seule section « # parcours » : l'expérience à gauche, formations et
-          certifs l'une sous l'autre à droite, chacune sous son petit titre.
-          En dessous de 1400 px, le conteneur s'efface (display: contents) et
-          les trois redeviennent des sections ordinaires, l'une après l'autre.
-          L'ancre #parcours, visée par la barre du haut, est un repère vide
-          posé en tête : le conteneur, effacé, ne pourrait pas servir de
-          cible. data-fond-filet : le conteneur fait un seul palier pour le
-          duel du haut de page quand il est affiché (ArenaHero.astro). */}
-      <div class="groupe-parcours" data-fond-filet>
-        <span id="parcours" class="groupe-parcours__ancre" aria-hidden="true"></span>
-        <p class="bloc__label groupe-parcours__label" data-fond="texte">
-          <span class="bloc__diese">#</span> parcours
-        </p>
+      {/* ABOUT : quatre repères, puis expérience, formations et certifs.
+          - À partir de 1400 px, une seule section « # about » : les repères en
+            bande sur toute la largeur, puis l'expérience à gauche, formations
+            et certifs l'une sous l'autre à droite, chacune sous son petit
+            titre. L'en-tête (.about__tete) s'efface (display: contents) : son
+            étiquette et ses repères se rangent dans la grille de .about.
+          - En dessous, c'est .about qui s'efface : l'en-tête devient une
+            section ordinaire « # about » (les repères seuls), suivie des trois
+            autres, l'une après l'autre.
+          L'ancre #about est un repère vide en position absolue, en tête de
+          celui des deux qui est affiché. data-fond-filet : chaque boîte
+          affichée fait un palier pour le duel du haut de page
+          (ArenaHero.astro). */}
+      <div class="about" data-fond-filet>
+        <div class="about__tete bloc" data-fond-filet>
+          <span id="about" class="about__ancre" aria-hidden="true"></span>
+          <p class="bloc__label about__label" data-fond="texte"><span class="bloc__diese">#</span> about</p>
+          <ul class="bloc__corps reperes" data-fond="bloc">
+            {reperes.map((r) => (
+              <li class:list={['repere', r.long && 'repere--long']}>
+                <span class="repere__libelle">{r.libelle}</span>
+                <span class="repere__valeur">{r.valeur}</span>
+                <span class="repere__detail">{r.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <Experience />
 
-        <div class="groupe-parcours__cote">
+        <div class="about__cote">
           {/* FORMATIONS : même présentation que les certifs (années,
               établissement en pastille, diplôme), plus une ligne de détail
               sous le diplôme. Données : src/data/site.ts. */}
@@ -704,13 +741,13 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
 
         /* La séparation visée par une ancre reste sous la barre collante. */
         .hero--arene ~ .bloc,
-        .hero--arene ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
+        .hero--arene ~ .about :is(.bloc, .about__ancre) {
           scroll-margin-block-start: min(10.5rem, 36svh);
         }
 
         /* La chute traverse le fond des panneaux ; leur contenu se lit et
            se sélectionne au premier plan, même au passage d'un pilote. */
-        .hero--arene ~ :is(.bloc, .groupe-parcours) :is(.bloc__label, .jalon > *, .journal > *, .chrono > *, .tmux > *, .metro > *, .badges > *, .departs > *, .couche > *, .panneau > *, .certif > *) {
+        .hero--arene ~ :is(.bloc, .about) :is(.bloc__label, .jalon > *, .journal > *, .chrono > *, .tmux > *, .metro > *, .badges > *, .departs > *, .reperes > *, .couche > *, .panneau > *, .certif > *) {
           position: relative;
           z-index: 1;
         }
@@ -718,7 +755,7 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
 
       @media (min-width: 641px) and (prefers-reduced-motion: no-preference) {
         .hero--arene ~ .bloc,
-        .hero--arene ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
+        .hero--arene ~ .about :is(.bloc, .about__ancre) {
           scroll-margin-block-start: max(min(10.5rem, 36svh), var(--retrait-arene, 0px));
         }
       }
@@ -921,74 +958,141 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         white-space: nowrap;
       }
 
-      /* ---------- Parcours ----------
-         Expérience, formations et certifs réunies (voir le markup). L'ancre
-         #parcours est un repère vide : présent dans les deux dispositions. */
-      .groupe-parcours__ancre {
-        display: block;
-        height: 0;
+      /* ---------- About ----------
+         Repères, expérience, formations et certifs (voir le markup). */
+      .about__tete {
+        position: relative;
       }
 
-      /* Sous 1400 px : le conteneur s'efface, les trois sections se suivent
-         comme les autres, chacune avec son étiquette. */
+      /* L'ancre #about : un repère vide, sans case dans la grille. */
+      .about__ancre {
+        position: absolute;
+        top: 0;
+        left: 0;
+      }
+
+      /* Les repères : quatre cases sur un panneau, séparées d'un filet d'un
+         pixel (l'écart de la grille laisse voir le fond, couleur du filet),
+         quel que soit le nombre de cases par ligne. */
+      .reperes {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1px;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--rule);
+        background: var(--rule);
+        list-style: none;
+      }
+
+      .repere {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        padding: 1rem 1.2rem 1.05rem;
+        background: var(--panel);
+      }
+
+      .repere__libelle {
+        font-family: var(--mono);
+        font-size: 0.66rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+
+      .repere__valeur {
+        font-family: var(--display);
+        font-size: 1.65rem;
+        font-weight: 700;
+        line-height: 1.1;
+        color: var(--text);
+      }
+
+      /* Le poste actuel est un intitulé, pas un chiffre : plus petit, en
+         rouge comme le reste de ce qui est en cours. */
+      .repere--long .repere__valeur {
+        font-size: 1.05rem;
+        line-height: 1.25;
+        color: var(--signal);
+      }
+
+      .repere__detail {
+        margin-top: auto;
+        font-family: var(--mono);
+        font-size: 0.7rem;
+        line-height: 1.45;
+        color: var(--dim);
+      }
+
+      @media (max-width: 900px) {
+        .reperes {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* Sous 1400 px : .about s'efface, son en-tête et les trois sections
+         se suivent comme les autres sections de l'accueil. */
       @media (max-width: 1399px) {
-        .groupe-parcours,
-        .groupe-parcours__cote {
+        .about,
+        .about__cote {
           display: contents;
         }
-
-        .groupe-parcours__label {
-          display: none;
-        }
       }
 
-      /* À partir de 1400 px : une seule section. Le rail porte « # parcours »,
+      /* À partir de 1400 px : une seule section. Le rail porte « # about »,
+         les repères font une bande sur toute la largeur ; dessous,
          l'expérience occupe la colonne large, formations et certifs la
          colonne de droite, séparée par un filet. Les trois sections perdent
          leur rail, leur marge et leur filet : leur étiquette devient un petit
          titre au-dessus de leur contenu. */
       @media (min-width: 1400px) {
-        .groupe-parcours {
+        .about {
           position: relative;
           display: grid;
           grid-template-columns: var(--rail) minmax(0, 1.65fr) minmax(0, 1fr);
-          column-gap: 2rem;
+          gap: 3.25rem 2rem;
           align-items: start;
           padding: clamp(2.5rem, 6vw, 4.5rem) var(--marge);
           border-bottom: 1px solid var(--rule);
         }
 
-        .groupe-parcours__ancre {
-          position: absolute;
-          top: 0;
+        .about__tete {
+          display: contents;
         }
 
-        .groupe-parcours__label {
+        .about__label {
           grid-area: 1 / 1;
         }
 
-        .groupe-parcours .bloc {
+        .reperes {
+          grid-area: 1 / 2 / auto / -1;
+        }
+
+        .about > .bloc:not(.about__tete),
+        .about__cote > .bloc {
           display: block;
           padding: 0;
           border: 0;
         }
 
-        .groupe-parcours .bloc > .bloc__label {
+        .about > .bloc:not(.about__tete) > .bloc__label,
+        .about__cote > .bloc > .bloc__label {
           margin-bottom: 1.25rem;
         }
 
-        .groupe-parcours > .bloc {
-          grid-area: 1 / 2;
+        .about > .bloc:not(.about__tete) {
+          grid-area: 2 / 2;
         }
 
         /* La frise se recentrait sur la page (marge à droite de la largeur
            du rail) : dans sa colonne, elle reste centrée sur celle-ci. */
-        .groupe-parcours #experience .bloc__corps {
+        .about #experience .bloc__corps {
           margin-inline-end: 0;
         }
 
-        .groupe-parcours__cote {
-          grid-area: 1 / 3;
+        .about__cote {
+          grid-area: 2 / 3;
           display: grid;
           gap: 2.75rem;
           padding-left: 2rem;
@@ -998,11 +1102,11 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         /* Colonne étroite : chaque entrée sur deux lignes, années et
            pastille en tête, intitulé dessous. La pastille garde la largeur
            de son texte (« Lycée Théophile Legrand, Louvroil » est long). */
-        .groupe-parcours__cote .certifs {
+        .about__cote .certifs {
           grid-template-columns: 1fr;
         }
 
-        .groupe-parcours__cote .certif {
+        .about__cote .certif {
           grid-column: 1;
           grid-template-columns: auto minmax(0, 1fr);
           align-items: baseline;
@@ -1010,11 +1114,11 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           padding: 0.75rem 0;
         }
 
-        .groupe-parcours__cote .certif__annee {
+        .about__cote .certif__annee {
           grid-area: 1 / 1;
         }
 
-        .groupe-parcours__cote .certif__organisme {
+        .about__cote .certif__organisme {
           grid-area: 1 / 2;
           justify-self: start;
           padding: 0.1rem 0.45rem;
@@ -1022,7 +1126,7 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           white-space: normal;
         }
 
-        .groupe-parcours__cote .certif__intitule {
+        .about__cote .certif__intitule {
           grid-area: 2 / 1 / auto / -1;
           font-size: 0.95rem;
           text-wrap: balance;
@@ -1085,7 +1189,7 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         }
 
         .hero ~ .bloc,
-        .hero ~ .groupe-parcours :is(.bloc, .groupe-parcours__ancre) {
+        .hero ~ .about :is(.bloc, .about__ancre) {
           scroll-margin-block-start: 3.75rem;
         }
 
