@@ -221,12 +221,13 @@ export interface ActiviteParallele {
   debut: string;
   role: string;
   organisme: string;
+  contrat?: Experience['contrat'];
   /** Précision facultative, affichée en petit. */
   note?: string;
 }
 
 export const enParallele: ActiviteParallele[] = [
-  { debut: '2022', role: 'Intervenant IT', organisme: 'EPSI', note: 'En parallèle du poste d’ingénieur' },
+  { debut: '2022', role: 'Intervenant IT', organisme: 'EPSI', contrat: 'CDD', note: 'En parallèle du poste d’ingénieur' },
 ];
 
 /** Un diplôme de la section « formations » (src/pages/index.astro). */

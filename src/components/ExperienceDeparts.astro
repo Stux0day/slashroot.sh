@@ -76,7 +76,7 @@ const paralleles: Vol[] = preparerParalleles(enParallele).map((a) => ({
   destination: a.organisme,
   note: a.note,
   poste: a.role,
-  classe: '—',
+  classe: a.contrat ?? '—',
   enVol: true,
 }));
 

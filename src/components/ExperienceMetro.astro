@@ -81,9 +81,10 @@ const depart = Math.floor(stations.at(-1)!.debut);
                         en parallèle
                       </p>
                       <p class="station__intitule">{a.role}</p>
-                      <p class="correspondance__organisme">
-                        {a.organisme}
-                        <span class="correspondance__note"> · {a.periode}</span>
+                      <p class="correspondance__organisme">{a.organisme}</p>
+                      <p class="station__meta">
+                        {a.contrat && <span class="station__contrat">{a.contrat}</span>}
+                        <span class="station__date">{a.periode}</span>
                       </p>
                     </div>
                   ))}
@@ -337,6 +338,10 @@ const depart = Math.floor(stations.at(-1)!.debut);
     margin: 0;
   }
 
+  .correspondance .station__meta {
+    margin: 0.2rem 0 0;
+  }
+
   .correspondance__organisme {
     margin: 0.2rem 0 0;
     font-family: var(--display);
@@ -345,15 +350,6 @@ const depart = Math.floor(stations.at(-1)!.debut);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--text);
-  }
-
-  .correspondance__note {
-    font-family: var(--mono);
-    font-size: 0.66rem;
-    font-weight: 400;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--dim);
   }
 
   /* ---------- Ligne verticale ----------

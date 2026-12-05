@@ -116,6 +116,7 @@ const paralleles = preparerParalleles(enParallele).map((a) => ({
                 <ul class="fiche__postes">
                   <li class="fiche__poste">
                     <span class="fiche__intitule">{a.role}</span>
+                    {a.contrat && <span class="fiche__contrat">{a.contrat}</span>}
                   </li>
                 </ul>
               </li>

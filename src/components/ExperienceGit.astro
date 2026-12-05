@@ -72,6 +72,7 @@ const caches = commits.filter((c) => c.rang >= VISIBLES_REPLIE).length;
                   </span>
                   <span class="commit__message">{a.role}</span>
                   <span class="commit__meta">
+                    {a.contrat && <span class="commit__contrat">{a.contrat}</span>}
                     <span class="commit__date">{dateCourte(a.debut)}</span>
                   </span>
                   {a.note && <span class="commit__note">{a.note}</span>}

@@ -62,7 +62,7 @@ const paralleles: Badge[] = preparerParalleles(enParallele).map((a) => ({
   actuel: false,
   categorie: 'Intervenant',
   numero: `${Math.floor(a.depuis)}-${nomCourt(a.organisme).slice(0, 3).toUpperCase()}`,
-  postes: [{ poste: a.role, debut: a.debut }],
+  postes: [{ poste: a.role, contrat: a.contrat, debut: a.debut }],
 }));
 
 const badges = [employeurs[0], ...paralleles, ...employeurs.slice(1)];
