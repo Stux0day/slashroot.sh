@@ -113,6 +113,8 @@ export const banniere = {
 
 export const identite = {
   nom: 'Théophile',
+  /** Affiché en haut à gauche, à côté du logo (Topbar.astro). */
+  nomComplet: 'Théophile Garin',
   service: 'flynnhub.system',
   role: 'Ingénieur système',
   depuis: '2019',
