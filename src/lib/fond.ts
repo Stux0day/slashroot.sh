@@ -6,7 +6,7 @@
 //   défilement : sur téléphone, le défilement se fait hors du fil JavaScript,
 //   qui a toujours une image de retard ;
 // - les éléments du site, relevés comme obstacles en coordonnées de page ;
-// - les couleurs du site, lues au démarrage ;
+// - les couleurs du site, relues à chaque changement de palette ;
 // - la boucle d'animation, qui n'efface que les zones dessinées à l'image
 //   précédente ;
 // - l'arrêt au bureau et quand le système demande moins d'animations.
@@ -125,6 +125,8 @@ export function lancerFond(canvas: HTMLCanvasElement, animation: Animation, marg
       scene.couleurs[nom] = style.getPropertyValue(nom).trim();
     }
   };
+  // Bascule nuit / plomb (Topbar.astro) : nouvelles couleurs dès l'image suivante.
+  new MutationObserver(lireCouleurs).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /** Dimensionne le canevas sur la page. Ne réalloue que si la taille
    *  change vraiment : la barre d'adresse qui apparaît ou disparaît au

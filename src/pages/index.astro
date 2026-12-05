@@ -18,6 +18,7 @@ import PanneauHero from '../components/PanneauHero.astro';
 // qu'elle a son propre CSS. Elle rend elle-même sa <section id="stack">, avec
 // l'étiquette et l'ancre visée par la barre du haut.
 import Stack from '../components/stack/StackCouches.astro';
+import ThemeScript from '../components/ThemeScript.astro';
 import Topbar from '../components/Topbar.astro';
 
 // --- Contenu éditorial : voir src/data/site.ts --------------------------
@@ -107,6 +108,8 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
     <Font cssVariable="--font-plex-mono" preload={[{ weight: 400 }]} />
     <Font cssVariable="--font-vt323" preload />
     <Font cssVariable="--font-rubik-glitch" preload />
+
+    <ThemeScript />
   </head>
 
   <body>

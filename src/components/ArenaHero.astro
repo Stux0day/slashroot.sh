@@ -1904,6 +1904,11 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     };
 
     lireCouleurs();
+    // Bascule nuit / plomb : relire les couleurs et redessiner l'image fixe.
+    new MutationObserver(() => {
+      lireCouleurs();
+      if (ordinateur.matches && largeur) dessiner(true);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Le pointeur de la souris dévie les disques. Le canevas ne reçoit aucun
     // évènement (pointer-events: none) : on écoute le hero, sans rien bloquer.

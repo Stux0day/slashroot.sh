@@ -26,10 +26,15 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 
 ## Couleurs
 
-- Une seule palette, sombre : rouge signal sur noir neutre. Plus de mode clair, de bascule jour/nuit ni de palettes
-  interchangeables (supprimés à la demande : ne pas les réintroduire).
-- Les variables sont définies une seule fois, dans le premier bloc `:root` de `src/styles/global.css` : `--void`,
-  `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`, `--voile`. Contraste WCAG AA (4.5:1).
+- Deux palettes, toutes deux sombres, dans `src/styles/global.css` : « nuit » (`:root`, par défaut, rouge sur noir)
+  et « plomb » (`:root[data-theme='plomb']`, gris moyen, accent corail). Pas de thème clair (l'ancien a été supprimé à
+  la demande : ne pas le réintroduire).
+- Le bouton de la barre du haut (`Topbar.astro`, `#bascule-palette`) bascule entre les deux et mémorise le choix
+  (`localStorage` clé `palette`) ; `ThemeScript.astro` le réapplique avant l'affichage. Le système (prefers-color-scheme)
+  n'est jamais lu : nuit reste le défaut.
+- Variables : `--void`, `--panel`, `--rule`, `--text`, `--dim`, `--signal` (accent), `--live`, `--voile`. Chaque palette
+  les définit toutes, avec un contraste WCAG AA (4.5:1) sur `--void` et sur `--panel`. Les canevas relisent les
+  couleurs quand `data-theme` change (MutationObserver).
 - Dans les composants, utiliser ces variables, jamais une couleur en dur.
 - Le tableau des valeurs est dans le README, section « Couleurs du site » : le garder à jour avec `global.css`.
 

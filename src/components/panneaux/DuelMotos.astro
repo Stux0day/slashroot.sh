@@ -12,7 +12,8 @@
 // Le dessin des motos et des murs reprend celui du fond « motos » du téléphone
 // (src/components/fonds/Motos.astro).
 //
-// Purement décoratif (aria-hidden). Couleurs du site, lues au démarrage.
+// Purement décoratif (aria-hidden). Couleurs du site, relues à chaque
+// changement de palette.
 // L'animation s'arrête quand le panneau sort de l'écran ; si le
 // système demande moins d'animations, il reste une image fixe, prise en pleine
 // manche.
@@ -553,6 +554,10 @@
     };
 
     lireCouleurs();
+    new MutationObserver(() => {
+      lireCouleurs();
+      if (!image && largeur) dessiner(1);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     // Redimensionné, le panneau repart d'une manche neuve (les scores restent).
     new ResizeObserver(() => {

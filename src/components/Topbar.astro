@@ -1,6 +1,6 @@
 ---
 // Barre supérieure commune à tout le site : identité à gauche, dossiers
-// d'articles au centre, sections à droite.
+// d'articles au centre, sections et bascule de palette à droite.
 //
 // Les liens de sections pointent vers `/#ancre` et non `#ancre` : depuis une
 // page d'article, une ancre nue ne mènerait nulle part.
@@ -253,6 +253,22 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 
   <nav class="topbar__nav" aria-label="Sections du site">
     {sections.map((section) => <a href={`/#${section}`}>{section}</a>)}
+    {/* Bascule entre les deux palettes sombres : « nuit » (par défaut) et
+        « plomb ». Bouton à deux états : aria-pressed dit au lecteur d'écran
+        si plomb est actif, l'aria-label nomme ce qu'il active. */}
+    <button
+      id="bascule-palette"
+      class="bascule"
+      type="button"
+      aria-pressed="false"
+      aria-label="Palette gris plomb"
+      title="Changer de palette : nuit / plomb"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor" />
+      </svg>
+    </button>
     <MenuMobile {sections} {dossiers} />
   </nav>
 </header>
@@ -580,6 +596,50 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     list-style: none;
   }
 
+  /* ---------- Bascule de palette (nuit / plomb) ----------
+     Un disque à moitié plein, dessiné en SVG (aucune police n'est requise),
+     qui fait un demi-tour quand plomb est actif. La boîte reste à 1em de
+     haut pour ne pas épaissir le bandeau ; le calque ::after élargit la zone
+     sensible à ~44 px sans rien déplacer. */
+  .bascule {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5em;
+    height: 1em;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font-size: clamp(1.75rem, 2.2vw, 2.15rem);
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .bascule svg {
+    width: 0.8em;
+    height: 0.8em;
+    transition: rotate 0.25s ease;
+  }
+
+  .bascule[aria-pressed='true'] svg {
+    rotate: 180deg;
+  }
+
+  .bascule::after {
+    content: '';
+    position: absolute;
+    inset: -0.45em -0.25em;
+  }
+
+  /* Au toucher, le survol resterait collé : seulement avec une vraie souris. */
+  @media (hover: hover) {
+    .bascule:hover {
+      color: var(--signal);
+    }
+  }
+
   /* Rubik Glitch est large : à partir d'environ 1320px, la colonne du centre
      vient heurter celle de droite. Les 1fr symétriques y sont pour beaucoup —
      ils centrent le bloc du milieu sur la page sans tenir compte du fait que la
@@ -669,6 +729,18 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       gap: 0.5rem;
     }
 
+    /* Sur téléphone, le bouton prend la hauteur du bouton Menu : une cible
+       tactile pleine, sans calque débordant. */
+    .bascule {
+      width: 2.75rem;
+      height: 2.75rem;
+      font-size: 1.5rem;
+    }
+
+    .bascule::after {
+      content: none;
+    }
+
     /* À texte agrandi, le logo conserve le lien d'accueil et son nom lu ;
        les lettres du domaine ne se tassent pas entre les commandes. */
     @container barre-telephone (max-width: 20em) {
@@ -684,6 +756,25 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 </style>
 
 <script>
+  // Bascule nuit / plomb. La palette est posée sur <html data-theme> (lue au
+  // chargement par ThemeScript.astro) et mémorisée dans localStorage.
+  const bascule = document.getElementById('bascule-palette');
+  const synchroniser = () =>
+    bascule?.setAttribute('aria-pressed', String(document.documentElement.dataset.theme === 'plomb'));
+  synchroniser();
+  bascule?.addEventListener('click', () => {
+    const plomb = document.documentElement.dataset.theme !== 'plomb';
+    if (plomb) document.documentElement.dataset.theme = 'plomb';
+    else delete document.documentElement.dataset.theme;
+    synchroniser();
+    try {
+      if (plomb) localStorage.setItem('palette', 'plomb');
+      else localStorage.removeItem('palette');
+    } catch {
+      /* stockage indisponible : le choix vaut pour la page en cours */
+    }
+  });
+
   // Double-clic sur le titre du menu = tout déplier/replier d'un coup.
   // Tout ouvert -> tout replier ; sinon (fermé ou mixte) -> tout déplier.
   // L'état est relu dans le DOM à chaque double-clic plutôt que mémorisé,

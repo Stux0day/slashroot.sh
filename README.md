@@ -1,22 +1,26 @@
 ## 🎨 Couleurs du site
 
-Le site n'a qu'une palette : **rouge signal sur noir neutre**. Il n'y a plus de mode clair ni de palettes
-interchangeables. Les couleurs sont définies une seule fois, en tête de
-[`src/styles/global.css`](src/styles/global.css), et tous les composants passent par ces variables :
+Deux palettes, toutes deux sombres, définies en tête de [`src/styles/global.css`](src/styles/global.css) :
 
-| Variable   | Valeur    | Rôle                                                |
-| :--------- | :-------- | :-------------------------------------------------- |
-| `--void`   | `#0a0b0d` | fond de page                                        |
-| `--panel`  | `#101216` | fond des panneaux et des cartes                     |
-| `--rule`   | `#1e2128` | filets et bordures                                  |
-| `--text`   | `#dde1e6` | texte principal                                     |
-| `--dim`    | `#78818f` | texte secondaire                                    |
-| `--signal` | `#ff3d3d` | couleur d'accent (liens, titres, boutons)           |
-| `--live`   | `#3fb950` | état « OK » (vert terminal)                         |
-| `--voile`  | `rgba`    | voile semi-transparent de la barre du haut          |
+- **nuit** (par défaut) : rouge signal sur noir neutre ;
+- **plomb** : gris moyen, accent corail.
+
+Le bouton ◐ de la barre du haut bascule de l'une à l'autre ; le choix est mémorisé dans le navigateur. Nuit reste le
+défaut pour tout le monde, même si l'appareil est réglé en mode clair. Il n'y a pas de thème clair.
+
+| Variable   | Nuit      | Plomb     | Rôle                                       |
+| :--------- | :-------- | :-------- | :----------------------------------------- |
+| `--void`   | `#0a0b0d` | `#363a40` | fond de page                               |
+| `--panel`  | `#101216` | `#41454c` | fond des panneaux et des cartes            |
+| `--rule`   | `#1e2128` | `#575c65` | filets et bordures                         |
+| `--text`   | `#dde1e6` | `#f2f3f5` | texte principal                            |
+| `--dim`    | `#78818f` | `#bfc4cc` | texte secondaire                           |
+| `--signal` | `#ff3d3d` | `#ff9494` | couleur d'accent (liens, titres, boutons)  |
+| `--live`   | `#3fb950` | `#6fd47f` | état « OK » (vert terminal)                |
+| `--voile`  | `rgba`    | `rgba`    | voile semi-transparent de la barre du haut |
 
 - **Pour ajuster une couleur**, modifie sa valeur dans `global.css` : tout le site suit. Garde le contraste WCAG AA
-  (4.5:1) de `--signal` et `--dim` sur `--void` et sur `--panel`.
+  (4.5:1) de `--signal` et `--dim` sur `--void` et sur `--panel`, dans les deux palettes.
 - Dans les composants, n'écris jamais une couleur en dur : passe par ces variables.
 - Seule exception : `src/pages/blog/index.astro` utilise encore les variables `--accent`, `--black` et `--gray` du
   starter Astro, qui ne sont définies nulle part ; ces styles ne s'appliquent donc pas.

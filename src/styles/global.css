@@ -2,10 +2,14 @@
    Tout ce qui est spécifique à un composant reste dans son <style> scopé. */
 
 /* ---------- Couleurs ----------
-   Le site n'a qu'une palette : rouge signal sur noir neutre. Plus de mode
-   clair ni de palettes interchangeables. Dans les composants, toujours passer
-   par ces variables, jamais une couleur en dur.
-   Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte. */
+   Deux palettes, toutes deux sombres (pas de thème clair) :
+   - « nuit », par défaut : rouge signal sur noir neutre ;
+   - « plomb » : gris moyen, au choix du visiteur via le bouton de la barre du
+     haut (Topbar.astro). Le choix est mémorisé ; ThemeScript.astro le pose
+     sur <html data-theme="plomb"> avant le premier affichage.
+   Dans les composants, toujours passer par ces variables, jamais une couleur
+   en dur. Contrastes vérifiés (WCAG AA, 4.5:1) pour le texte, sur le fond
+   comme sur --panel. */
 :root {
   color-scheme: dark;
 
@@ -17,6 +21,20 @@
   --signal: #ff3d3d; /* l'accent */
   --live: #3fb950; /* état OK, comme sur un terminal */
   --voile: rgba(10, 11, 13, 0.85);
+}
+
+/* Plomb : même hiérarchie, les panneaux un cran plus clairs que le fond.
+   Sur ce gris, le rouge signal tombe à 3.0:1 : il est éclairci vers le
+   corail (#ff9494 : 5.4:1 sur le fond, 4.55:1 sur les panneaux). */
+:root[data-theme='plomb'] {
+  --void: #363a40;
+  --panel: #41454c;
+  --rule: #575c65;
+  --text: #f2f3f5;
+  --dim: #bfc4cc;
+  --signal: #ff9494;
+  --live: #6fd47f;
+  --voile: rgba(54, 58, 64, 0.85);
 }
 
 :root {

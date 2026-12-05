@@ -1,0 +1,20 @@
+---
+// Pose la palette choisie par le visiteur avant le premier affichage, pour
+// éviter un éclair de la palette par défaut. À inclure dans le <head> de
+// chaque page (BaseHead.astro, index.astro). Doit rester inline et bloquant :
+// un script différé s'exécuterait après la peinture.
+//
+// « nuit » est la palette par défaut, quel que soit le réglage clair/sombre
+// du système : on ne lit pas prefers-color-scheme. Seul un choix explicite,
+// fait avec le bouton de la barre du haut, passe en « plomb ».
+---
+
+<script is:inline>
+  (() => {
+    try {
+      if (localStorage.getItem('palette') === 'plomb') document.documentElement.dataset.theme = 'plomb';
+    } catch {
+      /* stockage indisponible : palette par défaut */
+    }
+  })();
+</script>
