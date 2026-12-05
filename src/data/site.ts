@@ -117,8 +117,11 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *                    en pointillés (src/components/ExperienceMetro.astro) ;
  *    'badges'        un badge d'accès d'entreprise par employeur, tamponné
  *                    ACTIF ou EXPIRÉ ; grille sur ordinateur, carrousel
- *                    sur téléphone (src/components/ExperienceBadges.astro). */
-export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' | 'badges' = 'metro';
+ *                    sur téléphone (src/components/ExperienceBadges.astro) ;
+ *    'departs'       un tableau des départs d'aéroport : un vol par poste,
+ *                    EN VOL ou ARRIVÉ, horloge et lettres qui défilent à
+ *                    l'arrivée à l'écran (src/components/ExperienceDeparts.astro). */
+export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' | 'badges' | 'departs' = 'badges';
 
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :

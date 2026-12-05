@@ -1,0 +1,517 @@
+---
+// src/components/ExperienceDeparts.astro
+//
+// Présentation 'departs' de la section « expérience » (presentationExperience,
+// src/data/site.ts) : le parcours comme un tableau des départs d'aéroport.
+// Un vol par poste (un même intitulé avec le même contrat chez le même
+// employeur n'en fait qu'un, à sa première date), du plus récent au plus
+// ancien ; les activités parallèles (enParallele) juste après le poste
+// actuel.
+//   heure        date de début du poste
+//   vol          deux lettres de l'entreprise + année et mois (« MA 2606 »)
+//   destination  l'entreprise, sa précision en petit
+//   poste        l'intitulé
+//   classe       le contrat
+//   statut       EN VOL pour le poste actuel et les activités parallèles,
+//                ARRIVÉ pour les autres
+// En tête, l'horloge du tableau, à l'heure de `identite.fuseau`.
+//
+// Quand le tableau arrive à l'écran, les lettres défilent avant de se fixer,
+// comme les palettes d'un afficheur ; pas si l'on a demandé moins
+// d'animations, et sans JavaScript le texte est là d'emblée.
+// Sous 760 px, chaque vol tient sur trois lignes et seuls les premiers
+// sont affichés ; un bouton montre les autres.
+
+import type { Experience } from '../data/site';
+import { enParallele, experiences, identite } from '../data/site';
+import { dateCourte, lireDate, nomCourt, preparerParalleles } from '../lib/experience';
+
+/** Vols visibles sur téléphone quand le tableau est replié. */
+const VISIBLES_REPLIE = 4;
+
+// Postes consécutifs identiques (même employeur, intitulé et contrat) : un
+// seul vol, à la date la plus ancienne.
+const postes: Experience[] = [];
+for (const e of experiences) {
+  const prec = postes.at(-1);
+  if (prec && prec.entreprise === e.entreprise && prec.poste === e.poste && prec.contrat === e.contrat) {
+    postes[postes.length - 1] = { ...prec, debut: e.debut };
+  } else {
+    postes.push(e);
+  }
+}
+
+const codeVol = (nom: string, debut: string) => {
+  const { annee, mois } = lireDate(debut);
+  const aa = String(annee % 100).padStart(2, '0');
+  const mm = mois === null ? '' : String(mois + 1).padStart(2, '0');
+  return `${nomCourt(nom).slice(0, 2).toUpperCase()} ${aa}${mm}`;
+};
+
+type Vol = {
+  heure: string;
+  vol: string;
+  destination: string;
+  note?: string;
+  poste: string;
+  classe: string;
+  enVol: boolean;
+};
+
+// La précision de l'entreprise n'est donnée qu'une fois, sur son vol le plus
+// récent.
+const vols: Vol[] = postes.map((p, i) => ({
+  heure: dateCourte(p.debut),
+  vol: codeVol(p.entreprise, p.debut),
+  destination: p.entreprise,
+  note: i === 0 || postes[i - 1].entreprise !== p.entreprise ? p.note : undefined,
+  poste: p.poste,
+  classe: p.contrat,
+  enVol: i === 0,
+}));
+
+const paralleles: Vol[] = preparerParalleles(enParallele).map((a) => ({
+  heure: dateCourte(a.debut),
+  vol: codeVol(a.organisme, a.debut),
+  destination: a.organisme,
+  note: a.note,
+  poste: a.role,
+  classe: '—',
+  enVol: true,
+}));
+
+const tableau = [vols[0], ...paralleles, ...vols.slice(1)];
+const caches = Math.max(0, tableau.length - VISIBLES_REPLIE);
+---
+
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps">
+    <div class="departs" data-fond="bloc" data-fuseau={identite.fuseau}>
+      <div class="departs__tete">
+        <p class="departs__titre">
+          <svg class="departs__avion" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M2.5 19h19v2h-19zM22.07 9.64c-.21-.8-1.04-1.28-1.84-1.06L14.92 10l-6.9-6.43-1.93.51 4.14 7.17-4.97 1.33-1.97-1.54-1.45.39 2.59 4.49L21 11.49c.81-.23 1.28-1.05 1.07-1.85z"
+            />
+          </svg>
+          Départs
+        </p>
+        <p class="departs__horloge" aria-hidden="true"><span class="departs__heure">--:--</span></p>
+      </div>
+
+      <table class="departs__table" id="tableau-departs">
+        <caption class="departs__legende">Parcours professionnel, du poste le plus récent au plus ancien</caption>
+        <thead>
+          <tr>
+            <th scope="col">Heure</th>
+            <th scope="col">Vol</th>
+            <th scope="col">Destination</th>
+            <th scope="col">Poste</th>
+            <th scope="col">Classe</th>
+            <th scope="col">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {
+            tableau.map((v, i) => (
+              <tr class:list={['vol', v.enVol && 'vol--en-vol']} data-pli={i >= VISIBLES_REPLIE ? '' : undefined}>
+                <td class="vol__heure">
+                  <span data-palette>{v.heure}</span>
+                </td>
+                <td class="vol__code">
+                  <span data-palette>{v.vol}</span>
+                </td>
+                <td class="vol__destination">
+                  <span data-palette>{v.destination}</span>
+                  {v.note && <span class="vol__note">{v.note}</span>}
+                </td>
+                <td class="vol__poste">
+                  <span data-palette>{v.poste}</span>
+                </td>
+                <td class="vol__classe">
+                  <span data-palette>{v.classe}</span>
+                </td>
+                <td class="vol__statut">
+                  <span class="vol__voyant" aria-hidden="true" />
+                  <span data-palette>{v.enVol ? 'En vol' : 'Arrivé'}</span>
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+
+      {
+        caches > 0 && (
+          <button
+            class="departs__bascule"
+            type="button"
+            aria-expanded="true"
+            aria-controls="tableau-departs"
+            data-replier="masquer les vols plus anciens"
+            data-deplier={`afficher tous les vols (+${caches})`}
+            hidden
+          >
+            <span class="departs__fleche" aria-hidden="true">▾</span>
+            <span class="departs__libelle">masquer les vols plus anciens</span>
+          </button>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---------- Le tableau ----------
+     Fond noir de l'afficheur, texte en capitales à chasse fixe. */
+  .departs {
+    border: 1px solid var(--rule);
+    background: var(--void);
+    font-family: var(--mono);
+  }
+
+  .departs__tete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.8rem 1.1rem;
+    border-bottom: 2px solid var(--signal);
+  }
+
+  .departs__titre {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    font-family: var(--display);
+    font-size: 1.3rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .departs__avion {
+    width: 1.5rem;
+    height: 1.5rem;
+    fill: var(--signal);
+  }
+
+  .departs__horloge {
+    margin: 0;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    color: var(--signal);
+  }
+
+  /* Légende du tableau : lue par les lecteurs d'écran, pas affichée. */
+  .departs__legende {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .departs__table {
+    position: relative;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+  }
+
+  .departs__table th {
+    padding: 0.55rem 0.7rem 0.4rem;
+    font-size: 0.62rem;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-align: left;
+    color: var(--dim);
+  }
+
+  .vol td {
+    padding: 0.55rem 0.7rem;
+    border-top: 1px solid var(--rule);
+    vertical-align: top;
+    line-height: 1.45;
+    color: var(--text);
+  }
+
+  .vol td:first-child,
+  .departs__table th:first-child {
+    padding-left: 1.1rem;
+  }
+
+  .vol td:last-child,
+  .departs__table th:last-child {
+    padding-right: 1.1rem;
+  }
+
+  /* Les colonnes courtes en « palettes » : un fond de case coupé en deux
+     par un filet, comme les volets d'un afficheur. */
+  .vol__heure [data-palette],
+  .vol__code [data-palette],
+  .vol__classe [data-palette] {
+    display: inline-block;
+    padding: 0 0.35rem;
+    border-radius: 2px;
+    background:
+      linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--void) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+      var(--panel);
+    white-space: nowrap;
+  }
+
+  .vol__heure,
+  .vol__code,
+  .vol__classe,
+  .vol__statut {
+    white-space: nowrap;
+  }
+
+  .vol__code [data-palette] {
+    color: var(--signal);
+  }
+
+  .vol__destination [data-palette] {
+    font-weight: 700;
+  }
+
+  .vol__note {
+    display: block;
+    font-size: 0.64rem;
+    text-transform: none;
+    color: var(--dim);
+  }
+
+  .vol td.vol__statut {
+    color: var(--dim);
+  }
+
+  .vol__voyant {
+    display: inline-block;
+    margin-right: 0.45rem;
+    vertical-align: 0.05em;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--rule);
+  }
+
+  .vol--en-vol td.vol__statut {
+    color: var(--signal);
+    font-weight: 700;
+  }
+
+  .vol--en-vol .vol__voyant {
+    background: var(--signal);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .vol--en-vol .vol__voyant {
+      animation: departs-clignote 1.2s steps(2, jump-none) infinite;
+    }
+  }
+
+  @keyframes departs-clignote {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.2;
+    }
+  }
+
+  /* ---------- Repli (téléphone seulement) ---------- */
+  .departs__bascule {
+    display: none;
+  }
+
+  /* ---------- Téléphone ----------
+     Une ligne de tableau devient une fiche de trois lignes :
+       heure · vol · statut
+       destination
+       poste · classe */
+  @media (max-width: 760px) {
+    .departs__table,
+    .departs__table tbody {
+      display: block;
+    }
+
+    /* En-têtes masqués à l'écran (chaque fiche se lit seule), gardés pour
+       les lecteurs d'écran. */
+    .departs__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .vol {
+      display: grid;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-areas:
+        'heure code statut'
+        'destination destination destination'
+        'poste poste classe';
+      align-items: baseline;
+      gap: 0.3rem 0.6rem;
+      padding: 0.75rem 1.1rem;
+      border-top: 1px solid var(--rule);
+    }
+
+    .vol td,
+    .vol td:first-child,
+    .vol td:last-child {
+      padding: 0;
+      border: 0;
+    }
+
+    .vol__heure {
+      grid-area: heure;
+    }
+
+    .vol__code {
+      grid-area: code;
+    }
+
+    .vol__statut {
+      grid-area: statut;
+      justify-self: end;
+    }
+
+    .vol__destination {
+      grid-area: destination;
+      margin-top: 0.15rem;
+    }
+
+    .vol__poste {
+      grid-area: poste;
+      white-space: normal;
+    }
+
+    .vol__classe {
+      grid-area: classe;
+      justify-self: end;
+    }
+
+    .departs.est-replie [data-pli] {
+      display: none;
+    }
+
+    .departs__bascule:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 0.6em;
+      width: 100%;
+      padding: 0.65rem 1.1rem;
+      border: 0;
+      border-top: 1px dashed var(--rule);
+      background: none;
+      color: var(--dim);
+      font: inherit;
+      font-size: 0.76rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .departs__fleche {
+      color: var(--signal);
+      transition: rotate 0.2s ease;
+    }
+
+    .departs__bascule[aria-expanded='true'] .departs__fleche {
+      rotate: 180deg;
+    }
+  }
+</style>
+
+<script>
+  const tableau = document.querySelector<HTMLElement>('#experience .departs');
+
+  if (tableau) {
+    // ---------- Horloge ----------
+    const heure = tableau.querySelector<HTMLElement>('.departs__heure');
+    const format = new Intl.DateTimeFormat('fr-FR', {
+      timeZone: tableau.dataset.fuseau || 'Europe/Paris',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const tic = () => {
+      if (heure) heure.textContent = format.format(new Date());
+    };
+    tic();
+    setInterval(tic, 15_000);
+
+    // ---------- Palettes ----------
+    // Chaque case garde son texte ; à l'arrivée à l'écran, des caractères au
+    // hasard s'affichent puis se fixent de gauche à droite, ligne après ligne.
+    const SIGNES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const cases = [...tableau.querySelectorAll<HTMLElement>('[data-palette]')];
+
+    const animer = (el: HTMLElement, delai: number) => {
+      const final = el.textContent ?? '';
+      const n = final.length;
+      const duree = 450 + n * 14;
+      let debut = 0;
+      const pas = (t: number) => {
+        if (!debut) debut = t + delai;
+        const p = Math.min(1, Math.max(0, (t - debut) / duree));
+        const fixes = Math.floor(p * n);
+        let texte = final.slice(0, fixes);
+        for (let i = fixes; i < n; i++) {
+          texte += /\s/.test(final[i]) ? final[i] : SIGNES[Math.floor(Math.random() * SIGNES.length)];
+        }
+        el.textContent = texte;
+        if (p < 1) requestAnimationFrame(pas);
+        else el.textContent = final;
+      };
+      requestAnimationFrame(pas);
+    };
+
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!calme && 'IntersectionObserver' in window) {
+      const obs = new IntersectionObserver(
+        (entrees) => {
+          if (!entrees.some((e) => e.isIntersecting)) return;
+          obs.disconnect();
+          tableau.setAttribute('aria-busy', 'true');
+          cases.forEach((el) => {
+            const rang = Number(el.closest('tr')?.sectionRowIndex ?? 0);
+            animer(el, rang * 90);
+          });
+          setTimeout(() => tableau.removeAttribute('aria-busy'), 2500);
+        },
+        { threshold: 0.25 },
+      );
+      obs.observe(tableau);
+    }
+
+    // ---------- Repli (téléphone) ----------
+    const bouton = tableau.querySelector<HTMLButtonElement>('.departs__bascule');
+    if (bouton) {
+      const libelle = bouton.querySelector<HTMLElement>('.departs__libelle');
+      const appliquer = (deplie: boolean) => {
+        tableau.classList.toggle('est-replie', !deplie);
+        bouton.setAttribute('aria-expanded', String(deplie));
+        if (libelle) libelle.textContent = (deplie ? bouton.dataset.replier : bouton.dataset.deplier) ?? '';
+      };
+      appliquer(false);
+      bouton.hidden = false;
+      bouton.addEventListener('click', () => {
+        const deplie = bouton.getAttribute('aria-expanded') !== 'true';
+        appliquer(deplie);
+        if (!deplie) bouton.scrollIntoView({ block: 'nearest' });
+      });
+    }
+  }
+</script>
