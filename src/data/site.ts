@@ -192,6 +192,14 @@ export interface Formation {
 
 /** Du plus récent au plus ancien, d'après le CV. */
 export const formations: Formation[] = [
+  // Bac + 5, préparé pendant l'alternance chez Worldline (septembre 2020 –
+  // septembre 2022, voir experiences).
+  {
+    annees: '2020 – 2022',
+    diplome: 'Expert en informatique et système d’information',
+    detail: 'Bac + 5, en alternance chez Worldline',
+    etablissement: 'EPSI Lille',
+  },
   { annees: '2019 – 2020', diplome: 'Bachelor SysOps', etablissement: 'EPSI Lille' },
   {
     annees: '2016 – 2019',
