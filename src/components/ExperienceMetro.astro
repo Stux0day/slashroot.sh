@@ -1,0 +1,337 @@
+---
+// src/components/ExperienceMetro.astro
+//
+// Présentation 'metro' de la section « expérience » (presentationExperience,
+// src/data/site.ts) : le parcours comme un plan de ligne de métro.
+//   - une station par employeur, le terminus est l'employeur actuel
+//     (« Direction … ») ;
+//   - les tronçons qui partent d'une station de stage sont en pointillés ;
+//   - sous chaque station : nom, précision, postes (un même intitulé avec le
+//     même contrat n'apparaît qu'une fois, à sa première date).
+// Sur ordinateur la ligne est horizontale, la plus ancienne station à gauche,
+// le terminus à droite ; sous 1400 px elle devient verticale, le terminus en
+// haut. Les stations sont régulièrement espacées : ce n'est pas une échelle de
+// temps (c'est le rôle de la présentation 'chronologie').
+//
+// Le DOM va du plus récent au plus ancien, comme les données ; sur ordinateur,
+// flex row-reverse remet la ligne dans le sens de la lecture. Chaque station
+// dessine le tronçon qui la relie à la précédente (plus ancienne).
+
+import { experiences } from '../data/site';
+import { dateCourte, regrouperParEmployeur } from '../lib/experience';
+
+const stations = regrouperParEmployeur(experiences).map((e) => {
+  // Map : la dernière entrée vue d'un couple intitulé/contrat est la plus
+  // ancienne, celle dont on garde la date.
+  const uniques = new Map<string, (typeof e.postes)[number]>();
+  for (const p of e.postes) uniques.set(`${p.poste}|${p.contrat}`, p);
+  return { ...e, postes: [...uniques.values()], stage: e.postes.every((p) => p.contrat === 'Stage') };
+});
+const terminus = stations[0];
+const depart = Math.floor(stations.at(-1)!.debut);
+---
+
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps">
+    <div class="metro" data-fond="bloc">
+      <p class="metro__panneau">
+        <span class="metro__ligne" aria-hidden="true">TG</span>
+        <span class="metro__direction">Direction <strong>{terminus.entreprise}</strong></span>
+        <span class="metro__trajet">{stations.length} stations depuis {depart}</span>
+        <span class="metro__legende"><span class="metro__echantillon" aria-hidden="true"></span> stage</span>
+      </p>
+      <ol class="metro__stations">
+        {
+          stations.map((s, i) => (
+            <li
+              class:list={[
+                'station',
+                s.actuel && 'station--terminus',
+                stations[i + 1]?.stage && 'station--apres-stage',
+                i === stations.length - 1 && 'station--depart',
+              ]}
+            >
+              <p class="station__periode">{s.periode}</p>
+              <span class="station__arret" aria-hidden="true" />
+              <div class="station__texte">
+                <h3 class="station__nom">{s.entreprise}</h3>
+                {s.note && <p class="station__note">{s.note}</p>}
+                <ul class="station__postes">
+                  {s.postes.map((p) => (
+                    <li class="station__poste">
+                      <span class="station__intitule">{p.poste}</span>
+                      <span class="station__meta">
+                        <span class="station__contrat">{p.contrat}</span>
+                        <span class="station__date">{dateCourte(p.debut)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </li>
+          ))
+        }
+      </ol>
+    </div>
+  </div>
+</section>
+
+<style>
+  .metro {
+    --arret: 1.15rem;
+    --epaisseur: 4px;
+    /* Hauteur de la ligne des périodes, au-dessus des arrêts (ordinateur). */
+    --haut-periode: 1.4rem;
+    --ecart: 0.7rem;
+  }
+
+  /* ---------- Panneau de ligne ---------- */
+  .metro__panneau {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0 0 1.8rem;
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    color: var(--dim);
+  }
+
+  .metro__ligne {
+    display: inline-grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 50%;
+    background: var(--signal);
+    color: var(--void);
+    font-family: var(--display);
+    font-size: 0.85rem;
+    font-weight: 800;
+  }
+
+  .metro__direction strong {
+    margin-left: 0.3em;
+    font-family: var(--display);
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .metro__legende {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+  }
+
+  .metro__echantillon {
+    width: 1.8rem;
+    height: var(--epaisseur);
+    background: repeating-linear-gradient(90deg, var(--signal) 0 6px, transparent 6px 11px);
+  }
+
+  /* ---------- Ligne horizontale (ordinateur) ---------- */
+  .metro__stations {
+    display: flex;
+    flex-direction: row-reverse;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .station {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-rows: var(--haut-periode) var(--arret) auto;
+    row-gap: var(--ecart);
+    padding-right: 1.2rem;
+  }
+
+  /* Le tronçon vers la station précédente, à gauche : toutes les colonnes
+     ont la même largeur, il mesure donc exactement une colonne. */
+  .station:not(.station--depart)::before {
+    content: '';
+    position: absolute;
+    top: calc(var(--haut-periode) + var(--ecart) + var(--arret) / 2 - var(--epaisseur) / 2);
+    left: calc(var(--arret) / 2 - 100%);
+    width: 100%;
+    height: var(--epaisseur);
+    background: var(--signal);
+  }
+
+  /* :not(…) : même spécificité que la règle du tronçon plein, qu'elle suit. */
+  .station--apres-stage:not(.station--depart)::before {
+    background: repeating-linear-gradient(90deg, var(--signal) 0 6px, transparent 6px 11px);
+  }
+
+  .station__periode {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: var(--haut-periode);
+    white-space: nowrap;
+    color: var(--dim);
+  }
+
+  .station--terminus .station__periode {
+    color: var(--signal);
+  }
+
+  .station__arret {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    width: var(--arret);
+    height: var(--arret);
+    border: 3px solid var(--signal);
+    border-radius: 50%;
+    background: var(--void);
+  }
+
+  .station--terminus .station__arret {
+    background: var(--signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
+  }
+
+  /* Le terminus émet une onde, sauf si l'on a demandé moins d'animations. */
+  @media (prefers-reduced-motion: no-preference) {
+    .station--terminus .station__arret::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border: 2px solid var(--signal);
+      border-radius: 50%;
+      animation: metro-onde 2.4s ease-out infinite;
+    }
+  }
+
+  @keyframes metro-onde {
+    from {
+      scale: 1;
+      opacity: 0.8;
+    }
+    to {
+      scale: 2.6;
+      opacity: 0;
+    }
+  }
+
+  .station__nom {
+    margin: 0;
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .station__note {
+    margin: 0.15rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--dim);
+  }
+
+  .station__postes {
+    display: grid;
+    gap: 0.55rem;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .station__intitule {
+    display: block;
+    font-family: var(--display);
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--text);
+  }
+
+  .station__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-top: 0.2rem;
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .station__contrat {
+    padding: 0 0.4rem;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.64rem;
+    line-height: 1.6;
+    color: var(--dim);
+  }
+
+  .station--terminus .station__poste:first-child .station__contrat {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  .station__date {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--dim);
+  }
+
+  /* ---------- Ligne verticale ----------
+     Sous 1400 px, six colonnes deviennent trop étroites (la date passe sous
+     le contrat) : la ligne descend, le terminus en haut (ordre du DOM),
+     l'arrêt à gauche de chaque station. */
+  @media (max-width: 1400px) {
+    .metro__stations {
+      flex-direction: column;
+    }
+
+    .station {
+      grid-template-columns: var(--arret) minmax(0, 1fr);
+      grid-template-rows: none;
+      column-gap: 1rem;
+      row-gap: 0.1rem;
+      padding: 0 0 1.5rem;
+    }
+
+    .station__arret {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .station__periode {
+      grid-column: 2;
+      grid-row: 1;
+      line-height: var(--arret);
+    }
+
+    .station__texte {
+      grid-column: 2;
+    }
+
+    /* Le tronçon descend vers la station précédente, juste en dessous. */
+    .station:not(.station--depart)::before {
+      top: calc(var(--arret) / 2);
+      left: calc(var(--arret) / 2 - var(--epaisseur) / 2);
+      width: var(--epaisseur);
+      height: 100%;
+    }
+
+    .station--apres-stage:not(.station--depart)::before {
+      background: repeating-linear-gradient(180deg, var(--signal) 0 6px, transparent 6px 11px);
+    }
+
+    .station--depart {
+      padding-bottom: 0;
+    }
+  }
+</style>

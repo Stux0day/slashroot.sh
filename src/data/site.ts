@@ -111,8 +111,11 @@ export const panneauHero: 'disques' | 'motos' | 'supervision' | 'horloge' | 'auc
  *    'tmux'          une fenêtre de terminal avec la barre d'état de tmux :
  *                    un onglet par employeur (0:magellan*, 1:worldline…),
  *                    le détail de l'onglet choisi au-dessus
- *                    (src/components/ExperienceTmux.astro). */
-export const presentationExperience: 'git' | 'chronologie' | 'tmux' = 'git';
+ *                    (src/components/ExperienceTmux.astro) ;
+ *    'metro'         un plan de ligne de métro : une station par employeur,
+ *                    le terminus est l'employeur actuel, tronçons de stage
+ *                    en pointillés (src/components/ExperienceMetro.astro). */
+export const presentationExperience: 'git' | 'chronologie' | 'tmux' | 'metro' = 'git';
 
 /** Bannière de la page d'accueil, en police pixel.
  *  `titre` est encadré d'accolades et de guillemets par la mise en page :

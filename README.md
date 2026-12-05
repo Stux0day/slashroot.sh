@@ -34,7 +34,7 @@ dev recharge la page tout seul.
 | `panneauHero`     | `'disques'`, `'motos'`, `'supervision'`, `'horloge'`, `'aucun'` | `'aucun'` | l'encart sous la fenêtre `systemctl` |
 | `fondAnime`       | `'motos'`, `'aucun'`                               | `'aucun'`  | le fond animé de l'accueil, sur téléphone       |
 | `penseurMobile`   | `'affiche'`, `'capuche'`, `'barbu'`, `'masque'`    | `'affiche'` | le personnage ASCII qui pense, sur téléphone   |
-| `presentationExperience` | `'git'`, `'chronologie'`, `'tmux'`          | `'git'`    | la section « expérience » : historique `git log`, barre de temps et fiches, ou onglets façon tmux |
+| `presentationExperience` | `'git'`, `'chronologie'`, `'tmux'`, `'metro'` | `'git'`    | la section « expérience » : historique `git log`, barre de temps et fiches, onglets façon tmux, ou plan de ligne de métro |
 
 ### Passer le titre en balayage CRT
 
