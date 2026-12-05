@@ -138,11 +138,22 @@ export interface Experience {
   poste: string;
   contrat: 'CDI' | 'CDD' | 'Alternance' | 'Stage' | 'Freelance';
   entreprise: string;
+  /** Précision facultative, affichée en petit sous l'entreprise. */
+  note?: string;
 }
 
 /** Du plus récent au plus ancien : c'est l'ordre d'affichage, de haut en bas.
  *  Sur ordinateur, les postes alternent à gauche et à droite de la frise. */
 export const experiences: Experience[] = [
+  // Cession de l'activité MeTS de Worldline à Magellan Partners finalisée le
+  // 1er juin 2026 (communiqué de Worldline du même jour).
+  {
+    debut: 'Juin 2026',
+    poste: 'Ingénieur système et Cloud',
+    contrat: 'CDI',
+    entreprise: 'Magellan Partners',
+    note: 'Rachat de l’activité MeTS de Worldline',
+  },
   { debut: 'Septembre 2022', poste: 'Ingénieur système et Cloud', contrat: 'CDI', entreprise: 'Worldline' },
   { debut: 'Septembre 2020', poste: 'Ingénieur système', contrat: 'Alternance', entreprise: 'Worldline' },
   { debut: 'Septembre 2019', poste: 'Administrateur système et réseau', contrat: 'Alternance', entreprise: 'SIRS' },
