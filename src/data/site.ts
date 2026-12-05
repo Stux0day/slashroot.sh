@@ -200,7 +200,7 @@ export const formations: Formation[] = [
     detail: 'Bac + 5, en alternance chez Worldline',
     etablissement: 'EPSI Lille',
   },
-  { annees: '2019 – 2020', diplome: 'Bachelor SysOps', detail: 'En alternance chez SIRS', etablissement: 'EPSI Lille' },
+  { annees: '2019 – 2020', diplome: 'Bachelor SysOps', detail: 'Bac + 3, en alternance chez SIRS', etablissement: 'EPSI Lille' },
   {
     annees: '2016 – 2019',
     diplome: 'BTS SIO, option SISR',
