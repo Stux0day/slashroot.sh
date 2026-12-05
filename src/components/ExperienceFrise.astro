@@ -29,6 +29,10 @@ import { preparerParalleles, regrouperParEmployeur } from '../lib/experience';
 
 const employeurs = regrouperParEmployeur(experiences);
 const paralleles = preparerParalleles(enParallele);
+
+/** Poste actuel : « Juin 2026 » → « Depuis juin 2026 » (le mois perd sa
+ *  majuscule, qui ne valait qu'en tête de libellé). */
+const depuis = (date: string) => `Depuis ${date.charAt(0).toLowerCase()}${date.slice(1)}`;
 ---
 
 {/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
@@ -45,12 +49,12 @@ const paralleles = preparerParalleles(enParallele);
               <h3 class="jalon__entreprise">{e.entreprise}</h3>
               {e.note && <p class="jalon__note">{e.note}</p>}
               <ul class="postes">
-                {e.postes.map((p) => (
+                {e.postes.map((p, j) => (
                   <li class="poste">
                     <span class="poste__intitule">{p.poste}</span>
                     <span class="poste__meta">
                       <span class="poste__contrat">{p.contrat}</span>
-                      <span class="poste__date">{p.debut}</span>
+                      <span class="poste__date">{e.actuel && j === 0 ? depuis(p.debut) : p.debut}</span>
                     </span>
                   </li>
                 ))}
