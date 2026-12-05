@@ -131,6 +131,29 @@ export const identite = {
   linkedin: 'https://www.linkedin.com/in/th%C3%A9ophile-garin-%F0%9F%90%A7-58564a138/',
 } as const;
 
+/** Un poste de la section « expérience » (src/components/Experience.astro). */
+export interface Experience {
+  /** Date de début, écrite telle qu'elle s'affiche. */
+  debut: string;
+  poste: string;
+  contrat: 'CDI' | 'CDD' | 'Alternance' | 'Stage' | 'Freelance';
+  entreprise: string;
+}
+
+/** Du plus récent au plus ancien : c'est l'ordre d'affichage, de haut en bas.
+ *  Sur ordinateur, les postes alternent à gauche et à droite de la frise. */
+export const experiences: Experience[] = [
+  { debut: 'Septembre 2022', poste: 'Ingénieur système et Cloud', contrat: 'CDI', entreprise: 'Worldline' },
+  { debut: 'Septembre 2020', poste: 'Ingénieur système', contrat: 'Alternance', entreprise: 'Worldline' },
+  { debut: 'Septembre 2019', poste: 'Administrateur système et réseau', contrat: 'Alternance', entreprise: 'SIRS' },
+  { debut: 'Septembre 2018', poste: 'Technicien des outils scientifiques', contrat: 'Alternance', entreprise: 'ONERA – The French Aerospace Lab' },
+  { debut: 'Septembre 2016', poste: 'Technicien de proximité et système', contrat: 'Alternance', entreprise: 'ONERA – The French Aerospace Lab' },
+  { debut: 'Janvier 2016', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Temir Informatique' },
+  { debut: 'Novembre 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Temir Informatique' },
+  { debut: 'Janvier 2015', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
+  { debut: 'Mars 2014', poste: 'Technicien informatique', contrat: 'Stage', entreprise: 'Communauté de communes' },
+];
+
 /** Une ligne de la section « stack » : un domaine, et les outils qu'on y
  *  emploie. Chaque outil est une entrée du tableau et non un fragment d'une
  *  chaîne séparée par des virgules — c'est ce qui permet à la page d'en

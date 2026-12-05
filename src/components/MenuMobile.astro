@@ -1,6 +1,6 @@
 ---
 interface Props {
-  sections: string[];
+  sections: { id: string; libelle: string }[];
   dossiers: { id: string; libelle: string; totalDossier: number }[];
 }
 
@@ -20,7 +20,7 @@ const chemin = Astro.url.pathname.replace(/\/?$/, '/');
     <p class="rubrique">Accueil</p>
     <div class="sections">
       {sections.map((section) => (
-        <a href={`/#${section}`}><span aria-hidden="true">#</span>{section}</a>
+        <a href={`/#${section.id}`}><span aria-hidden="true">#</span>{section.libelle}</a>
       ))}
     </div>
     <div class="entete-dossiers">

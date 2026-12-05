@@ -1,0 +1,256 @@
+---
+// src/components/Experience.astro
+//
+// La section « expérience » de l'accueil : une frise verticale, du poste le
+// plus récent au plus ancien. Reprise de l'ancienne page CV (frise centrale,
+// postes alternés à gauche et à droite, date en face, flèche vers la frise),
+// redessinée avec les couleurs et les polices du site.
+//
+// Sur ordinateur, les postes alternent de part et d'autre de la frise. Sous
+// 720 px, deux colonnes ne tiennent plus : la frise passe à gauche et tous les
+// postes s'empilent à droite, date au-dessus.
+//
+// Les données sont dans src/data/site.ts (experiences).
+
+import { experiences } from '../data/site';
+---
+
+{/* data-fond et data-fond-filet : obstacles et ligne de séparation pour le
+    fond animé de l'accueil (src/lib/fond.ts). */}
+<section id="experience" class="bloc" data-fond-filet>
+  <p class="bloc__label" data-fond="texte"><span class="bloc__diese">#</span> expérience</p>
+  <div class="bloc__corps">
+    <ol class="frise" data-fond="bloc">
+      {
+        experiences.map((e, i) => (
+          <li class:list={['jalon', i % 2 ? 'jalon--droite' : 'jalon--gauche', i === 0 && 'jalon--actuel']}>
+            <p class="jalon__date">{e.debut}</p>
+            <div class="jalon__carte">
+              <h3 class="jalon__poste">{e.poste}</h3>
+              <p class="jalon__meta">
+                <span class="jalon__contrat">{e.contrat}</span>
+                <span class="jalon__entreprise">{e.entreprise}</span>
+              </p>
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<style>
+  /* ---------- Frise ----------
+     La frise est un filet vertical posé au centre de la liste ; chaque poste
+     est une rangée de trois colonnes : carte, frise, date (ou l'inverse une
+     ligne sur deux). Le point de chaque poste se pose sur le filet. */
+  .frise {
+    --largeur-frise: 2.75rem;
+    --point: 0.75rem;
+    position: relative;
+    display: grid;
+    row-gap: 0.9rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .frise::before {
+    content: '';
+    position: absolute;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    left: 50%;
+    width: 2px;
+    translate: -50% 0;
+    background: var(--rule);
+  }
+
+  .jalon {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--largeur-frise) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  /* Le point sur la frise : un anneau rouge, plein pour le poste actuel. */
+  .jalon::before {
+    content: '';
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: var(--point);
+    height: var(--point);
+    border: 2px solid var(--signal);
+    border-radius: 50%;
+    background: var(--void);
+    box-sizing: border-box;
+    z-index: 1;
+  }
+
+  .jalon--actuel::before {
+    background: var(--signal);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--signal) 22%, transparent);
+  }
+
+  .jalon__carte {
+    position: relative;
+    width: min(100%, 26rem);
+    padding: 0.85rem 1.1rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+
+  /* La flèche vers la frise : deux triangles superposés, le premier à la
+     couleur du filet de la carte, le second à celle de son fond. */
+  .jalon__carte::before,
+  .jalon__carte::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    translate: 0 -50%;
+    border: 9px solid transparent;
+  }
+
+  .jalon__date {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    color: var(--dim);
+  }
+
+  .jalon--actuel .jalon__date {
+    color: var(--signal);
+  }
+
+  /* Carte à gauche de la frise, date à droite. */
+  .jalon--gauche .jalon__carte {
+    grid-area: 1 / 1;
+    justify-self: end;
+  }
+
+  .jalon--gauche .jalon__date {
+    grid-area: 1 / 3;
+  }
+
+  .jalon--gauche .jalon__carte::before {
+    left: 100%;
+    border-left-color: var(--rule);
+  }
+
+  .jalon--gauche .jalon__carte::after {
+    left: calc(100% - 1px);
+    border-left-color: var(--panel);
+  }
+
+  /* Carte à droite de la frise, date à gauche. */
+  .jalon--droite .jalon__carte {
+    grid-area: 1 / 3;
+    justify-self: start;
+  }
+
+  .jalon--droite .jalon__date {
+    grid-area: 1 / 1;
+    text-align: right;
+  }
+
+  .jalon--droite .jalon__carte::before {
+    right: 100%;
+    border-right-color: var(--rule);
+  }
+
+  .jalon--droite .jalon__carte::after {
+    right: calc(100% - 1px);
+    border-right-color: var(--panel);
+  }
+
+  .jalon__poste {
+    margin: 0 0 0.45rem;
+    font-family: var(--display);
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--text);
+    text-wrap: balance;
+  }
+
+  .jalon__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.6rem;
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--dim);
+  }
+
+  /* Même pastille que les tags des travaux et les organismes des certifs. */
+  .jalon__contrat {
+    padding: 0.1rem 0.5rem;
+    border: 1px solid var(--rule);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--text);
+  }
+
+  .jalon--actuel .jalon__contrat {
+    border-color: var(--signal);
+    color: var(--signal);
+  }
+
+  /* ---------- Une seule colonne ----------
+     La frise passe sur la gauche ; date au-dessus de la carte, flèche vers la
+     gauche pour tous les postes. */
+  @media (max-width: 720px) {
+    .frise {
+      --largeur-frise: 1.75rem;
+      row-gap: 1.1rem;
+    }
+
+    .frise::before {
+      left: calc(var(--largeur-frise) / 2);
+    }
+
+    .jalon {
+      grid-template-columns: var(--largeur-frise) minmax(0, 1fr);
+      row-gap: 0.4rem;
+      align-items: start;
+    }
+
+    .jalon::before {
+      grid-area: 2 / 1;
+      align-self: center;
+    }
+
+    .jalon--gauche .jalon__date,
+    .jalon--droite .jalon__date {
+      grid-area: 1 / 2;
+      text-align: left;
+      padding-inline-start: 0.6rem;
+    }
+
+    .jalon--gauche .jalon__carte,
+    .jalon--droite .jalon__carte {
+      grid-area: 2 / 2;
+      justify-self: stretch;
+      width: auto;
+      margin-inline-start: 0.6rem;
+    }
+
+    .jalon--gauche .jalon__carte::before,
+    .jalon--droite .jalon__carte::before {
+      left: auto;
+      right: 100%;
+      border-left-color: transparent;
+      border-right-color: var(--rule);
+    }
+
+    .jalon--gauche .jalon__carte::after,
+    .jalon--droite .jalon__carte::after {
+      left: auto;
+      right: calc(100% - 1px);
+      border-left-color: transparent;
+      border-right-color: var(--panel);
+    }
+  }
+</style>

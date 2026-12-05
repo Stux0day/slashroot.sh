@@ -144,7 +144,14 @@ const construireArbre = (
 };
 
 const parDossier = regrouperPar(tousLesArticles, 0);
-const sections = ['stack', 'travaux', ...(certifs.length ? ['certifs'] : [])];
+// Ancre (id de la section sur l'accueil) et libellé affiché, qui peut porter
+// un accent que l'ancre n'a pas.
+const sections = [
+  { id: 'experience', libelle: 'expérience' },
+  { id: 'stack', libelle: 'stack' },
+  { id: 'travaux', libelle: 'travaux' },
+  ...(certifs.length ? [{ id: 'certifs', libelle: 'certifs' }] : []),
+];
 
 const nonDeclares = [...parDossier.keys()]
   .filter((id) => !dossiersDeclares.some((d) => d.id === id))
@@ -252,7 +259,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   </nav>
 
   <nav class="topbar__nav" aria-label="Sections du site">
-    {sections.map((section) => <a href={`/#${section}`}>{section}</a>)}
+    {sections.map((section) => <a href={`/#${section.id}`}>{section.libelle}</a>)}
     <MenuMobile {sections} {dossiers} />
   </nav>
 </header>
@@ -579,7 +586,8 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     list-style: none;
   }
 
-  /* Rubik Glitch est large : à partir d'environ 1320px, la colonne du centre
+  /* Rubik Glitch est large : sous environ 1640px (depuis l'ajout du lien
+     « expérience » et du nom complet à gauche), la colonne du centre
      vient heurter celle de droite. Les 1fr symétriques y sont pour beaucoup —
      ils centrent le bloc du milieu sur la page sans tenir compte du fait que la
      zone de droite est bien plus encombrante que l'identité à gauche.
@@ -589,7 +597,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
      ce qui reste et s'y centre. Le bloc du milieu s'en trouve légèrement décalé
      à droite du centre de la page, mais le chevauchement devient impossible par
      construction plutôt que par réglage de tailles. */
-  @media (max-width: 1400px) {
+  @media (max-width: 1700px) {
     .topbar {
       grid-template-columns: auto 1fr auto;
     }
