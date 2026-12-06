@@ -775,14 +775,21 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
       }
 
       /* ---------- Panneaux de travaux ---------- */
-      /* Autant de colonnes de 17rem que la largeur en permet : trois
-         travaux tiennent sur une rangée à partir d'environ 1200 px. */
+      /* Quatre travaux : une rangée de quatre sur grand écran, deux rangées
+         de deux en dessous. En auto-fit, la grille passait à 3 + 1 vers
+         1200 px et laissait une carte seule sur sa rangée. */
       .grille {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 1px;
         background: var(--rule);
         border: 1px solid var(--rule);
+      }
+
+      @media (min-width: 1400px) {
+        .grille {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
       }
 
       .panneau {

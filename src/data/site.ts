@@ -409,6 +409,12 @@ export const travaux: Travail[] = [
       "Reproduction sur OVHcloud d'une plateforme déjà en service, pour valider qu'elle peut être redéployée à l'identique chez un autre fournisseur ; adaptation de l'outillage existant à ce nouvel environnement.",
     tags: ['OVHcloud', 'POC', 'Reproductibilité'],
   },
+  {
+    titre: 'Plateforme Wazuh pour le SOC',
+    resume:
+      "Déploiement d'une plateforme Wazuh pour l'équipe SOC, conçue pour être étendue à l'ensemble des périmètres souverains.",
+    tags: ['Wazuh', 'SIEM', 'SOC', 'Cloud souverain'],
+  },
 ];
 
 export interface Certif {
