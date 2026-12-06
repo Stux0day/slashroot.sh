@@ -411,6 +411,12 @@ export const travaux: Travail[] = [
       "Instrumentation d'un parc d'instances Tomcat en pré-production : collecte JMX via Telegraf, métriques JVM et pools de connexions, stratégies de suppression d'alertes côté Zabbix.",
     tags: ['Zabbix', 'Telegraf', 'JMX', 'Tomcat'],
   },
+  {
+    titre: 'Preuve de concept sur OVHcloud',
+    resume:
+      "Reproduction sur OVHcloud d'une plateforme déjà en service, pour valider qu'elle peut être redéployée à l'identique chez un autre fournisseur ; adaptation de l'outillage existant à ce nouvel environnement.",
+    tags: ['OVHcloud', 'POC', 'Reproductibilité'],
+  },
 ];
 
 export interface Certif {
