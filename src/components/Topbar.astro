@@ -485,8 +485,10 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   .dossier {
     position: relative;
     /* Temps pendant lequel le menu reste ouvert après que la souris
-       l'a quitté, pour laisser le temps d'aller cliquer. */
-    --delai-fermeture: 1s;
+       l'a quitté : de quoi rattraper un écart de trajectoire, sans le
+       laisser traîner (il était d'une seconde, et le menu semblait
+       rester ouvert pour rien). */
+    --delai-fermeture: 0.3s;
   }
 
   /* Les noms de dossiers reprennent la Rubik Glitch de l'identité : la barre
@@ -588,7 +590,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
 
   /* Tant que le curseur est quelque part dans la zone des dossiers, seul
      celui qu'il occupe reste ouvert : les autres s'effacent en 0,09 s, sans
-     le délai d'une seconde (qui les faisait se superposer). Ce délai ne joue
+     le délai de fermeture (qui les faisait se superposer). Ce délai ne joue
      donc que lorsqu'on quitte la zone entièrement, c'est-à-dire quand on
      descend cliquer sur un article. */
   .topbar__dossiers:hover .dossier:not(:hover) .dossier__menu:not(:focus-within) {
@@ -603,7 +605,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   /* Un clic en dehors de tous les dossiers (voir le script en bas de
      fichier) supprime ponctuellement le délai de fermeture : la souris a
      déjà quitté le dossier à ce moment-là, donc le menu est de toute façon
-     déjà en train de se refermer — seule l'attente d'une seconde change. */
+     déjà en train de se refermer — seule l'attente de --delai-fermeture change. */
   .dossier__menu.dossier__menu--fermer-immediat {
     transition: none;
   }
@@ -802,66 +804,17 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     }
   }
 
-  /* ---------- Trois îlots (grand écran) ----------
-     Plus de barre pleine largeur : le nom, les dossiers et les sections
-     deviennent trois pilules en verre dépoli, détachées du haut de l'écran,
-     qui restent collées en flottant ; la page reste visible entre elles.
-     La barre elle-même n'est plus qu'un support transparent, qui laisse
-     passer les clics entre les îlots. L'élément survolé ou en cours prend un
-     fond arrondi au lieu du trait. Sous 1201 px, les trois îlots ne tiennent
-     plus sur une ligne : la barre empilée ci-dessus reprend la main. */
-  @media (min-width: 1201px) {
-    .topbar {
-      --barre-pad: 0.55rem;
-      top: 0.75rem;
-      /* Centre vraiment centré tant qu'il y a la place ; sinon les côtés
-         gardent la largeur de leur contenu et le centre se décale. */
-      grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
-      margin-top: 0.75rem;
-      padding: 0 var(--marge);
-      border: 0;
-      background: none;
-      backdrop-filter: none;
-      pointer-events: none;
-    }
-
-    .topbar.est-defilee {
-      box-shadow: none;
-    }
-
-    .topbar__id,
-    .topbar__dossiers,
-    .topbar__nav {
-      pointer-events: auto;
-      align-self: center;
-      border: 1px solid color-mix(in srgb, var(--rule) 60%, var(--dim) 25%);
-      border-radius: 999px;
-      background: color-mix(in srgb, var(--panel) 80%, transparent);
-      backdrop-filter: blur(12px) saturate(1.2);
-      box-shadow: 0 14px 34px -22px rgb(0 0 0 / 0.95);
-      transition: box-shadow 0.25s ease;
-    }
-
-    .topbar.est-defilee :is(.topbar__id, .topbar__dossiers, .topbar__nav) {
-      box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.95);
-    }
-
-    .topbar__id {
-      padding: 0.35rem 1rem 0.35rem 0.35rem;
-      font-size: 1.15rem;
-    }
-
-    .topbar__dossiers,
-    .topbar__nav {
-      gap: 0.1rem;
-      padding: 0.35rem;
-    }
-
+  /* ---------- Survol arrondi (ordinateur et tablette) ----------
+     Le dossier ou le lien survolé prend un fond arrondi, rouge pour
+     l'élément en cours (section lue, dossier de l'article ouvert). Le fond
+     déborde de son texte par des marges négatives : la barre garde
+     exactement sa largeur. Il remplace le trait souligné. */
+  @media (min-width: 641px) {
     .dossier__nom,
     .topbar__nav a {
-      padding: 0.45em 0.7em;
+      margin: -0.4em -0.45em;
+      padding: 0.4em 0.45em;
       border-radius: 999px;
-      font-size: 1.02rem;
       transition:
         background-color 0.15s ease,
         color 0.15s ease;
@@ -872,7 +825,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     .dossier:has(.dossier__menu:focus-within) .dossier__nom,
     .topbar__nav a:hover,
     .topbar__nav a:focus-visible {
-      background: color-mix(in srgb, var(--text) 7%, transparent);
+      background: color-mix(in srgb, var(--text) 8%, transparent);
     }
 
     .dossier--courant .dossier__nom,
@@ -880,22 +833,28 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       background: color-mix(in srgb, var(--signal) 15%, transparent);
     }
 
-    /* Le trait sous les liens laisse la place au fond arrondi. */
+    /* Un peu plus d'écart, pour que le fond ne touche pas les voisins. */
+    .topbar__dossiers,
+    .topbar__nav {
+      gap: clamp(1.35rem, 1.6vw, 1.85rem);
+    }
+
     .topbar__nav a::after,
     .dossier__nom::after {
       display: none;
     }
 
-    /* Menus : arrondis eux aussi, un peu sous l'îlot. */
+    /* Menus aux coins arrondis, lignes surlignées en pastille. */
     .dossier__menu {
-      top: calc(100% + 0.9rem);
+      padding: 0.35rem 0;
       border-radius: 14px;
       overflow: hidden;
     }
 
-    .dossier__menu::before {
-      inset: -0.9rem 0 auto 0;
-      height: 0.9rem;
+    .arbre {
+      margin: 0 0.35rem;
+      padding: 0 0.55rem;
+      border-radius: 8px;
     }
   }
 
@@ -966,6 +925,23 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       const actif = document.activeElement;
       if (actif instanceof HTMLElement && actif.closest('.dossier') && !dossier.contains(actif)) actif.blur();
     });
+    // La souris quitte le dossier : on rend le focus laissé par un clic
+    // (sous-dossier déplié), sinon le menu restait ouvert jusqu'au prochain
+    // clic ailleurs. Il se ferme alors après --delai-fermeture, comme
+    // n'importe quel survol.
+    dossier.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const actif = document.activeElement;
+      if (actif instanceof HTMLElement && dossier.contains(actif)) actif.blur();
+    });
+  });
+
+  // Échap ferme le menu ouvert au clavier (la tabulation reprend ensuite
+  // depuis l'endroit quitté).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const actif = document.activeElement;
+    if (actif instanceof HTMLElement && actif.closest('.dossier')) actif.blur();
   });
 
   // ---------- Ombre au défilement, hauteur publiée ----------
