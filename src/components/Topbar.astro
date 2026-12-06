@@ -153,6 +153,10 @@ const sections = [
   { id: 'travaux', libelle: 'travaux' },
 ];
 
+// Dossier de la page en cours (/blog/<dossier>/…) : son nom reste souligné
+// en rouge dans la barre.
+const dossierCourant = Astro.url.pathname.match(/^\/blog\/([^/]+)/)?.[1];
+
 const nonDeclares = [...parDossier.keys()]
   .filter((id) => !dossiersDeclares.some((d) => d.id === id))
   .sort((a, b) => a.localeCompare(b, 'fr'))
@@ -193,7 +197,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   <nav class="topbar__dossiers" aria-label="Dossiers d'articles">
     {
       dossiers.map((dossier) => (
-        <div class="dossier">
+        <div class:list={['dossier', dossier.id === dossierCourant && 'dossier--courant']}>
           {/* Un clic simple n'ouvre rien : c'est :hover/:focus-visible qui
               pilote l'affichage, donc souris, clavier et tactile fonctionnent
               sans JavaScript. Le double-clic est la seule action portée par
@@ -259,7 +263,11 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   </nav>
 
   <nav class="topbar__nav" aria-label="Sections du site">
-    {sections.map((section) => <a href={`/#${section.id}`}>{section.libelle}</a>)}
+    {sections.map((section) => (
+      <a href={`/#${section.id}`} data-section={section.id}>
+        {section.libelle}
+      </a>
+    ))}
     <MenuMobile {sections} {dossiers} />
   </nav>
 </header>
@@ -395,8 +403,72 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     text-decoration: none;
   }
 
-  .topbar__nav a:hover {
+  .topbar__nav a:hover,
+  .topbar__nav a[aria-current] {
     color: var(--signal);
+  }
+
+  /* ---------- Repères (ordinateur et tablette) ----------
+     Un trait rouge sous le lien survolé, sous la section de l'accueil en
+     cours de lecture (aria-current, posé par le script en bas de fichier)
+     et sous le dossier de l'article ouvert. Il se déploie de gauche à
+     droite ; sans animation pour qui en demande moins. */
+  .topbar__nav a,
+  .dossier__nom {
+    position: relative;
+  }
+
+  .topbar__nav a::after,
+  .dossier__nom::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -0.5em;
+    height: 2px;
+    background: var(--signal);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+  }
+
+  .topbar__nav a:hover::after,
+  .topbar__nav a:focus-visible::after,
+  .topbar__nav a[aria-current]::after,
+  .dossier:hover .dossier__nom::after,
+  .dossier__nom:focus-visible::after,
+  .dossier:has(.dossier__menu:focus-within) .dossier__nom::after,
+  .dossier--courant .dossier__nom::after {
+    transform: scaleX(1);
+  }
+
+  .dossier--courant .dossier__nom {
+    color: var(--signal);
+  }
+
+  /* Barre resserrée dès qu'on a fait défiler la page (classe posée par le
+     script) : moins de hauteur prise sur la lecture, un voile plus dense et
+     une ombre pour la détacher du contenu. Les menus suivent, ils
+     s'ouvrent sous la barre via --barre-pad. */
+  @media (min-width: 641px) {
+    .topbar {
+      transition:
+        padding 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+
+    .topbar.est-compacte {
+      --barre-pad: clamp(0.55rem, 0.8vw, 0.8rem);
+      box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.9);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .topbar,
+    .topbar__nav a::after,
+    .dossier__nom::after {
+      transition: none;
+    }
   }
 
   /* ---------- Dossiers ---------- */
@@ -704,6 +776,66 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       });
     });
   });
+
+  // ---------- Barre resserrée ----------
+  // Dès que la page a défilé de quelques pixels.
+  const barre = document.querySelector<HTMLElement>('.topbar');
+  if (barre) {
+    const resserrer = () => barre.classList.toggle('est-compacte', scrollY > 8);
+    resserrer();
+    addEventListener('scroll', resserrer, { passive: true });
+  }
+
+  // ---------- Section en cours ----------
+  // Sur l'accueil, le lien de la section lue passe en rouge (aria-current).
+  // « parcours » couvre expérience, formations et certifs : selon la largeur,
+  // elles sont réunies dans .groupe-parcours ou se suivent. Les éléments
+  // effacés (display: contents) n'ont pas de boîte : seuls ceux qui en ont
+  // une comptent, et l'on prend l'étendue de tous.
+  const ZONES: Record<string, string[]> = {
+    parcours: ['.groupe-parcours', '#experience', '#formations', '#certifs'],
+    stack: ['#stack'],
+    travaux: ['#travaux'],
+  };
+  const liensSections = [...document.querySelectorAll<HTMLAnchorElement>('.topbar__nav a[data-section]')];
+  const zones = liensSections
+    .map((lien) => ({
+      lien,
+      elements: (ZONES[lien.dataset.section ?? ''] ?? [])
+        .map((s) => document.querySelector<HTMLElement>(s))
+        .filter((e): e is HTMLElement => e !== null),
+    }))
+    .filter((z) => z.elements.length);
+
+  if (zones.length) {
+    let attente = 0;
+    const suivre = () => {
+      attente = 0;
+      // La ligne de lecture : un peu au-dessus du milieu de l'écran. Tout en
+      // bas de la page, la dernière section, qui ne peut pas l'atteindre.
+      const ligne = (barre?.offsetHeight ?? 0) + innerHeight * 0.4;
+      const enBas = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+      let courant: HTMLAnchorElement | null = null;
+      for (const { lien, elements } of zones) {
+        const boites = elements.filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect());
+        if (!boites.length) continue;
+        const haut = Math.min(...boites.map((r) => r.top));
+        const bas = Math.max(...boites.map((r) => r.bottom));
+        if (haut <= ligne && bas > ligne) courant = lien;
+        if (enBas && haut < innerHeight) courant = lien;
+      }
+      for (const { lien } of zones) {
+        if (lien === courant) lien.setAttribute('aria-current', 'location');
+        else lien.removeAttribute('aria-current');
+      }
+    };
+    const planifier = () => {
+      if (!attente) attente = requestAnimationFrame(suivre);
+    };
+    suivre();
+    addEventListener('scroll', planifier, { passive: true });
+    addEventListener('resize', planifier);
+  }
 
   // Un clic hors de tout dossier a déjà fait perdre le survol/focus qui
   // gardait le menu ouvert ; seul le délai de fermeture (--delai-fermeture)

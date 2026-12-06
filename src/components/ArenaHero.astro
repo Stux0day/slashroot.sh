@@ -1945,6 +1945,9 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     dimensions.observe(hero);
     dimensions.observe(document.body);
     for (const section of sections) dimensions.observe(section);
+    // La barre se resserre au défilement (Topbar.astro) : sa hauteur entre
+    // dans le calcul des seuils.
+    if (barre) dimensions.observe(barre);
     const suivreDefilement = () => {
       if (paliers.length < 2) return;
       const avant = destination;
