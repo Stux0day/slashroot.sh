@@ -328,7 +328,8 @@ export const stack: LigneStack[] = [
   // instance qu'on provisionne, distinction qui n'intéresse plus grand monde.
   // « exploitation » lui est adjoint parce que tenir un parc et le surveiller
   // sont le même métier — Zabbix et Telegraf s'installent et se maintiennent
-  // comme le reste, et ITIL décrit la façon de s'en servir.
+  // comme le reste. (InfluxDB, JMX et ITIL retirés à ta demande ; ITIL reste
+  // dans les certifs.)
   // HAProxy et TLS sont ici plutôt qu'avec les réseaux — un démon qu'on
   // installe et supervise, des certificats qu'on émet et qu'on renouvelle :
   // du travail de système. Le blog dit déjà la même chose, son article sur
@@ -347,20 +348,17 @@ export const stack: LigneStack[] = [
       'OVH',
       'Zabbix',
       'Telegraf',
-      'InfluxDB',
-      'JMX',
-      'ITIL',
     ],
   },
   // Un seul domaine et non deux : séparer « développement » d'« automatisation »
   // obligerait à trancher où va Bash, qui est les deux à la fois.
   {
     domaine: 'développement & automatisation',
-    outils: ['Bash', 'Python', 'Go', 'Terraform', 'Git', 'CI/CD'],
+    outils: ['Bash', 'Python', 'Go', 'Terraform', 'Ansible', 'Git', 'CI/CD'],
   },
-  // Repris du CV : les hyperviseurs sur lesquels tournent les machines de
-  // l'infrastructure.
-  { domaine: 'virtualisation', outils: ['Proxmox', 'VMware ESXi', 'KVM'] },
+  // Les hyperviseurs sur lesquels tournent les machines de l'infrastructure,
+  // et Vagrant pour monter des environnements de VM reproductibles.
+  { domaine: 'virtualisation', outils: ['Proxmox', 'VMware ESXi', 'Vagrant'] },
   // Repris du CV : le versant Windows du métier et l'inventaire du parc.
   {
     domaine: 'Windows & gestion de parc',
