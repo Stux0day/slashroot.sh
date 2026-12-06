@@ -358,7 +358,8 @@ export const stack: LigneStack[] = [
   },
   // Les hyperviseurs sur lesquels tournent les machines de l'infrastructure,
   // et Vagrant pour monter des environnements de VM reproductibles.
-  { domaine: 'virtualisation', outils: ['Proxmox', 'VMware ESXi', 'Vagrant'] },
+  // vRA : VMware vRealize Automation (aujourd'hui Aria Automation).
+  { domaine: 'virtualisation', outils: ['Proxmox', 'VMware ESXi', 'vRA', 'Vagrant', 'IaaS'] },
   // Repris du CV : le versant Windows du métier et l'inventaire du parc.
   {
     domaine: 'Windows & gestion de parc',
