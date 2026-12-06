@@ -1,6 +1,6 @@
 ---
-title: 'ProFTPD'
-description: "ProFTPD."
+title: 'Installation de Proxmox VE'
+description: "Installation pas à pas de Proxmox VE, de l'accord de licence au récapitulatif avant installation."
 pubDate: 'Jul 29 2026'
 updatedDate: 'Aug 12 2026'
 ---

@@ -454,28 +454,25 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     color: var(--signal);
   }
 
-  /* Barre resserrée dès qu'on a fait défiler la page (classe posée par le
-     script) : moins de hauteur prise sur la lecture, un voile plus dense et
-     une ombre pour la détacher du contenu. Les menus suivent, ils
-     s'ouvrent sous la barre via --barre-pad. */
-  @media (min-width: 641px) {
-    .topbar {
-      transition:
-        padding 0.25s ease,
-        box-shadow 0.25s ease;
-    }
+  /* Dès qu'on a fait défiler la page (classe posée par le script), une
+     ombre détache la barre du contenu. Sa hauteur, elle, ne change pas : la
+     barre occupe une place dans la page, et la resserrer faisait remonter
+     tout le contenu d'un coup au début du défilement. */
+  .topbar {
+    transition: box-shadow 0.25s ease;
+  }
 
-    .topbar.est-compacte {
-      --barre-pad: clamp(0.55rem, 0.8vw, 0.8rem);
-      box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.9);
-    }
+  .topbar.est-defilee {
+    box-shadow: 0 10px 24px -18px rgb(0 0 0 / 0.9);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .topbar,
     .topbar__nav a::after,
     .dossier__nom::after,
-    .arbre__fleche {
+    .arbre__fleche,
+    .arbre,
+    .arbre-groupe details::details-content {
       transition: none;
     }
 
@@ -554,9 +551,9 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
        ci-dessous le remet à zéro, donc l'ouverture reste instantanée.
        visibility bascule après le fondu, pas pendant. */
     transition:
-      opacity 0.15s ease var(--delai-fermeture),
-      transform 0.15s ease var(--delai-fermeture),
-      visibility 0s linear calc(var(--delai-fermeture) + 0.15s);
+      opacity 0.2s ease var(--delai-fermeture),
+      transform 0.2s ease var(--delai-fermeture),
+      visibility 0s linear calc(var(--delai-fermeture) + 0.2s);
   }
 
   /* Pont invisible au-dessus du menu : sans lui, la souris qui descend
@@ -582,18 +579,25 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     visibility: visible;
     opacity: 1;
     transform: none;
-    transition-delay: 0s;
+    /* Ouverture : un fondu court qui décélère, sans attente. */
+    transition:
+      opacity 0.18s cubic-bezier(0.2, 0.7, 0.2, 1),
+      transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+      visibility 0s;
   }
 
   /* Tant que le curseur est quelque part dans la zone des dossiers, seul
-     celui qu'il occupe reste ouvert : les autres se ferment sur-le-champ,
-     sans fondu — c'est le fondu qui les faisait se superposer.
-     Le délai d'une seconde ne joue donc que lorsqu'on quitte la zone
-     entièrement, c'est-à-dire quand on descend cliquer sur un article. */
+     celui qu'il occupe reste ouvert : les autres s'effacent en 0,09 s, sans
+     le délai d'une seconde (qui les faisait se superposer). Ce délai ne joue
+     donc que lorsqu'on quitte la zone entièrement, c'est-à-dire quand on
+     descend cliquer sur un article. */
   .topbar__dossiers:hover .dossier:not(:hover) .dossier__menu:not(:focus-within) {
     visibility: hidden;
     opacity: 0;
-    transition: none;
+    transition:
+      opacity 0.09s ease,
+      transform 0.09s ease,
+      visibility 0s linear 0.09s;
   }
 
   /* Un clic en dehors de tous les dossiers (voir le script en bas de
@@ -610,6 +614,28 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     align-items: baseline;
     padding: 0 0.9rem;
     white-space: nowrap;
+  }
+
+  .arbre {
+    transition: background-color 0.12s ease;
+  }
+
+  /* Sous-dossiers : le contenu se déplie en douceur (navigateurs qui
+     savent animer vers « auto » ; ailleurs, il s'ouvre d'un coup). */
+  .dossier__menu {
+    interpolate-size: allow-keywords;
+  }
+
+  .arbre-groupe details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition:
+      block-size 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+      content-visibility 0.22s allow-discrete;
+  }
+
+  .arbre-groupe details[open]::details-content {
+    block-size: auto;
   }
 
   /* Toute la ligne réagit au survol : un fond rouge très léger. */
@@ -845,13 +871,17 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     });
   });
 
-  // ---------- Barre resserrée ----------
-  // Dès que la page a défilé de quelques pixels.
+  // ---------- Ombre au défilement, hauteur publiée ----------
+  // --hauteur-barre (sur <html>) : les éléments collants des pages, comme
+  // les rails d'un article, se calent juste sous la barre.
   const barre = document.querySelector<HTMLElement>('.topbar');
   if (barre) {
-    const resserrer = () => barre.classList.toggle('est-compacte', scrollY > 8);
-    resserrer();
-    addEventListener('scroll', resserrer, { passive: true });
+    const ombrer = () => barre.classList.toggle('est-defilee', scrollY > 8);
+    ombrer();
+    addEventListener('scroll', ombrer, { passive: true });
+    const publier = () => document.documentElement.style.setProperty('--hauteur-barre', `${barre.offsetHeight}px`);
+    publier();
+    new ResizeObserver(publier).observe(barre);
   }
 
   // ---------- Section en cours ----------
