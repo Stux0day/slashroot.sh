@@ -8,11 +8,9 @@ updatedDate: 'Dec 06 2026'
 import FiltreMode from '../../../../components/FiltreMode.astro';
 import Mode from '../../../../components/Mode.astro';
 
-Arch Linux est une distribution GNU/Linux légère et flexible, conçue selon le principe KISS (*Keep It Simple, Stupid*). Elle suit un modèle de mise à jour continue (*rolling release*) : on dispose en permanence des dernières versions des logiciels, sans jamais réinstaller le système. Les paquets sont gérés par **pacman**, et la communauté entretient l'**AUR** (*Arch User Repository*), un vaste dépôt de paquets maintenus par les utilisateurs.
+Arch Linux est une distribution légère en mise à jour continue (*rolling release*), gérée par **pacman**. Sans installateur graphique, on construit le système commande par commande : c'est ce que déroule cet article, vérifié sur deux machines virtuelles VMware, l'une en **BIOS**, l'autre en **UEFI**.
 
-Arch ne fournit pas d'installateur graphique : on construit le système soi-même, commande par commande. C'est ce qui le rend formateur, et c'est ce que déroule cet article.
-
-Toutes les commandes ont été vérifiées sur deux installations réelles, dans des machines virtuelles VMware avec un disque de 20 Go et l'image d'installation du 1er décembre 2026 : l'une démarrée en **BIOS**, l'autre en **UEFI**. Les étapes propres à chaque mode sont signalées.
+> **Filtre BIOS / UEFI** : dans la colonne de gauche (au-dessus de l'article sur téléphone), il n'affiche que les étapes et les commandes du mode de démarrage choisi.
 
 ![Menu de démarrage de l'image d'installation Arch Linux, en BIOS](./images/archlinux-installation-facile-01.png)
 
