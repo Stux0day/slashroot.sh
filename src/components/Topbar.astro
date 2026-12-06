@@ -68,6 +68,8 @@ type LigneNoeud = {
   libelle: string;
   type: 'noeud';
   enfants: LigneSimple[];
+  /** Nombre d'articles du sous-dossier, affiché à côté de son nom. */
+  total: number;
 };
 type Ligne = LigneSimple | LigneNoeud;
 
@@ -139,7 +141,7 @@ const construireArbre = (
       });
     }
 
-    return { prefixe: branche, libelle: `${sous.nom}/`, type: 'noeud', enfants };
+    return { prefixe: branche, libelle: `${sous.nom}/`, type: 'noeud', enfants, total: sous.total };
   });
 };
 
@@ -205,6 +207,16 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
               (voir le script en bas de fichier). */}
           <button class="dossier__nom" type="button" data-dossier-tout>{dossier.libelle}</button>
           <ul class="dossier__menu">
+            {/* En tête : la commande qui « liste » le dossier, et son nombre
+                d'articles. */}
+            <li class="menu__tete">
+              <span class="menu__commande" aria-hidden="true">
+                <span class="menu__invite">$</span> ls ~/blog/{dossier.id}
+              </span>
+              <span class="menu__compte">
+                {dossier.totalDossier} article{dossier.totalDossier > 1 ? 's' : ''}
+              </span>
+            </li>
             {dossier.lignes.map((ligne) =>
               ligne.type === 'noeud' ? (
                 <li class="arbre-groupe">
@@ -218,6 +230,8 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
                         {ligne.prefixe}
                       </span>
                       <span class="arbre__libelle">{ligne.libelle}</span>
+                      <span class="arbre__compte">{ligne.total}</span>
+                      <span class="arbre__fleche" aria-hidden="true">▸</span>
                     </summary>
                     <ul class="arbre__enfants">
                       {ligne.enfants.map((enfant) => (
@@ -226,7 +240,9 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
                             {enfant.prefixe}
                           </span>
                           {enfant.href ? (
-                            <a href={enfant.href}>{enfant.libelle}</a>
+                            <a href={enfant.href} title={enfant.libelle}>
+                              {enfant.libelle}
+                            </a>
                           ) : (
                             <span class="arbre__libelle">{enfant.libelle}</span>
                           )}
@@ -243,7 +259,9 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
                     {ligne.prefixe}
                   </span>
                   {ligne.href ? (
-                    <a href={ligne.href}>{ligne.libelle}</a>
+                    <a href={ligne.href} title={ligne.type === 'article' ? ligne.libelle : undefined}>
+                      {ligne.libelle}
+                    </a>
                   ) : (
                     <span class="arbre__libelle">{ligne.libelle}</span>
                   )}
@@ -254,6 +272,13 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
               <li class="arbre arbre--reste">
                 <span class="arbre__branche" aria-hidden="true">└─ </span>
                 <span class="arbre__libelle">dossier vide</span>
+              </li>
+            )}
+            {dossier.totalDossier > 0 && (
+              <li class="menu__pied">
+                <a href={`/blog/${dossier.id}/`}>
+                  ouvrir le dossier <span aria-hidden="true">→</span>
+                </a>
               </li>
             )}
           </ul>
@@ -466,8 +491,13 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   @media (prefers-reduced-motion: reduce) {
     .topbar,
     .topbar__nav a::after,
-    .dossier__nom::after {
+    .dossier__nom::after,
+    .arbre__fleche {
       transition: none;
+    }
+
+    .dossier__menu {
+      transform: none;
     }
   }
 
@@ -523,13 +553,16 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     /* max-content pour que les branches ne soient jamais rognées ; le
        plafond évite qu'un titre à rallonge déborde de l'écran. */
     width: max-content;
-    min-width: 16rem;
-    max-width: min(90vw, 30rem);
+    min-width: 19rem;
+    max-width: min(90vw, 34rem);
     margin: 0;
-    padding: 0.4rem 0;
+    padding: 0 0 0.35rem;
     border: 1px solid var(--rule);
+    border-top: 2px solid var(--signal);
     background: var(--panel);
+    box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.85);
     list-style: none;
+    transform: translateY(-0.35rem);
     /* visibility plutôt que display : display:none retirerait les liens
        de l'ordre de tabulation avant que le focus puisse ouvrir. */
     visibility: hidden;
@@ -539,6 +572,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
        visibility bascule après le fondu, pas pendant. */
     transition:
       opacity 0.15s ease var(--delai-fermeture),
+      transform 0.15s ease var(--delai-fermeture),
       visibility 0s linear calc(var(--delai-fermeture) + 0.15s);
   }
 
@@ -564,6 +598,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
   .dossier__menu:focus-within {
     visibility: visible;
     opacity: 1;
+    transform: none;
     transition-delay: 0s;
   }
 
@@ -586,12 +621,91 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     transition: none;
   }
 
+  /* ---------- En-tête et pied du menu ---------- */
+  .menu__tete {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.5rem;
+    margin-bottom: 0.3rem;
+    padding: 0.6rem 0.9rem 0.55rem;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.75rem;
+    color: var(--dim);
+    white-space: nowrap;
+  }
+
+  .menu__invite {
+    color: var(--signal);
+  }
+
+  .menu__compte {
+    font-size: 0.7rem;
+  }
+
+  .menu__pied {
+    margin-top: 0.3rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .menu__pied a {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.55rem 0.9rem 0.25rem;
+    color: var(--dim);
+    font-size: 0.78rem;
+    text-decoration: none;
+  }
+
+  .menu__pied a:hover,
+  .menu__pied a:focus-visible {
+    color: var(--signal);
+  }
+
   /* ---------- Lignes d'arborescence ---------- */
   .arbre {
     display: flex;
     align-items: baseline;
     padding: 0 0.9rem;
     white-space: nowrap;
+  }
+
+  /* Toute la ligne réagit au survol : un fond rouge très léger. */
+  .arbre--article:hover,
+  .arbre--article:focus-within,
+  summary.arbre--noeud:hover,
+  summary.arbre--noeud:focus-visible {
+    background: color-mix(in srgb, var(--signal) 9%, transparent);
+  }
+
+  /* Sous-dossier : son nombre d'articles, puis une flèche qui pivote quand
+     il est ouvert, pour dire qu'il se déplie. */
+  .arbre__compte {
+    flex: none;
+    margin-left: 0.6rem;
+    padding: 0 0.4rem;
+    border: 1px solid var(--rule);
+    font-size: 0.66rem;
+    line-height: 1.5;
+    color: var(--dim);
+  }
+
+  .arbre__fleche {
+    flex: none;
+    margin-left: auto;
+    padding-left: 1.25rem;
+    color: var(--dim);
+    font-size: 0.7rem;
+    transition: rotate 0.15s ease;
+  }
+
+  details[open] > summary .arbre__fleche {
+    rotate: 90deg;
+    color: var(--signal);
+  }
+
+  details[open] > summary .arbre__libelle {
+    color: var(--signal);
   }
 
   /* Les connecteurs doivent rester en chasse fixe et conserver leurs
@@ -774,6 +888,18 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       details.forEach((d) => {
         d.open = !toutOuvert;
       });
+    });
+  });
+
+  // ---------- Un seul menu ouvert ----------
+  // Un clic dans un menu (sous-dossier déplié) y laisse le focus, qui le
+  // garde ouvert (:focus-within) : au survol d'un autre dossier, on rend le
+  // focus pour que le premier se ferme au lieu de chevaucher le second.
+  document.querySelectorAll<HTMLElement>('.dossier').forEach((dossier) => {
+    dossier.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const actif = document.activeElement;
+      if (actif instanceof HTMLElement && actif.closest('.dossier') && !dossier.contains(actif)) actif.blur();
     });
   });
 
