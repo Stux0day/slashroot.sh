@@ -29,6 +29,7 @@ export interface Commande {
 
 const IGNORES = new Set(['markdown', 'md', 'html', 'xml', 'apache', 'nginx', 'yaml', 'yml', 'json', 'toml', 'ini', 'conf', 'text', 'txt', 'diff', 'css', 'js', 'ts', 'javascript', 'typescript', 'astro', 'mdx']);
 const SQL = new Set(['sql', 'mysql', 'psql', 'mariadb']);
+const SHELL = new Set(['bash', 'sh', 'shell', 'zsh', 'console']);
 
 // Mots qui ouvrent des lignes de configuration, pas des commandes.
 const MOTS_CONFIG = new Set(['server', 'location', 'listen', 'deb', 'deb-src', 'include', 'options', 'auto', 'iface', 'address', 'netmask', 'gateway', 'nameserver', 'search', 'domain', 'hostname', 'allow', 'deny', 'order', 'proxy_pass', 'root', 'index', 'return', 'if', 'then', 'else', 'fi', 'do', 'done', 'for', 'while', 'case', 'esac', 'function', 'export']);
@@ -137,7 +138,11 @@ export function releverCommandes(markdown: string): Commande[] {
         ajouter(ligne.replace(/\s+/g, ' '), 'sql');
         continue;
       }
-      if (!estCommandeShell(ligne)) continue;
+      // Dans un bloc marqué bash/sh, une variable shell en majuscules
+      // (« URL=https://… », « FICHIER=$(…) ») prépare les commandes
+      // suivantes : on la garde, sinon celles-ci ne marchent pas seules.
+      const variable = SHELL.has(langage) && /^[A-Z_][A-Z0-9_]*=\S/.test(ligne);
+      if (!variable && !estCommandeShell(ligne)) continue;
       while (/\\\s*$/.test(ligne) && j + 1 < contenu.length) {
         j++;
         ligne = ligne.replace(/\\\s*$/, '') + ' ' + contenu[j].trim();

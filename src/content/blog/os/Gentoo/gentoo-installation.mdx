@@ -1,0 +1,468 @@
+---
+title: 'Installer Gentoo'
+description: "Installation de Gentoo pas à pas, en BIOS ou en UEFI : partitionnement, stage3, paquets binaires, noyau précompilé, GRUB et premier démarrage."
+pubDate: 'Dec 06 2026'
+---
+
+import FiltreMode from '../../../../components/FiltreMode.astro';
+import Mode from '../../../../components/Mode.astro';
+
+Gentoo est une distribution source : chaque paquet peut être compilé avec ses propres options, gérées par **Portage** (`emerge`). On l'installe à la main, en partant d'une archive minimale, le **stage3**. Cet article utilise OpenRC, le **noyau précompilé** et les **paquets binaires officiels** : l'installation se fait en quelques dizaines de minutes, sans compiler. Il a été vérifié de bout en bout sur une machine virtuelle VMware en **BIOS** ; la partie **UEFI** suit la méthode du Handbook Gentoo.
+
+> **Filtre BIOS / UEFI** : dans la colonne de gauche (au-dessus de l'article sur téléphone), il n'affiche que les étapes et les commandes du mode de démarrage choisi.
+
+## BIOS ou UEFI ?
+
+Le mode de démarrage de la machine décide de trois choses : la table de partitions (MBR en BIOS, GPT en UEFI), la présence d'une partition EFI, et la façon d'installer GRUB.
+
+**Sur VMware, une nouvelle machine virtuelle démarre par défaut en BIOS.** Pour l'installer en UEFI, il faut le choisir avant le premier démarrage : *VM* → *Settings* → onglet *Options* → *Advanced* → *Firmware type* : **UEFI**, en laissant *Secure Boot* décoché.
+
+On démarre sur l'image **Minimal Installation CD** (amd64), téléchargée sur [gentoo.org/downloads](https://www.gentoo.org/downloads/). On arrive sur une console connectée en root.
+
+Le sélecteur ci-dessous n'affiche que les étapes du mode choisi. Il est repris dans la colonne des commandes, à gauche.
+
+<FiltreMode />
+
+## Préparer l'environnement d'installation
+
+### Clavier en français
+
+La console est en QWERTY. On charge la disposition française, pour la session en cours seulement :
+
+```bash
+loadkeys fr
+```
+
+### Vérifier le mode de démarrage
+
+```bash
+cat /sys/firmware/efi/fw_platform_size
+```
+
+- `64` : la machine a démarré en **UEFI** 64 bits ;
+- `No such file or directory` : elle a démarré en **BIOS**.
+
+### Réseau et heure
+
+En machine virtuelle ou en filaire, le réseau est configuré automatiquement. On vérifie l'accès à Internet :
+
+```bash
+ping -c 3 gentoo.org
+```
+
+Portage vérifie les signatures des fichiers qu'il télécharge : l'horloge doit être juste. On la synchronise une fois avec `chronyd` :
+
+```bash
+chronyd -q 'server pool.ntp.org iburst'
+```
+
+### Continuer en SSH (facultatif)
+
+Taper les commandes depuis son propre poste est plus confortable, et permet le copier-coller. Contrairement à celle d'Arch, l'image de Gentoo ne lance pas le serveur SSH d'elle-même : on donne un mot de passe à root, puis on démarre le service.
+
+```bash
+passwd
+rc-service sshd start
+```
+
+On récupère ensuite l'adresse IP de la machine :
+
+```bash
+ip -br a
+```
+
+```text
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+ens33            UP             192.168.219.133/24 fe80::b11c:a4d2:5307:fa12/64
+```
+
+Puis, depuis son poste :
+
+```bash
+ssh root@192.168.219.133
+```
+
+## Partitionner le disque
+
+On repère d'abord le disque cible, ici `/dev/sda`, puis on lance `fdisk` dessus. Il pose ses questions une à une ; une réponse vide (Entrée) accepte la valeur proposée.
+
+```bash
+fdisk -l
+fdisk /dev/sda
+```
+
+<Mode pour="bios">
+
+### En BIOS : table MBR
+
+Trois partitions, sur un disque de 20 Go :
+
+| Partition   | Taille          | Type       | Usage             |
+| ----------- | --------------- | ---------- | ----------------- |
+| `/dev/sda1` | 12 Go           | Linux (83) | `/`               |
+| `/dev/sda2` | le reste − 2 Go | Linux (83) | `/home`           |
+| `/dev/sda3` | 2 Go            | swap (82)  | mémoire d'échange |
+
+`o` crée une table de partitions MBR vide, `n` ajoute une partition. `+12G` donne 12 Go à la première ; `-2G` arrête la deuxième à 2 Go de la fin du disque, que la troisième occupe entièrement :
+
+```text
+Command (m for help): o
+Command (m for help): n
+Select (default p): p
+Partition number (1-4, default 1): 1
+First sector (2048-41943039, default 2048):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (2048-41943039, default 41943039): +12G
+
+Command (m for help): n
+Select (default p): p
+Partition number (2-4, default 2): 2
+First sector (25167872-41943039, default 25167872):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (25167872-41943039, default 41943039): -2G
+
+Command (m for help): n
+Select (default p): p
+Partition number (3,4, default 3): 3
+First sector (37748736-41943039, default 37748736):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (37748736-41943039, default 41943039):
+```
+
+On marque la troisième comme swap (code `82`), puis on écrit la table sur le disque avec `w` :
+
+```text
+Command (m for help): t
+Partition number (1-3, default 3): 3
+Hex code or alias (type L to list all): 82
+Changed type of partition 'Linux' to 'Linux swap / Solaris'.
+
+Command (m for help): w
+The partition table has been altered.
+```
+
+</Mode>
+
+<Mode pour="uefi">
+
+### En UEFI : table GPT et partition EFI
+
+L'UEFI démarre depuis une **partition EFI**, formatée en FAT32, qui contiendra GRUB. Le noyau, lui, reste dans `/boot`, sur la racine. Quatre partitions :
+
+| Partition   | Taille          | Type             | Usage             |
+| ----------- | --------------- | ---------------- | ----------------- |
+| `/dev/sda1` | 1 Go            | EFI System       | `/efi`            |
+| `/dev/sda2` | 12 Go           | Linux filesystem | `/`               |
+| `/dev/sda3` | le reste − 2 Go | Linux filesystem | `/home`           |
+| `/dev/sda4` | 2 Go            | Linux swap       | mémoire d'échange |
+
+`g` crée une table de partitions GPT vide. `fdisk` accepte des noms courts pour les types : `uefi` pour la partition EFI, `swap` pour la swap.
+
+```text
+Command (m for help): g
+Command (m for help): n
+Partition number (1-128, default 1): 1
+First sector (2048-41943006, default 2048):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (2048-41943006, default 41940991): +1G
+
+Command (m for help): t
+Selected partition 1
+Partition type or alias (type L to list all): uefi
+
+Command (m for help): n
+Partition number (2-128, default 2): 2
+First sector (2099200-41943006, default 2099200):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (2099200-41943006, default 41940991): +12G
+
+Command (m for help): n
+Partition number (3-128, default 3): 3
+First sector (27265024-41943006, default 27265024):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (27265024-41943006, default 41940991): -2G
+
+Command (m for help): n
+Partition number (4-128, default 4): 4
+First sector (37748736-41943006, default 37748736):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (37748736-41943006, default 41940991):
+
+Command (m for help): t
+Partition number (1-4, default 4): 4
+Partition type or alias (type L to list all): swap
+
+Command (m for help): w
+The partition table has been altered.
+```
+
+</Mode>
+
+## Formater et monter
+
+Gentoo s'installe dans `/mnt/gentoo`. On y monte la racine en premier, puis les autres partitions à l'intérieur ; `--mkdir` crée le dossier au passage.
+
+<Mode pour="bios">
+
+### En BIOS
+
+```bash
+mkfs.ext4 /dev/sda1
+mkfs.ext4 /dev/sda2
+mkswap /dev/sda3
+mount --mkdir /dev/sda1 /mnt/gentoo
+mount --mkdir /dev/sda2 /mnt/gentoo/home
+swapon /dev/sda3
+```
+
+</Mode>
+
+<Mode pour="uefi">
+
+### En UEFI
+
+La partition EFI est formatée en FAT32 et montée sur `/efi` :
+
+```bash
+mkfs.fat -F 32 /dev/sda1
+mkfs.ext4 /dev/sda2
+mkfs.ext4 /dev/sda3
+mkswap /dev/sda4
+mount --mkdir /dev/sda2 /mnt/gentoo
+mount --mkdir /dev/sda1 /mnt/gentoo/efi
+mount --mkdir /dev/sda3 /mnt/gentoo/home
+swapon /dev/sda4
+```
+
+</Mode>
+
+## Installer le stage3
+
+Le **stage3** est une archive d'un système Gentoo minimal, publiée chaque semaine. On prend la variante `openrc`, dont le nom exact est donné par un petit fichier texte :
+
+```bash
+cd /mnt/gentoo
+URL=https://distfiles.gentoo.org/releases/amd64/autobuilds
+STAGE3=$(curl -s $URL/latest-stage3-amd64-openrc.txt | grep -o '^[0-9TZ]*/stage3-[^ ]*\.xz')
+wget $URL/$STAGE3 $URL/$STAGE3.asc
+```
+
+On vérifie sa signature avec la clé de Gentoo, déjà présente sur l'image d'installation. On doit lire `Good signature from "Gentoo Linux Release Engineering…"` ; l'avertissement sur la confiance accordée à la clé est normal.
+
+```bash
+gpg --import /usr/share/openpgp-keys/gentoo-release.asc
+gpg --verify stage3-*.tar.xz.asc
+```
+
+On l'extrait en conservant les droits et les attributs des fichiers, puis on supprime l'archive :
+
+```bash
+tar xpf stage3-*.tar.xz --xattrs-include='*.*' --numeric-owner -C /mnt/gentoo
+rm stage3-*.tar.xz*
+```
+
+### Activer les paquets binaires
+
+Par défaut, Portage compile tout. Le stage3 connaît déjà le dépôt de paquets binaires officiel ; il suffit de dire à Portage de s'en servir, dans `make.conf` :
+
+```bash
+nano /mnt/gentoo/etc/portage/make.conf
+```
+
+On ajoute à la fin :
+
+```text
+MAKEOPTS="-j2"
+FEATURES="getbinpkg binpkg-request-signature"
+ACCEPT_LICENSE="-* @FREE @BINARY-REDISTRIBUTABLE"
+```
+
+- `MAKEOPTS` : le nombre de compilations en parallèle, le nombre de processeurs de la machine (`nproc`) ;
+- `FEATURES` : télécharger les paquets binaires, et exiger qu'ils soient signés ;
+- `ACCEPT_LICENSE` : accepter, en plus des licences libres, les micrologiciels redistribuables (`linux-firmware`).
+
+## Générer le fstab
+
+Comme pour Arch, `genfstab` écrit `/etc/fstab` d'après ce qui est monté, avec les UUID des partitions. L'image d'installation de Gentoo le fournit, ainsi qu'`arch-chroot`.
+
+```bash
+genfstab -U /mnt/gentoo >> /mnt/gentoo/etc/fstab
+cat /mnt/gentoo/etc/fstab
+```
+
+On doit y retrouver `/`, `/home`, la swap et, en UEFI, `/efi` en `vfat`.
+
+## Entrer dans le nouveau système
+
+Le chroot a besoin de la configuration DNS de l'image d'installation pour accéder à Internet. Sans elle, `emerge-webrsync` échoue sur `unable to resolve host address`.
+
+```bash
+cp --dereference /etc/resolv.conf /mnt/gentoo/etc/
+arch-chroot /mnt/gentoo
+source /etc/profile
+```
+
+### Portage
+
+On télécharge l'arbre de Portage, la liste de tous les paquets disponibles :
+
+```bash
+emerge-webrsync
+```
+
+Le **profil** fixe les réglages par défaut du système. Celui du stage3, `default/linux/amd64/23.0`, convient à un serveur ; il est marqué d'une étoile :
+
+```bash
+eselect profile list
+```
+
+```text
+  [1]   default/linux/amd64/23.0 (stable) *
+  [2]   default/linux/amd64/23.0/systemd (stable)
+  [3]   default/linux/amd64/23.0/desktop (stable)
+```
+
+Enfin, `getuto` prépare le trousseau de clés qui vérifie la signature des paquets binaires :
+
+```bash
+getuto
+```
+
+### Fuseau horaire
+
+```bash
+ln -sf ../usr/share/zoneinfo/Europe/Paris /etc/localtime
+```
+
+### Langue
+
+On ajoute le français à la liste des locales, on les génère, puis on choisit la langue du système :
+
+```bash
+echo "fr_FR.UTF-8 UTF-8" >> /etc/locale.gen
+locale-gen
+eselect locale set fr_FR.utf8
+env-update && source /etc/profile
+```
+
+## Noyau et chargeur de démarrage
+
+`gentoo-kernel-bin` est un noyau déjà compilé par Gentoo. À son installation, `installkernel` peut générer l'initramfs (avec `dracut`) et mettre à jour la configuration de GRUB : on active ces deux options, puis on installe le noyau, les micrologiciels et GRUB.
+
+```bash
+mkdir -p /etc/portage/package.use
+echo "sys-kernel/installkernel dracut grub" > /etc/portage/package.use/installkernel
+emerge sys-kernel/linux-firmware sys-kernel/gentoo-kernel-bin sys-boot/grub
+```
+
+C'est l'étape la plus longue : une vingtaine de paquets, presque tous binaires, en quatre minutes environ. On installe aussi le client DHCP et `sudo` :
+
+```bash
+emerge net-misc/dhcpcd app-admin/sudo
+```
+
+### Installer GRUB
+
+Le GRUB de Gentoo sait démarrer en BIOS comme en UEFI. Dans les deux cas, `grub-install` doit répondre `Installation terminée, sans erreur.` (le système est déjà en français).
+
+<Mode pour="bios">
+
+En **BIOS**, on l'installe sur le **disque** (et non sur une partition) :
+
+```bash
+grub-install /dev/sda
+```
+
+</Mode>
+
+<Mode pour="uefi">
+
+En **UEFI**, on l'installe dans la partition EFI montée sur `/efi`. `efibootmgr`, installé avec GRUB, lui permet de s'inscrire dans le firmware :
+
+```bash
+grub-install --target=x86_64-efi --efi-directory=/efi
+efibootmgr
+```
+
+</Mode>
+
+Puis on génère sa configuration ; elle doit trouver le noyau et son initramfs :
+
+```bash
+grub-mkconfig -o /boot/grub/grub.cfg
+```
+
+```text
+Image Linux trouvée : /boot/vmlinuz-6.18.65-gentoo-dist-bin
+Image mémoire initiale trouvée : /boot/amd-uc.img /boot/initramfs-6.18.65-gentoo-dist-bin.img
+```
+
+## Configurer le système
+
+### Clavier et nom de la machine
+
+Sous OpenRC, ces réglages vivent dans `/etc/conf.d` :
+
+```bash
+sed -i 's/^keymap="us"/keymap="fr"/' /etc/conf.d/keymaps
+echo 'hostname="gentooserver"' > /etc/conf.d/hostname
+echo "127.0.1.1   gentooserver.localdomain gentooserver" >> /etc/hosts
+```
+
+### Mot de passe root et utilisateur
+
+Le mot de passe donné plus tôt ne valait que pour l'image d'installation. `passwd` signale les mots de passe qu'il juge trop faibles.
+
+```bash
+passwd
+useradd -m -G wheel,users -s /bin/bash flynn
+passwd flynn
+```
+
+`visudo` édite `/etc/sudoers` en vérifiant sa syntaxe. Le seul éditeur installé est `nano` :
+
+```bash
+EDITOR=nano visudo
+```
+
+On y décommente la ligne qui donne les droits sudo au groupe `wheel` :
+
+```text
+%wheel ALL=(ALL:ALL) ALL
+```
+
+### Services au démarrage
+
+OpenRC range les services par niveau d'exécution ; `default` est celui du démarrage normal. On y ajoute le réseau et le serveur SSH :
+
+```bash
+rc-update add dhcpcd default
+rc-update add sshd default
+```
+
+## Redémarrer
+
+On quitte le chroot, on démonte tout, puis on redémarre. En machine virtuelle, penser à retirer l'image ISO du lecteur.
+
+```bash
+exit
+cd /
+umount -R /mnt/gentoo
+reboot
+```
+
+## Premier démarrage
+
+GRUB démarre Gentoo. L'adresse IP peut changer par rapport à l'image d'installation : `dhcpcd` se présente différemment au serveur DHCP (ici, `.133` est devenue `.134`). On la vérifie sur la console avec `ip -br a`, puis on se connecte avec l'utilisateur créé ; la connexion directe en root par mot de passe est refusée en SSH.
+
+```bash
+ssh flynn@192.168.219.134
+```
+
+Les services `dhcpcd` et `sshd` doivent être `started` :
+
+```bash
+rc-status
+```
+
+Enfin, on met le système à jour. Avec les paquets binaires, cela ne prend que quelques secondes ou minutes :
+
+```bash
+sudo emerge --sync
+sudo emerge --ask --update --deep --newuse @world
+```
+
+L'installation est terminée : on dispose d'un Gentoo minimal sous OpenRC, en réseau, accessible en SSH, sur lequel installer ce dont on a besoin. Pour compiler un paquet avec ses propres options, il suffit de les déclarer dans `/etc/portage/package.use` : Portage reprend alors la compilation pour ce paquet seulement.
