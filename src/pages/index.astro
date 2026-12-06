@@ -234,9 +234,8 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
       </section>
 
       {/* PARCOURS : expérience, formations et certifs. Sur grand écran, une
-          seule section : « # expérience » dans le rail et la frise à côté,
-          formations et certifs l'une sous l'autre à droite, chacune sous son
-          petit titre.
+          seule section : la frise à gauche, sans étiquette, formations et
+          certifs l'une sous l'autre à droite, chacune sous son petit titre.
           En dessous de 1400 px, le conteneur s'efface (display: contents) et
           les trois redeviennent des sections ordinaires, l'une après l'autre.
           L'ancre #parcours, visée par la barre du haut, est un repère vide
@@ -936,16 +935,16 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         }
       }
 
-      /* À partir de 1400 px : une seule section. Le rail porte
-         « # expérience », la frise occupe la colonne large, formations et
-         certifs la colonne de droite, séparée par un filet ; ces deux-là
-         perdent rail, marge et filet, leur étiquette devient un petit titre
-         au-dessus de leur contenu. */
+      /* À partir de 1400 px : une seule section, sans rail ni étiquette
+         « # expérience » (elle décalait tout vers la droite) : la frise dans
+         la colonne large, au bord gauche de la page ; formations et certifs
+         dans la colonne de droite, séparée par un filet, chacune sous son
+         petit titre. */
       @media (min-width: 1400px) {
         .groupe-parcours {
           position: relative;
           display: grid;
-          grid-template-columns: var(--rail) minmax(0, 1.65fr) minmax(0, 1fr);
+          grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
           column-gap: 2rem;
           align-items: start;
           padding: clamp(2.5rem, 6vw, 4.5rem) var(--marge);
@@ -967,18 +966,19 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           margin-bottom: 1.25rem;
         }
 
-        /* La section expérience s'efface : son étiquette va dans le rail,
-           sa frise dans la colonne large. */
+        /* La section expérience s'efface : sa frise va dans la colonne
+           large, son étiquette disparaît (avec le rail, elle décalait tout
+           vers la droite). */
         .groupe-parcours > .bloc {
           display: contents;
         }
 
         .groupe-parcours > .bloc > .bloc__label {
-          grid-area: 1 / 1;
+          display: none;
         }
 
         .groupe-parcours > .bloc > .bloc__corps {
-          grid-area: 1 / 2;
+          grid-area: 1 / 1;
         }
 
         /* La frise se recentrait sur la page (marge à droite de la largeur
@@ -988,7 +988,7 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         }
 
         .groupe-parcours__cote {
-          grid-area: 1 / 3;
+          grid-area: 1 / 2;
           display: grid;
           gap: 2.75rem;
           padding-left: 2rem;
