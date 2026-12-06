@@ -198,7 +198,9 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		align-items: start;
 		gap: clamp(1.5rem, 3vw, 3.5rem);
 		max-width: none;
-		padding: clamp(2.5rem, 6vw, 4.5rem) var(--marge);
+		/* Marge du haut, reprise par les rails collants (voir .rail). */
+		--haut-article: clamp(2.5rem, 6vw, 4.5rem);
+		padding: var(--haut-article) var(--marge);
 	}
 
 	.article__corps {
@@ -210,11 +212,13 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 	}
 
 	/* ---------- Rails ----------
-	   Collés juste sous la barre du haut, dont la hauteur varie avec la
-	   largeur d'écran : --hauteur-barre est publiée par Topbar.astro. */
+	   Collants exactement à leur position de départ (barre du haut + marge
+	   du haut de l'article) : ils ne bougent pas du tout pendant qu'on lit.
+	   Collés plus haut, ils glissaient d'abord d'une cinquantaine de pixels
+	   avant de se fixer. --hauteur-barre est publiée par Topbar.astro. */
 	.rail {
 		position: sticky;
-		top: calc(var(--hauteur-barre, 4.5rem) + 1.5rem);
+		top: calc(var(--hauteur-barre, 4.5rem) + var(--haut-article, 1.5rem));
 		font-family: var(--mono);
 		font-size: 0.74rem;
 		line-height: 1.6;
@@ -231,7 +235,7 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		flex-direction: column;
 		gap: 0.5rem;
 		/* Le sommaire d'un article très découpé ne doit pas dépasser l'écran. */
-		max-height: calc(100vh - var(--hauteur-barre, 4.5rem) - 5rem);
+		max-height: calc(100vh - var(--hauteur-barre, 4.5rem) - var(--haut-article, 1.5rem) - 4rem);
 		overflow-y: auto;
 	}
 
@@ -500,6 +504,8 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.3rem;
 		overflow-x: hidden;
+		/* Valeur de repli : le script ajuste la hauteur pour que la liste
+		   s'arrête au bas de l'écran. */
 		max-height: max(11rem, calc(100vh - var(--hauteur-barre, 4.5rem) - 29rem));
 		margin: 0;
 		padding: 0 0.25rem 0 0;
@@ -648,7 +654,30 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 	});
 
 	// Petit écran : le rappel passe au-dessus de l'article, replié.
-	if (matchMedia('(max-width: 1000px)').matches) {
+	const petitEcran = matchMedia('(max-width: 1000px)');
+	if (petitEcran.matches) {
 		document.querySelector<HTMLDetailsElement>('details.commandes')?.removeAttribute('open');
+	}
+
+	// Grand écran : le rail ne bouge pas, la liste des commandes s'arrête au
+	// bas de l'écran (sa hauteur dépend de celle de la fiche unit au-dessus).
+	const liste = document.querySelector<HTMLElement>('.commandes__liste');
+	const rail = document.querySelector<HTMLElement>('.rail--gauche');
+	if (liste && rail) {
+		const ajuster = () => {
+			if (petitEcran.matches) {
+				liste.style.maxHeight = '';
+				return;
+			}
+			// Position de la liste une fois le rail collé : son décalage dans
+			// le rail, plus la position collante du rail.
+			const haut = parseFloat(getComputedStyle(rail).top) || 0;
+			const decalage = liste.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+			liste.style.maxHeight = `${Math.max(160, innerHeight - haut - decalage - 24)}px`;
+		};
+		ajuster();
+		addEventListener('resize', ajuster);
+		new ResizeObserver(ajuster).observe(rail.querySelector('.unit') ?? rail);
+		document.querySelector('details.commandes')?.addEventListener('toggle', ajuster);
 	}
 </script>
