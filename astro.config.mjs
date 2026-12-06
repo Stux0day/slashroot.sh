@@ -12,6 +12,8 @@ export default defineConfig({
 	// elle renvoie vers l'accueil, qui présente le profil.
 	redirects: {
 		'/about': '/',
+		// L'article d'installation d'Arch Linux a perdu son « facile ».
+		'/blog/os/archlinux/archlinux-installation-facile': '/blog/os/archlinux/archlinux-installation/',
 	},
 	fonts: [
 		{

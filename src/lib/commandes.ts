@@ -45,7 +45,11 @@ function estCommandeShell(ligne: string): boolean {
   const l = ligne.trim();
   if (l.startsWith('#') || l.startsWith('//') || l.startsWith('<') || l.startsWith('%')) return false;
   if (/^[{}\[\]]/.test(l) || /[{]\s*$/.test(l)) return false;
-  const premier = l.split(/\s+/)[0];
+  // Variables d'environnement en tête (« EDITOR=vim visudo ») : c'est le
+  // mot qui suit qui doit être un programme.
+  const mots = l.split(/\s+/);
+  while (mots.length > 1 && /^[A-Z_][A-Z0-9_]*=\S*$/.test(mots[0])) mots.shift();
+  const premier = mots[0];
   // Un nom de programme : minuscules, chiffres, . _ + -, éventuellement un
   // script local (./script.sh), un exécutable rangé dans un dossier de
   // binaires (/usr/bin/x) ou un .exe (VBoxManage.exe). Pas n'importe quel
