@@ -234,8 +234,9 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
       </section>
 
       {/* PARCOURS : expérience, formations et certifs. Sur grand écran, une
-          seule section « # parcours » : l'expérience à gauche, formations et
-          certifs l'une sous l'autre à droite, chacune sous son petit titre.
+          seule section : « # expérience » dans le rail et la frise à côté,
+          formations et certifs l'une sous l'autre à droite, chacune sous son
+          petit titre.
           En dessous de 1400 px, le conteneur s'efface (display: contents) et
           les trois redeviennent des sections ordinaires, l'une après l'autre.
           L'ancre #parcours, visée par la barre du haut, est un repère vide
@@ -244,9 +245,6 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           duel du haut de page quand il est affiché (ArenaHero.astro). */}
       <div class="groupe-parcours" data-fond-filet>
         <span id="parcours" class="groupe-parcours__ancre" aria-hidden="true"></span>
-        <p class="bloc__label groupe-parcours__label" data-fond="texte">
-          <span class="bloc__diese">#</span> parcours
-        </p>
 
         <Experience />
 
@@ -936,17 +934,13 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
         .groupe-parcours__cote {
           display: contents;
         }
-
-        .groupe-parcours__label {
-          display: none;
-        }
       }
 
-      /* À partir de 1400 px : une seule section. Le rail porte « # parcours »,
-         l'expérience occupe la colonne large, formations et certifs la
-         colonne de droite, séparée par un filet. Les trois sections perdent
-         leur rail, leur marge et leur filet : leur étiquette devient un petit
-         titre au-dessus de leur contenu. */
+      /* À partir de 1400 px : une seule section. Le rail porte
+         « # expérience », la frise occupe la colonne large, formations et
+         certifs la colonne de droite, séparée par un filet ; ces deux-là
+         perdent rail, marge et filet, leur étiquette devient un petit titre
+         au-dessus de leur contenu. */
       @media (min-width: 1400px) {
         .groupe-parcours {
           position: relative;
@@ -963,21 +957,27 @@ const taches = ['infra', 'automatisation', 'sécurité', 'observabilité'];
           top: 0;
         }
 
-        .groupe-parcours__label {
-          grid-area: 1 / 1;
-        }
-
-        .groupe-parcours .bloc {
+        .groupe-parcours__cote > .bloc {
           display: block;
           padding: 0;
           border: 0;
         }
 
-        .groupe-parcours .bloc > .bloc__label {
+        .groupe-parcours__cote > .bloc > .bloc__label {
           margin-bottom: 1.25rem;
         }
 
+        /* La section expérience s'efface : son étiquette va dans le rail,
+           sa frise dans la colonne large. */
         .groupe-parcours > .bloc {
+          display: contents;
+        }
+
+        .groupe-parcours > .bloc > .bloc__label {
+          grid-area: 1 / 1;
+        }
+
+        .groupe-parcours > .bloc > .bloc__corps {
           grid-area: 1 / 2;
         }
 
