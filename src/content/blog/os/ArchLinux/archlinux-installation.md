@@ -1,6 +1,6 @@
 ---
 title: 'Installer Arch Linux'
-description: "Installation d'Arch Linux pas à pas, en BIOS : partitionnement, système de base, configuration, GRUB et premier démarrage."
+description: "Installation d'Arch Linux pas à pas, en BIOS ou en UEFI : partitionnement, système de base, configuration, GRUB et premier démarrage."
 pubDate: 'Jul 29 2026'
 updatedDate: 'Dec 06 2026'
 ---
@@ -9,13 +9,19 @@ Arch Linux est une distribution GNU/Linux légère et flexible, conçue selon le
 
 Arch ne fournit pas d'installateur graphique : on construit le système soi-même, commande par commande. C'est ce qui le rend formateur, et c'est ce que déroule cet article.
 
-Toutes les commandes ont été vérifiées sur une installation réelle, dans une machine virtuelle VMware démarrée en **BIOS**, avec l'image d'installation du 1er décembre 2026 et un disque de 20 Go.
+Toutes les commandes ont été vérifiées sur deux installations réelles, dans des machines virtuelles VMware avec un disque de 20 Go et l'image d'installation du 1er décembre 2026 : l'une démarrée en **BIOS**, l'autre en **UEFI**. Les étapes propres à chaque mode sont signalées.
 
 ![Menu de démarrage de l'image d'installation Arch Linux, en BIOS](./images/archlinux-installation-facile-01.png)
 
-## Préparer l'environnement d'installation
+## BIOS ou UEFI ?
 
-Au démarrage de l'image, choisir **Arch Linux install medium (x86_64, BIOS)**. On arrive sur une console connectée en root.
+Le mode de démarrage de la machine décide de trois choses : la table de partitions (MBR en BIOS, GPT en UEFI), la présence d'une partition EFI, et la façon d'installer GRUB.
+
+**Sur VMware, une nouvelle machine virtuelle démarre par défaut en BIOS.** Pour l'installer en UEFI, il faut le choisir avant le premier démarrage, dans les réglages de la machine (VMware Workstation) : *VM* → *Settings* → onglet *Options* → *Advanced* → *Firmware type* : **UEFI**. On laisse *Secure Boot* décoché : l'image d'Arch n'est pas signée pour le démarrage sécurisé.
+
+Au démarrage de l'image, on choisit la première entrée du menu : **Arch Linux install medium (x86_64, BIOS)** ou **(x86_64, UEFI)** selon le mode. On arrive sur une console connectée en root.
+
+## Préparer l'environnement d'installation
 
 ### Clavier en français
 
@@ -25,19 +31,14 @@ La console est en QWERTY. On charge la disposition française, pour la session e
 loadkeys fr
 ```
 
-### Mode de démarrage
-
-Cet article installe un système en **BIOS** (table de partitions MBR, GRUB pour BIOS). On le vérifie : si le dossier suivant n'existe pas, la machine a démarré en BIOS.
+### Vérifier le mode de démarrage
 
 ```bash
-ls /sys/firmware/efi
+cat /sys/firmware/efi/fw_platform_size
 ```
 
-```text
-ls: cannot access '/sys/firmware/efi': No such file or directory
-```
-
-Si le dossier existe, la machine a démarré en UEFI : il faudra une partition EFI et une autre installation de GRUB, ce que cet article ne couvre pas.
+- `64` : la machine a démarré en **UEFI** 64 bits ;
+- `No such file or directory` : elle a démarré en **BIOS**.
 
 ### Réseau et heure
 
@@ -88,21 +89,25 @@ On repère d'abord le disque cible, ici `/dev/sda` :
 fdisk -l
 ```
 
-Le découpage retenu, sur un disque de 20 Go :
-
-| Partition   | Taille          | Type       | Usage    |
-| ----------- | --------------- | ---------- | -------- |
-| `/dev/sda1` | 12 Go           | Linux (83) | `/`      |
-| `/dev/sda2` | le reste − 2 Go | Linux (83) | `/home`  |
-| `/dev/sda3` | 2 Go            | swap (82)  | mémoire d'échange |
-
-On lance `fdisk` sur le disque :
+Puis on lance `fdisk` sur ce disque. Il pose ses questions une à une ; une réponse vide (Entrée) accepte la valeur proposée.
 
 ```bash
 fdisk /dev/sda
 ```
 
-Puis on répond à ses questions. `o` crée une table de partitions MBR vide ; `n` ajoute une partition ; une réponse vide (Entrée) accepte la valeur proposée.
+La suite dépend du mode de démarrage.
+
+### En BIOS : table MBR
+
+Trois partitions, sur un disque de 20 Go :
+
+| Partition   | Taille          | Type       | Usage             |
+| ----------- | --------------- | ---------- | ----------------- |
+| `/dev/sda1` | 12 Go           | Linux (83) | `/`               |
+| `/dev/sda2` | le reste − 2 Go | Linux (83) | `/home`           |
+| `/dev/sda3` | 2 Go            | swap (82)  | mémoire d'échange |
+
+`o` crée une table de partitions MBR vide, `n` ajoute une partition :
 
 ```text
 Command (m for help): o
@@ -127,9 +132,7 @@ First sector (37748736-41943039, default 37748736):
 Last sector, +/-sectors or +/-size{K,M,G,T,P} (37748736-41943039, default 41943039):
 ```
 
-`+12G` donne 12 Go à la première partition ; `-2G` arrête la deuxième à 2 Go de la fin du disque, que la troisième occupe entièrement.
-
-La troisième partition doit être marquée comme swap (code `82`) :
+`+12G` donne 12 Go à la première partition ; `-2G` arrête la deuxième à 2 Go de la fin du disque, que la troisième occupe entièrement. On marque ensuite la troisième comme swap (code `82`) :
 
 ```text
 Command (m for help): t
@@ -138,7 +141,7 @@ Hex code or alias (type L to list all): 82
 Changed type of partition 'Linux' to 'Linux swap / Solaris'.
 ```
 
-On affiche le résultat avec `p`, avant d'écrire la table sur le disque avec `w` :
+On affiche le résultat avec `p`, puis on écrit la table sur le disque avec `w` :
 
 ```text
 Command (m for help): p
@@ -153,30 +156,114 @@ Command (m for help): w
 The partition table has been altered.
 ```
 
+### En UEFI : table GPT et partition EFI
+
+L'UEFI démarre depuis une **partition EFI**, formatée en FAT32, qui contiendra GRUB et le noyau. Quatre partitions :
+
+| Partition   | Taille          | Type             | Usage             |
+| ----------- | --------------- | ---------------- | ----------------- |
+| `/dev/sda1` | 1 Go            | EFI System       | `/boot`           |
+| `/dev/sda2` | 12 Go           | Linux filesystem | `/`               |
+| `/dev/sda3` | le reste − 2 Go | Linux filesystem | `/home`           |
+| `/dev/sda4` | 2 Go            | Linux swap       | mémoire d'échange |
+
+`g` crée une table de partitions GPT vide. En GPT, `fdisk` ne demande plus primaire ou étendue, et accepte des noms courts pour les types : `uefi` pour la partition EFI, `swap` pour la swap.
+
+```text
+Command (m for help): g
+Created a new GPT disklabel (GUID: ACB69103-BC76-465E-B68D-13FAEB982319).
+
+Command (m for help): n
+Partition number (1-128, default 1): 1
+First sector (2048-41943006, default 2048):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (2048-41943006, default 41940991): +1G
+
+Command (m for help): t
+Selected partition 1
+Partition type or alias (type L to list all): uefi
+Changed type of partition 'Linux filesystem' to 'EFI System'.
+
+Command (m for help): n
+Partition number (2-128, default 2): 2
+First sector (2099200-41943006, default 2099200):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (2099200-41943006, default 41940991): +12G
+
+Command (m for help): n
+Partition number (3-128, default 3): 3
+First sector (27265024-41943006, default 27265024):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (27265024-41943006, default 41940991): -2G
+
+Command (m for help): n
+Partition number (4-128, default 4): 4
+First sector (37748736-41943006, default 37748736):
+Last sector, +/-sectors or +/-size{K,M,G,T,P} (37748736-41943006, default 41940991):
+
+Command (m for help): t
+Partition number (1-4, default 4): 4
+Partition type or alias (type L to list all): swap
+Changed type of partition 'Linux filesystem' to 'Linux swap'.
+```
+
+On vérifie avec `p`, puis on écrit avec `w` :
+
+```text
+Command (m for help): p
+Disklabel type: gpt
+
+Device        Start      End  Sectors Size Type
+/dev/sda1      2048  2099199  2097152   1G EFI System
+/dev/sda2   2099200 27265023 25165824  12G Linux filesystem
+/dev/sda3  27265024 37748735 10483712   5G Linux filesystem
+/dev/sda4  37748736 41940991  4192256   2G Linux swap
+
+Command (m for help): w
+The partition table has been altered.
+```
+
 ## Formater et monter
 
-On crée les systèmes de fichiers ext4 et l'espace d'échange :
+On monte toujours la racine sur `/mnt` en premier, puis les autres partitions à l'intérieur ; `--mkdir` crée le dossier au passage.
+
+### En BIOS
 
 ```bash
 mkfs.ext4 /dev/sda1
 mkfs.ext4 /dev/sda2
 mkswap /dev/sda3
-```
-
-Puis on monte la racine sur `/mnt`, `/home` à l'intérieur (`--mkdir` crée le dossier au passage), et on active le swap :
-
-```bash
 mount /dev/sda1 /mnt
 mount --mkdir /dev/sda2 /mnt/home
 swapon /dev/sda3
+```
+
+### En UEFI
+
+La partition EFI est formatée en FAT32 et montée sur `/boot` :
+
+```bash
+mkfs.fat -F 32 /dev/sda1
+mkfs.ext4 /dev/sda2
+mkfs.ext4 /dev/sda3
+mkswap /dev/sda4
+mount /dev/sda2 /mnt
+mount --mkdir /dev/sda1 /mnt/boot
+mount --mkdir /dev/sda3 /mnt/home
+swapon /dev/sda4
 ```
 
 ## Installer le système de base
 
 `pacstrap` installe les paquets dans `/mnt`. L'option `-K` crée un trousseau de clés pacman propre au nouveau système.
 
+En BIOS :
+
 ```bash
 pacstrap -K /mnt base linux linux-firmware grub networkmanager openssh sudo vim
+```
+
+En UEFI, on ajoute `efibootmgr`, dont GRUB a besoin pour s'inscrire dans le firmware :
+
+```bash
+pacstrap -K /mnt base linux linux-firmware grub efibootmgr networkmanager openssh sudo vim
 ```
 
 - `base`, `linux`, `linux-firmware` : le minimum, avec le noyau et les micrologiciels ;
@@ -194,7 +281,7 @@ genfstab -U /mnt >> /mnt/etc/fstab
 cat /mnt/etc/fstab
 ```
 
-On doit y retrouver `/`, `/home` et la swap.
+On doit y retrouver `/`, `/home`, la swap et, en UEFI, `/boot` en `vfat`.
 
 ## Configurer le système
 
@@ -277,14 +364,36 @@ On y décommente la ligne suivante, qui donne les droits sudo à tout le groupe 
 
 ### Chargeur de démarrage
 
-On installe GRUB pour le BIOS (`i386-pc`) sur le **disque**, et non sur une partition, puis on génère sa configuration :
+GRUB s'installe différemment selon le mode. Dans les deux cas, `grub-install` doit répondre `Installation finished. No error reported.`
+
+En **BIOS**, on l'installe sur le **disque** (et non sur une partition) :
 
 ```bash
 grub-install --target=i386-pc /dev/sda
-grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
-`grub-install` doit répondre `Installation finished. No error reported.`, et `grub-mkconfig` doit trouver le noyau (`Found linux image: /boot/vmlinuz-linux`).
+En **UEFI**, on l'installe dans la partition EFI montée sur `/boot`. `--bootloader-id` donne son nom à l'entrée créée dans le firmware :
+
+```bash
+grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB
+```
+
+On peut vérifier que l'entrée `GRUB` est apparue, en tête de l'ordre de démarrage (`BootOrder`) :
+
+```bash
+efibootmgr
+```
+
+```text
+BootOrder: 0004,0000,0001,0002,0003
+Boot0004* GRUB	HD(1,GPT,…)/\EFI\GRUB\grubx64.efi
+```
+
+Dans les deux modes, on génère ensuite sa configuration ; elle doit trouver le noyau (`Found linux image: /boot/vmlinuz-linux`) :
+
+```bash
+grub-mkconfig -o /boot/grub/grub.cfg
+```
 
 ### Services au démarrage
 
