@@ -7,7 +7,7 @@ pubDate: 'Dec 06 2026'
 import FiltreMode from '../../../../components/FiltreMode.astro';
 import Mode from '../../../../components/Mode.astro';
 
-Gentoo est une distribution source : chaque paquet peut être compilé avec ses propres options, gérées par **Portage** (`emerge`). On l'installe à la main, en partant d'une archive minimale, le **stage3**. Cet article utilise OpenRC, le **noyau précompilé** et les **paquets binaires officiels** : l'installation se fait en quelques dizaines de minutes, sans compiler. Il a été vérifié de bout en bout sur une machine virtuelle VMware en **BIOS** ; la partie **UEFI** suit la méthode du Handbook Gentoo.
+Gentoo est une distribution source : chaque paquet peut être compilé avec ses propres options, gérées par **Portage** (`emerge`). On l'installe à la main, en partant d'une archive minimale, le **stage3**. Cet article utilise OpenRC, le **noyau précompilé** et les **paquets binaires officiels** : l'installation se fait en quelques dizaines de minutes, sans compiler. Il a été vérifié de bout en bout sur deux machines virtuelles VMware, l'une en **BIOS**, l'autre en **UEFI**.
 
 > **Filtre BIOS / UEFI** : dans la colonne de gauche (au-dessus de l'article sur téléphone), il n'affiche que les étapes et les commandes du mode de démarrage choisi.
 
@@ -374,7 +374,17 @@ En **UEFI**, on l'installe dans la partition EFI montée sur `/efi`. `efibootmgr
 
 ```bash
 grub-install --target=x86_64-efi --efi-directory=/efi
+```
+
+On vérifie que l'entrée `Gentoo` est apparue, en tête de l'ordre de démarrage (`BootOrder`) :
+
+```bash
 efibootmgr
+```
+
+```text
+BootOrder: 0004,0000,0001,0002,0003
+Boot0004* Gentoo	HD(1,GPT,…)/\EFI\Gentoo\grubx64.efi
 ```
 
 </Mode>
