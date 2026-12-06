@@ -802,6 +802,89 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     }
   }
 
+  /* ---------- Capsule flottante (grand écran) ----------
+     Plus de barre pleine largeur : une pilule centrée, détachée du haut de
+     l'écran, en verre dépoli, qui reste collée en flottant au-dessus de la
+     page. Nom, dossiers et sections en trois groupes séparés d'un filet ;
+     l'élément survolé ou en cours prend un fond arrondi au lieu du trait.
+     Elle mesure environ 1045 px : sous 1201 px, elle ne tiendrait plus sur
+     une ligne et la barre empilée ci-dessus reprend la main. */
+  @media (min-width: 1201px) {
+    .topbar {
+      --barre-pad: 0.55rem;
+      top: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      width: max-content;
+      max-width: calc(100% - 2 * var(--marge));
+      margin: 0.75rem auto 0;
+      padding: 0.4rem 0.5rem 0.4rem 0.45rem;
+      border: 1px solid color-mix(in srgb, var(--rule) 60%, var(--dim) 25%);
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--panel) 80%, transparent);
+      backdrop-filter: blur(12px) saturate(1.2);
+      box-shadow: 0 14px 34px -22px rgb(0 0 0 / 0.95);
+    }
+
+    .topbar.est-defilee {
+      box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.95);
+    }
+
+    .topbar__id {
+      padding: 0.2rem 0.75rem 0.2rem 0.2rem;
+      font-size: 1.15rem;
+    }
+
+    .topbar__dossiers,
+    .topbar__nav {
+      gap: 0.1rem;
+      padding-left: 0.45rem;
+      border-left: 1px solid var(--rule);
+    }
+
+    .dossier__nom,
+    .topbar__nav a {
+      padding: 0.45em 0.7em;
+      border-radius: 999px;
+      font-size: 1.02rem;
+      transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
+    }
+
+    .dossier:hover .dossier__nom,
+    .dossier__nom:focus-visible,
+    .dossier:has(.dossier__menu:focus-within) .dossier__nom,
+    .topbar__nav a:hover,
+    .topbar__nav a:focus-visible {
+      background: color-mix(in srgb, var(--text) 7%, transparent);
+    }
+
+    .dossier--courant .dossier__nom,
+    .topbar__nav a[aria-current] {
+      background: color-mix(in srgb, var(--signal) 15%, transparent);
+    }
+
+    /* Le trait sous les liens laisse la place au fond arrondi. */
+    .topbar__nav a::after,
+    .dossier__nom::after {
+      display: none;
+    }
+
+    /* Menus : arrondis eux aussi, un peu sous la capsule. */
+    .dossier__menu {
+      top: calc(100% + 0.95rem);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .dossier__menu::before {
+      inset: -0.95rem 0 auto 0;
+      height: 0.95rem;
+    }
+  }
+
   @media (max-width: 640px) {
     .topbar {
       display: flex;
@@ -879,7 +962,12 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     const ombrer = () => barre.classList.toggle('est-defilee', scrollY > 8);
     ombrer();
     addEventListener('scroll', ombrer, { passive: true });
-    const publier = () => document.documentElement.style.setProperty('--hauteur-barre', `${barre.offsetHeight}px`);
+    // Hauteur de la barre, plus son écart au haut de l'écran quand elle
+    // flotte (capsule sur grand écran).
+    const publier = () => {
+      const ecart = parseFloat(getComputedStyle(barre).top) || 0;
+      document.documentElement.style.setProperty('--hauteur-barre', `${barre.offsetHeight + ecart}px`);
+    };
     publier();
     new ResizeObserver(publier).observe(barre);
   }
