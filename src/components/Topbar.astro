@@ -207,16 +207,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
               (voir le script en bas de fichier). */}
           <button class="dossier__nom" type="button" data-dossier-tout>{dossier.libelle}</button>
           <ul class="dossier__menu">
-            {/* En tête : la commande qui « liste » le dossier, et son nombre
-                d'articles. */}
-            <li class="menu__tete">
-              <span class="menu__commande" aria-hidden="true">
-                <span class="menu__invite">$</span> ls ~/blog/{dossier.id}
-              </span>
-              <span class="menu__compte">
-                {dossier.totalDossier} article{dossier.totalDossier > 1 ? 's' : ''}
-              </span>
-            </li>
             {dossier.lignes.map((ligne) =>
               ligne.type === 'noeud' ? (
                 <li class="arbre-groupe">
@@ -272,13 +262,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
               <li class="arbre arbre--reste">
                 <span class="arbre__branche" aria-hidden="true">└─ </span>
                 <span class="arbre__libelle">dossier vide</span>
-              </li>
-            )}
-            {dossier.totalDossier > 0 && (
-              <li class="menu__pied">
-                <a href={`/blog/${dossier.id}/`}>
-                  ouvrir le dossier <span aria-hidden="true">→</span>
-                </a>
               </li>
             )}
           </ul>
@@ -556,7 +539,7 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     min-width: 19rem;
     max-width: min(90vw, 34rem);
     margin: 0;
-    padding: 0 0 0.35rem;
+    padding: 0.4rem 0;
     border: 1px solid var(--rule);
     border-top: 2px solid var(--signal);
     background: var(--panel);
@@ -619,47 +602,6 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
      déjà en train de se refermer — seule l'attente d'une seconde change. */
   .dossier__menu.dossier__menu--fermer-immediat {
     transition: none;
-  }
-
-  /* ---------- En-tête et pied du menu ---------- */
-  .menu__tete {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1.5rem;
-    margin-bottom: 0.3rem;
-    padding: 0.6rem 0.9rem 0.55rem;
-    border-bottom: 1px solid var(--rule);
-    font-size: 0.75rem;
-    color: var(--dim);
-    white-space: nowrap;
-  }
-
-  .menu__invite {
-    color: var(--signal);
-  }
-
-  .menu__compte {
-    font-size: 0.7rem;
-  }
-
-  .menu__pied {
-    margin-top: 0.3rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .menu__pied a {
-    display: flex;
-    justify-content: space-between;
-    padding: 0.55rem 0.9rem 0.25rem;
-    color: var(--dim);
-    font-size: 0.78rem;
-    text-decoration: none;
-  }
-
-  .menu__pied a:hover,
-  .menu__pied a:focus-visible {
-    color: var(--signal);
   }
 
   /* ---------- Lignes d'arborescence ---------- */
