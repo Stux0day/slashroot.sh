@@ -7,6 +7,7 @@ import Footer from '../components/Footer.astro';
 import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
 import { SITE_TITLE } from '../consts';
+import type { Commande } from '../lib/commandes';
 
 // ---------------------------------------------------------------------------
 // Disposition des métadonnées. Changer cette seule valeur puis recharger.
@@ -27,6 +28,8 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	id?: string;
 	headings?: MarkdownHeading[];
 	statistiques?: Statistiques;
+	/** Commandes relevées dans l'article (src/lib/commandes.ts). */
+	commandes?: Commande[];
 };
 
 const {
@@ -38,6 +41,7 @@ const {
 	id,
 	headings = [],
 	statistiques,
+	commandes = [],
 } = Astro.props;
 
 const formatDate = (d: Date | undefined) =>
@@ -71,6 +75,34 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 								id={id}
 								statistiques={statistiques}
 							/>
+							{/* Rappel des commandes : un clic sur une commande ramène à son
+							    bloc dans l'article, le bouton la copie. Ouvert sur
+							    ordinateur ; replié au-dessus de l'article sur petit écran
+							    (script plus bas). */}
+							{commandes.length > 0 && (
+								<details class="commandes" open>
+									<summary class="commandes__titre">
+										<span><span class="commandes__diese">#</span> commandes</span>
+										<span class="commandes__compte">
+											{commandes.length}
+											<span class="commandes__fleche" aria-hidden="true">▸</span>
+										</span>
+									</summary>
+									<ol class="commandes__liste">
+										{commandes.map((c) => (
+											<li class="commande">
+												<button class="commande__texte" type="button" data-cmd={c.texte} title="Aller à la commande dans l'article">
+													{c.langage === 'sql' && <span class="commande__langage">sql</span>}
+													<code>{c.texte}</code>
+												</button>
+												<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
+													<span class="commande__icone" aria-hidden="true">⧉</span>
+												</button>
+											</li>
+										))}
+									</ol>
+								</details>
+							)}
 						</aside>
 					)
 				}
@@ -417,6 +449,139 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		line-height: 1.65;
 	}
 
+	/* ---------- Rappel des commandes ----------
+	   Sous la fiche unit. La liste défile dans son propre cadre : le rail
+	   est collant et doit tenir dans l'écran. */
+	.commandes {
+		margin-top: 1.5rem;
+	}
+
+	.commandes__titre {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		margin-bottom: 0.7rem;
+		color: var(--signal);
+		font-size: 0.78rem;
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.commandes__titre::-webkit-details-marker {
+		display: none;
+	}
+
+	.commandes__diese {
+		color: var(--signal);
+	}
+
+	.commandes__compte {
+		padding: 0 0.45rem;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+		color: var(--dim);
+		font-size: 0.68rem;
+	}
+
+	/* minmax(0, 1fr) : sans lui, la plus longue commande élargissait toutes
+	   les lignes au-delà du cadre (texte décalé, bouton de copie caché). */
+	.commandes__fleche {
+		display: inline-block;
+		margin-left: 0.35rem;
+		transition: rotate 0.15s ease;
+	}
+
+	.commandes[open] .commandes__fleche {
+		rotate: 90deg;
+	}
+
+	.commandes__liste {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.3rem;
+		overflow-x: hidden;
+		max-height: max(11rem, calc(100vh - var(--hauteur-barre, 4.5rem) - 29rem));
+		margin: 0;
+		padding: 0 0.25rem 0 0;
+		overflow-y: auto;
+		list-style: none;
+		scrollbar-width: thin;
+		scrollbar-color: var(--rule) transparent;
+	}
+
+	.commande {
+		display: flex;
+		align-items: stretch;
+		min-width: 0;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--panel);
+		transition: border-color 0.15s ease;
+	}
+
+	.commande:hover,
+	.commande:focus-within {
+		border-color: color-mix(in srgb, var(--signal) 55%, var(--rule));
+	}
+
+	.commande button {
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.commande__texte {
+		display: flex;
+		flex: 1;
+		align-items: baseline;
+		gap: 0.45rem;
+		min-width: 0;
+		padding: 0.4rem 0.6rem;
+		text-align: left;
+	}
+
+	.commande__texte code {
+		overflow: hidden;
+		color: var(--text);
+		font-family: var(--mono);
+		font-size: 0.74rem;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.commande__texte:hover code,
+	.commande__texte:focus-visible code {
+		color: var(--signal);
+	}
+
+	.commande__langage {
+		flex: none;
+		color: var(--live);
+		font-size: 0.64rem;
+	}
+
+	.commande__copier {
+		flex: none;
+		padding: 0 0.65rem;
+		border-left: 1px solid var(--rule) !important;
+		color: var(--dim) !important;
+	}
+
+	.commande__copier:hover,
+	.commande__copier:focus-visible,
+	.commande__copier.est-copie {
+		color: var(--signal) !important;
+	}
+
+	/* Bloc de l'article atteint depuis le rappel : un cadre rouge passager. */
+	.prose :global(pre.est-vise) {
+		outline: 2px solid var(--signal);
+		outline-offset: 3px;
+		transition: outline-color 0.6s ease;
+	}
+
 	/* Le sommaire part en premier : c'est le plus dispensable des deux rails.
 	   Sous 1600 px, le garder étranglait le texte (moins de 500 px à 1440). */
 	@media (max-width: 1600px) {
@@ -441,5 +606,49 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 			position: static;
 			margin-bottom: 2.5rem;
 		}
+
+		.commandes__liste {
+			max-height: 22rem;
+		}
 	}
 </style>
+
+<script>
+	// Rappel des commandes : copier, et retrouver le bloc dans l'article.
+	const normaliser = (t: string) => t.replace(/\\\s*\n/g, ' ').replace(/\s+/g, ' ').trim();
+
+	document.querySelectorAll<HTMLButtonElement>('.commande__texte').forEach((bouton) => {
+		bouton.addEventListener('click', () => {
+			const cible = normaliser(bouton.dataset.cmd ?? '');
+			const bloc = [...document.querySelectorAll<HTMLElement>('.prose pre')].find((pre) =>
+				normaliser(pre.textContent ?? '').includes(cible),
+			);
+			if (!bloc) return;
+			bloc.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+			bloc.classList.add('est-vise');
+			setTimeout(() => bloc.classList.remove('est-vise'), 1600);
+		});
+	});
+
+	document.querySelectorAll<HTMLButtonElement>('.commande__copier').forEach((bouton) => {
+		const icone = bouton.querySelector<HTMLElement>('.commande__icone');
+		bouton.addEventListener('click', async () => {
+			try {
+				await navigator.clipboard.writeText(bouton.dataset.copier ?? '');
+			} catch {
+				return;
+			}
+			bouton.classList.add('est-copie');
+			if (icone) icone.textContent = '✓';
+			setTimeout(() => {
+				bouton.classList.remove('est-copie');
+				if (icone) icone.textContent = '⧉';
+			}, 1200);
+		});
+	});
+
+	// Petit écran : le rappel passe au-dessus de l'article, replié.
+	if (matchMedia('(max-width: 1000px)').matches) {
+		document.querySelector<HTMLDetailsElement>('details.commandes')?.removeAttribute('open');
+	}
+</script>

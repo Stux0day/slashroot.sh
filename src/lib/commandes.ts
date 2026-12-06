@@ -1,0 +1,131 @@
+// Relevé des commandes d'un article, pour le rappel affiché sous la fiche
+// unit (src/layouts/BlogPost.astro).
+//
+// On lit les blocs de code du Markdown brut. Beaucoup n'ont pas de langage
+// (```), et un bloc peut aussi contenir un fichier de configuration ou une
+// sortie d'écran : chaque ligne doit donc ressembler à une commande pour être
+// retenue. Règles, dans l'ordre :
+//   - blocs markdown, html, apache, xml, yaml, json… : ignorés (du contenu,
+//     pas des commandes) ;
+//   - blocs sql : chaque instruction est retenue telle quelle ;
+//   - autres blocs (bash, sh, sans langage…) : une ligne est une commande si
+//     elle commence, une fois l'invite retirée (« $ », « root@hote ~ # »),
+//     par un nom de programme en minuscules (« apt », « systemctl »,
+//     « glpi-agent », « VBoxManage.exe ») suivi d'un espace ou de rien ;
+//     les commentaires (#), les lignes indentées, les balises (<…>), les
+//     réponses à une invite (« Hex code (type L…): 82 »), les affectations de
+//     configuration (« %wheel ALL=… », « ServerTokens Prod ») sont écartés ;
+//   - une ligne finie par « \ » se poursuit sur la suivante.
+// Les doublons sont retirés, l'ordre d'apparition conservé.
+
+export interface Commande {
+  texte: string;
+  /** 'shell' ou 'sql' : la pastille affichée à côté. */
+  langage: 'shell' | 'sql';
+}
+
+const IGNORES = new Set(['markdown', 'md', 'html', 'xml', 'apache', 'nginx', 'yaml', 'yml', 'json', 'toml', 'ini', 'conf', 'text', 'txt', 'diff', 'css', 'js', 'ts', 'javascript', 'typescript', 'astro', 'mdx']);
+const SQL = new Set(['sql', 'mysql', 'psql', 'mariadb']);
+
+// Mots qui ouvrent des lignes de configuration, pas des commandes.
+const MOTS_CONFIG = new Set(['server', 'location', 'listen', 'deb', 'deb-src', 'include', 'options', 'auto', 'iface', 'address', 'netmask', 'gateway', 'nameserver', 'search', 'domain', 'hostname', 'allow', 'deny', 'order', 'proxy_pass', 'root', 'index', 'return', 'if', 'then', 'else', 'fi', 'do', 'done', 'for', 'while', 'case', 'esac', 'function', 'export']);
+
+/** Retire une invite de commande en tête de ligne. */
+function sansInvite(ligne: string): string {
+  return ligne
+    .replace(/^\s*[\w.-]+@[\w.-]+(?::?\s*[~/][^\s#$]*)?\s*[#$]\s+/, '') // root@archiso ~ #  / user@host:~$
+    // $ cmd  /  PS C:\> cmd. « # » seul n'est pas pris pour l'invite root :
+    // c'est bien plus souvent un commentaire (« # /etc/apache2/… »).
+    .replace(/^\s*(?:PS [^>]*>|[$>])\s+/, '');
+}
+
+function estCommandeShell(ligne: string): boolean {
+  if (!ligne.trim()) return false;
+  if (/^\s/.test(ligne)) return false; // indentée : contenu de fichier
+  const l = ligne.trim();
+  if (l.startsWith('#') || l.startsWith('//') || l.startsWith('<') || l.startsWith('%')) return false;
+  if (/^[{}\[\]]/.test(l) || /[{]\s*$/.test(l)) return false;
+  const premier = l.split(/\s+/)[0];
+  // Un nom de programme : minuscules, chiffres, . _ + -, éventuellement un
+  // script local (./script.sh), un exécutable rangé dans un dossier de
+  // binaires (/usr/bin/x) ou un .exe (VBoxManage.exe). Pas n'importe quel
+  // chemin : « /dev/sda1 2048 … » est une ligne de sortie de fdisk.
+  const programme = /^(?:\.{1,2}\/[\w./+-]+|\/(?:usr|opt|bin|sbin)\/[\w./+-]+|[a-z0-9][a-z0-9._+-]*|[A-Za-z][\w.-]*\.exe)$/.test(premier);
+  if (!programme) return false;
+  if (premier.endsWith(':') || /^\d+$/.test(premier)) return false;
+  if (MOTS_CONFIG.has(premier)) return false;
+  // « clé = valeur » ou « clé=valeur » seul : une affectation de config.
+  if (/^[\w.-]+\s*=/.test(l) && !/\s/.test(l.replace(/\s*=\s*/, '='))) return false;
+  // Ligne de fichier preseed Debian : « d-i netcfg/get_hostname string … ».
+  if (/^\S+\s+\S+\/\S+\s+(?:string|select|multiselect|boolean|password|note|text|seen)\b/.test(l)) return false;
+  return true;
+}
+
+/** Instruction SQL écrite dans un bloc sans langage (« CREATE DATABASE …; »). */
+const estSql = (ligne: string) =>
+  /^\s*(?:CREATE|GRANT|REVOKE|FLUSH|DROP|ALTER|USE|EXIT|QUIT|SET|SHOW|SELECT|INSERT|UPDATE|DELETE)\b.*;\s*$/i.test(ligne) &&
+  /^\s*[A-Z]/.test(ligne);
+
+export function releverCommandes(markdown: string): Commande[] {
+  const lignes = markdown.split(/\r?\n/);
+  const trouvees: Commande[] = [];
+  const vues = new Set<string>();
+  const ajouter = (texte: string, langage: Commande['langage']) => {
+    const t = texte.trim();
+    if (!t || vues.has(t)) return;
+    vues.add(t);
+    trouvees.push({ texte: t, langage });
+  };
+
+  let i = 0;
+  while (i < lignes.length) {
+    const ouverture = lignes[i].match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
+    if (!ouverture) {
+      i++;
+      continue;
+    }
+    const cloture = ouverture[1];
+    const langage = ouverture[2].toLowerCase();
+    const contenu: string[] = [];
+    i++;
+    while (i < lignes.length && !new RegExp(`^\\s*${cloture[0]}{${cloture.length},}\\s*$`).test(lignes[i])) {
+      contenu.push(lignes[i]);
+      i++;
+    }
+    i++; // la clôture
+
+    if (IGNORES.has(langage)) continue;
+
+    if (SQL.has(langage)) {
+      // Une instruction peut tenir sur plusieurs lignes : on regroupe
+      // jusqu'au « ; ».
+      let courante = '';
+      for (const l of contenu) {
+        if (!l.trim() || /^\s*--/.test(l)) continue;
+        courante += (courante ? ' ' : '') + l.trim();
+        if (/;\s*$/.test(l)) {
+          ajouter(courante, 'sql');
+          courante = '';
+        }
+      }
+      if (courante) ajouter(courante, 'sql');
+      continue;
+    }
+
+    // Shell (ou sans langage) : lignes de continuation « \ » recollées.
+    for (let j = 0; j < contenu.length; j++) {
+      let ligne = sansInvite(contenu[j]);
+      if (estSql(ligne)) {
+        ajouter(ligne.replace(/\s+/g, ' '), 'sql');
+        continue;
+      }
+      if (!estCommandeShell(ligne)) continue;
+      while (/\\\s*$/.test(ligne) && j + 1 < contenu.length) {
+        j++;
+        ligne = ligne.replace(/\\\s*$/, '') + ' ' + contenu[j].trim();
+      }
+      ajouter(ligne.replace(/\s+/g, ' '), 'shell');
+    }
+  }
+  return trouvees;
+}

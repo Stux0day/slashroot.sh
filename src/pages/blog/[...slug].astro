@@ -1,6 +1,7 @@
 ---
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
+import { releverCommandes } from '../../lib/commandes';
 
 export async function getStaticPaths() {
 	const posts = await getCollection('blog');
@@ -25,6 +26,9 @@ const mots = corps
 	.split(/\s+/)
 	.filter(Boolean).length;
 
+// Rappel des commandes de l'article, sous la fiche unit (src/lib/commandes.ts).
+const commandes = releverCommandes(corps);
+
 const statistiques = {
 	mots,
 	lecture: Math.max(1, Math.round(mots / 200)),
@@ -32,6 +36,6 @@ const statistiques = {
 };
 ---
 
-<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques}>
+<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes}>
 	<Content />
 </BlogPost>
