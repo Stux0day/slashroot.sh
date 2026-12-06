@@ -412,7 +412,7 @@ export const travaux: Travail[] = [
   {
     titre: 'Plateforme Wazuh pour le SOC',
     resume:
-      "Déploiement d'une plateforme Wazuh pour l'équipe SOC, conçue pour être étendue à l'ensemble des périmètres souverains.",
+      "Déploiement d'une plateforme Wazuh pour l'équipe SOC, afin d'y rattacher l'ensemble des périmètres souverains.",
     tags: ['Wazuh', 'SIEM', 'SOC', 'Cloud souverain'],
   },
 ];
