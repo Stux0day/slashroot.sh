@@ -802,45 +802,59 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
     }
   }
 
-  /* ---------- Capsule flottante (grand écran) ----------
-     Plus de barre pleine largeur : une pilule centrée, détachée du haut de
-     l'écran, en verre dépoli, qui reste collée en flottant au-dessus de la
-     page. Nom, dossiers et sections en trois groupes séparés d'un filet ;
-     l'élément survolé ou en cours prend un fond arrondi au lieu du trait.
-     Elle mesure environ 1045 px : sous 1201 px, elle ne tiendrait plus sur
-     une ligne et la barre empilée ci-dessus reprend la main. */
+  /* ---------- Trois îlots (grand écran) ----------
+     Plus de barre pleine largeur : le nom, les dossiers et les sections
+     deviennent trois pilules en verre dépoli, détachées du haut de l'écran,
+     qui restent collées en flottant ; la page reste visible entre elles.
+     La barre elle-même n'est plus qu'un support transparent, qui laisse
+     passer les clics entre les îlots. L'élément survolé ou en cours prend un
+     fond arrondi au lieu du trait. Sous 1201 px, les trois îlots ne tiennent
+     plus sur une ligne : la barre empilée ci-dessus reprend la main. */
   @media (min-width: 1201px) {
     .topbar {
       --barre-pad: 0.55rem;
       top: 0.75rem;
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      width: max-content;
-      max-width: calc(100% - 2 * var(--marge));
-      margin: 0.75rem auto 0;
-      padding: 0.4rem 0.5rem 0.4rem 0.45rem;
+      /* Centre vraiment centré tant qu'il y a la place ; sinon les côtés
+         gardent la largeur de leur contenu et le centre se décale. */
+      grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+      margin-top: 0.75rem;
+      padding: 0 var(--marge);
+      border: 0;
+      background: none;
+      backdrop-filter: none;
+      pointer-events: none;
+    }
+
+    .topbar.est-defilee {
+      box-shadow: none;
+    }
+
+    .topbar__id,
+    .topbar__dossiers,
+    .topbar__nav {
+      pointer-events: auto;
+      align-self: center;
       border: 1px solid color-mix(in srgb, var(--rule) 60%, var(--dim) 25%);
       border-radius: 999px;
       background: color-mix(in srgb, var(--panel) 80%, transparent);
       backdrop-filter: blur(12px) saturate(1.2);
       box-shadow: 0 14px 34px -22px rgb(0 0 0 / 0.95);
+      transition: box-shadow 0.25s ease;
     }
 
-    .topbar.est-defilee {
+    .topbar.est-defilee :is(.topbar__id, .topbar__dossiers, .topbar__nav) {
       box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.95);
     }
 
     .topbar__id {
-      padding: 0.2rem 0.75rem 0.2rem 0.2rem;
+      padding: 0.35rem 1rem 0.35rem 0.35rem;
       font-size: 1.15rem;
     }
 
     .topbar__dossiers,
     .topbar__nav {
       gap: 0.1rem;
-      padding-left: 0.45rem;
-      border-left: 1px solid var(--rule);
+      padding: 0.35rem;
     }
 
     .dossier__nom,
@@ -872,16 +886,16 @@ const dossiers = [...dossiersDeclares, ...nonDeclares].map(({ id, libelle }) => 
       display: none;
     }
 
-    /* Menus : arrondis eux aussi, un peu sous la capsule. */
+    /* Menus : arrondis eux aussi, un peu sous l'îlot. */
     .dossier__menu {
-      top: calc(100% + 0.95rem);
+      top: calc(100% + 0.9rem);
       border-radius: 14px;
       overflow: hidden;
     }
 
     .dossier__menu::before {
-      inset: -0.95rem 0 auto 0;
-      height: 0.95rem;
+      inset: -0.9rem 0 auto 0;
+      height: 0.9rem;
     }
   }
 
