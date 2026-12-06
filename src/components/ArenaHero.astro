@@ -357,12 +357,12 @@ const segments = Array.from({ length: VIES }, (_, i) => i);
     const mouvementReduit = window.matchMedia('(prefers-reduced-motion: reduce)');
     const parcours = hero.closest('main') ?? hero;
     const barre = document.querySelector<HTMLElement>('.topbar');
-    // Sections de l'accueil, et le regroupement « about » avec les siennes
+    // Sections de l'accueil, et le regroupement « parcours » avec les siennes
     // (index.astro) : selon la largeur, c'est lui qui est affiché, ou bien,
-    // lui effacé (display: contents), son en-tête et ses trois sections. mesurerPaliers ne
+    // lui effacé (display: contents), ses trois sections. mesurerPaliers ne
     // garde que ce qui a une boîte et n'est pas dans un palier affiché.
     const sections = parcours.querySelectorAll<HTMLElement>(
-      ':scope > .bloc[data-fond-filet], :scope > .about[data-fond-filet], :scope > .about .bloc[data-fond-filet]',
+      ':scope > .bloc[data-fond-filet], :scope > .groupe-parcours[data-fond-filet], :scope > .groupe-parcours .bloc[data-fond-filet]',
     );
     // Le duel garde son canevas. Celui du passage n'occupe que l'espace
     // entre deux appuis, même si la page a plusieurs écrans de hauteur.
