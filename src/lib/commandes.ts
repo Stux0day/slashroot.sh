@@ -22,6 +22,9 @@ export interface Commande {
   texte: string;
   /** 'shell' ou 'sql' : la pastille affichée à côté. */
   langage: 'shell' | 'sql';
+  /** Mode de démarrage, si la commande ne figure que dans un passage
+   *  <Mode pour="bios|uefi"> d'un article MDX. Absent : commune. */
+  mode?: 'bios' | 'uefi';
 }
 
 const IGNORES = new Set(['markdown', 'md', 'html', 'xml', 'apache', 'nginx', 'yaml', 'yml', 'json', 'toml', 'ini', 'conf', 'text', 'txt', 'diff', 'css', 'js', 'ts', 'javascript', 'typescript', 'astro', 'mdx']);
@@ -73,11 +76,19 @@ const estSql = (ligne: string) =>
 export function releverCommandes(markdown: string): Commande[] {
   const lignes = markdown.split(/\r?\n/);
   const trouvees: Commande[] = [];
-  const vues = new Set<string>();
+  // Pour chaque commande : les modes où elle apparaît ('commun' hors de
+  // tout passage <Mode>).
+  const modes = new Map<string, Set<string>>();
+  let modeCourant: 'bios' | 'uefi' | undefined;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
-    if (!t || vues.has(t)) return;
-    vues.add(t);
+    if (!t) return;
+    const vus = modes.get(t);
+    if (vus) {
+      vus.add(modeCourant ?? 'commun');
+      return;
+    }
+    modes.set(t, new Set([modeCourant ?? 'commun']));
     trouvees.push({ texte: t, langage });
   };
 
@@ -85,6 +96,9 @@ export function releverCommandes(markdown: string): Commande[] {
   while (i < lignes.length) {
     const ouverture = lignes[i].match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
     if (!ouverture) {
+      const balise = lignes[i].match(/^\s*<Mode\s+pour="(bios|uefi)"\s*>/);
+      if (balise) modeCourant = balise[1] as 'bios' | 'uefi';
+      else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
       i++;
       continue;
     }
@@ -130,6 +144,12 @@ export function releverCommandes(markdown: string): Commande[] {
       }
       ajouter(ligne.replace(/\s+/g, ' '), 'shell');
     }
+  }
+  // Une commande propre à un seul mode en porte la marque ; présente dans
+  // les deux, ou hors de tout passage, elle reste commune.
+  for (const c of trouvees) {
+    const vus = modes.get(c.texte)!;
+    if (vus.size === 1 && !vus.has('commun')) c.mode = [...vus][0] as 'bios' | 'uefi';
   }
   return trouvees;
 }

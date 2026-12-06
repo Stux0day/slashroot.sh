@@ -5,6 +5,9 @@ pubDate: 'Jul 29 2026'
 updatedDate: 'Dec 06 2026'
 ---
 
+import FiltreMode from '../../../../components/FiltreMode.astro';
+import Mode from '../../../../components/Mode.astro';
+
 Arch Linux est une distribution GNU/Linux légère et flexible, conçue selon le principe KISS (*Keep It Simple, Stupid*). Elle suit un modèle de mise à jour continue (*rolling release*) : on dispose en permanence des dernières versions des logiciels, sans jamais réinstaller le système. Les paquets sont gérés par **pacman**, et la communauté entretient l'**AUR** (*Arch User Repository*), un vaste dépôt de paquets maintenus par les utilisateurs.
 
 Arch ne fournit pas d'installateur graphique : on construit le système soi-même, commande par commande. C'est ce qui le rend formateur, et c'est ce que déroule cet article.
@@ -20,6 +23,10 @@ Le mode de démarrage de la machine décide de trois choses : la table de partit
 **Sur VMware, une nouvelle machine virtuelle démarre par défaut en BIOS.** Pour l'installer en UEFI, il faut le choisir avant le premier démarrage, dans les réglages de la machine (VMware Workstation) : *VM* → *Settings* → onglet *Options* → *Advanced* → *Firmware type* : **UEFI**. On laisse *Secure Boot* décoché : l'image d'Arch n'est pas signée pour le démarrage sécurisé.
 
 Au démarrage de l'image, on choisit la première entrée du menu : **Arch Linux install medium (x86_64, BIOS)** ou **(x86_64, UEFI)** selon le mode. On arrive sur une console connectée en root.
+
+Le sélecteur ci-dessous n'affiche que les étapes du mode choisi. Il est repris dans la colonne des commandes, à gauche.
+
+<FiltreMode />
 
 ## Préparer l'environnement d'installation
 
@@ -97,6 +104,8 @@ fdisk /dev/sda
 
 La suite dépend du mode de démarrage.
 
+<Mode pour="bios">
+
 ### En BIOS : table MBR
 
 Trois partitions, sur un disque de 20 Go :
@@ -155,6 +164,10 @@ Device     Boot    Start      End  Sectors Size Id Type
 Command (m for help): w
 The partition table has been altered.
 ```
+
+</Mode>
+
+<Mode pour="uefi">
 
 ### En UEFI : table GPT et partition EFI
 
@@ -220,9 +233,13 @@ Command (m for help): w
 The partition table has been altered.
 ```
 
+</Mode>
+
 ## Formater et monter
 
 On monte toujours la racine sur `/mnt` en premier, puis les autres partitions à l'intérieur ; `--mkdir` crée le dossier au passage.
+
+<Mode pour="bios">
 
 ### En BIOS
 
@@ -234,6 +251,10 @@ mount /dev/sda1 /mnt
 mount --mkdir /dev/sda2 /mnt/home
 swapon /dev/sda3
 ```
+
+</Mode>
+
+<Mode pour="uefi">
 
 ### En UEFI
 
@@ -250,9 +271,13 @@ mount --mkdir /dev/sda3 /mnt/home
 swapon /dev/sda4
 ```
 
+</Mode>
+
 ## Installer le système de base
 
 `pacstrap` installe les paquets dans `/mnt`. L'option `-K` crée un trousseau de clés pacman propre au nouveau système.
+
+<Mode pour="bios">
 
 En BIOS :
 
@@ -260,11 +285,17 @@ En BIOS :
 pacstrap -K /mnt base linux linux-firmware grub networkmanager openssh sudo vim
 ```
 
+</Mode>
+
+<Mode pour="uefi">
+
 En UEFI, on ajoute `efibootmgr`, dont GRUB a besoin pour s'inscrire dans le firmware :
 
 ```bash
 pacstrap -K /mnt base linux linux-firmware grub efibootmgr networkmanager openssh sudo vim
 ```
+
+</Mode>
 
 - `base`, `linux`, `linux-firmware` : le minimum, avec le noyau et les micrologiciels ;
 - `grub` : le chargeur de démarrage, sans lequel `grub-install` n'existe pas ;
@@ -366,11 +397,17 @@ On y décommente la ligne suivante, qui donne les droits sudo à tout le groupe 
 
 GRUB s'installe différemment selon le mode. Dans les deux cas, `grub-install` doit répondre `Installation finished. No error reported.`
 
+<Mode pour="bios">
+
 En **BIOS**, on l'installe sur le **disque** (et non sur une partition) :
 
 ```bash
 grub-install --target=i386-pc /dev/sda
 ```
+
+</Mode>
+
+<Mode pour="uefi">
 
 En **UEFI**, on l'installe dans la partition EFI montée sur `/boot`. `--bootloader-id` donne son nom à l'entrée créée dans le firmware :
 
@@ -388,6 +425,8 @@ efibootmgr
 BootOrder: 0004,0000,0001,0002,0003
 Boot0004* GRUB	HD(1,GPT,…)/\EFI\GRUB\grubx64.efi
 ```
+
+</Mode>
 
 Dans les deux modes, on génère ensuite sa configuration ; elle doit trouver le noyau (`Found linux image: /boot/vmlinuz-linux`) :
 

@@ -1,0 +1,148 @@
+---
+// src/components/FiltreMode.astro
+//
+// Sélecteur BIOS / UEFI / Tout, pour les articles qui traitent les deux modes
+// de démarrage. Il peut figurer plusieurs fois dans une page (dans l'article
+// et dans le rail des commandes) : tous restent synchronisés.
+//
+// Le choix est posé sur <html data-filtre-mode="bios|uefi|tout"> et gardé
+// dans le navigateur (localStorage) d'un article à l'autre. Les règles
+// globales ci-dessous masquent alors tout élément marqué data-mode de l'autre
+// mode : passages <Mode>, commandes du rappel, entrées du sommaire.
+
+interface Props {
+  /** Variante compacte, pour le rail. */
+  compact?: boolean;
+}
+
+const { compact = false } = Astro.props;
+
+const choix = [
+  { valeur: 'bios', libelle: 'BIOS' },
+  { valeur: 'uefi', libelle: 'UEFI' },
+  { valeur: 'tout', libelle: 'Tout' },
+];
+---
+
+<div class:list={['filtre-mode', compact && 'filtre-mode--compact']} role="group" aria-label="Mode de démarrage">
+  {!compact && <span class="filtre-mode__libelle">Mode de démarrage</span>}
+  <div class="filtre-mode__boutons">
+    {
+      choix.map((c) => (
+        <button type="button" class="filtre-mode__bouton" data-filtre={c.valeur} aria-pressed={c.valeur === 'tout' ? 'true' : 'false'}>
+          {c.libelle}
+        </button>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .filtre-mode {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin: 1.5rem 0;
+  }
+
+  .filtre-mode--compact {
+    margin: 0 0 0.75rem;
+  }
+
+  .filtre-mode__libelle {
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+  }
+
+  .filtre-mode__boutons {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: var(--panel);
+  }
+
+  .filtre-mode--compact .filtre-mode__boutons {
+    display: flex;
+    width: 100%;
+  }
+
+  .filtre-mode__bouton {
+    flex: 1;
+    padding: 0.3rem 0.95rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .filtre-mode__bouton:hover {
+    color: var(--text);
+  }
+
+  .filtre-mode__bouton[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--signal) 16%, transparent);
+    color: var(--signal);
+  }
+
+  .filtre-mode__bouton[data-filtre='uefi'][aria-pressed='true'] {
+    background: color-mix(in srgb, var(--live) 16%, transparent);
+    color: var(--live);
+  }
+
+  .filtre-mode__bouton:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
+  }
+</style>
+
+<style is:global>
+  html[data-filtre-mode='bios'] [data-mode='uefi'],
+  html[data-filtre-mode='uefi'] [data-mode='bios'] {
+    display: none !important;
+  }
+</style>
+
+<script>
+  const CLE = 'filtre-mode';
+  const valides = ['bios', 'uefi', 'tout'];
+
+  // Les entrées du sommaire héritent du mode de leur titre.
+  document.querySelectorAll<HTMLAnchorElement>('.sommaire a[href^="#"]').forEach((lien) => {
+    const titre = document.getElementById(decodeURIComponent(lien.hash.slice(1)));
+    const mode = titre?.closest<HTMLElement>('[data-mode]')?.dataset.mode;
+    if (mode) lien.dataset.mode = mode;
+  });
+
+  const appliquer = (valeur: string) => {
+    if (!valides.includes(valeur)) valeur = 'tout';
+    document.documentElement.dataset.filtreMode = valeur;
+    document.querySelectorAll<HTMLButtonElement>('.filtre-mode__bouton').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.filtre === valeur));
+    });
+  };
+
+  let memorise = 'tout';
+  try {
+    memorise = localStorage.getItem(CLE) ?? 'tout';
+  } catch {}
+  appliquer(memorise);
+
+  document.querySelectorAll<HTMLButtonElement>('.filtre-mode__bouton').forEach((b) => {
+    b.addEventListener('click', () => {
+      const valeur = b.dataset.filtre ?? 'tout';
+      appliquer(valeur);
+      try {
+        localStorage.setItem(CLE, valeur);
+      } catch {}
+    });
+  });
+</script>

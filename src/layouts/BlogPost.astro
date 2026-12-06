@@ -3,6 +3,7 @@ import type { MarkdownHeading } from 'astro';
 import { Image } from 'astro:assets';
 import type { CollectionEntry } from 'astro:content';
 import BaseHead from '../components/BaseHead.astro';
+import FiltreMode from '../components/FiltreMode.astro';
 import Footer from '../components/Footer.astro';
 import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
@@ -28,6 +29,8 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	id?: string;
 	headings?: MarkdownHeading[];
 	statistiques?: Statistiques;
+	/** Nom du fichier source (« article.mdx »), affiché dans la fiche. */
+	source?: string;
 	/** Commandes relevées dans l'article (src/lib/commandes.ts). */
 	commandes?: Commande[];
 };
@@ -42,6 +45,7 @@ const {
 	headings = [],
 	statistiques,
 	commandes = [],
+	source,
 } = Astro.props;
 
 const formatDate = (d: Date | undefined) =>
@@ -74,6 +78,7 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 								updatedDate={updatedDate}
 								id={id}
 								statistiques={statistiques}
+								source={source}
 							/>
 							{/* Rappel des commandes : un clic sur une commande ramène à son
 							    bloc dans l'article, le bouton la copie. Ouvert sur
@@ -88,11 +93,13 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 											<span class="commandes__fleche" aria-hidden="true">▸</span>
 										</span>
 									</summary>
+									{commandes.some((c) => c.mode) && <FiltreMode compact />}
 									<ol class="commandes__liste">
 										{commandes.map((c) => (
-											<li class="commande">
+											<li class="commande" data-mode={c.mode}>
 												<button class="commande__texte" type="button" data-cmd={c.texte} title="Aller à la commande dans l'article">
 													{c.langage === 'sql' && <span class="commande__langage">sql</span>}
+												{c.mode && <span class:list={['commande__mode', `commande__mode--${c.mode}`]}>{c.mode}</span>}
 													<code>{c.texte}</code>
 												</button>
 												<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
@@ -566,6 +573,19 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		flex: none;
 		color: var(--live);
 		font-size: 0.64rem;
+	}
+
+	/* Mode d'une commande propre au BIOS ou à l'UEFI. */
+	.commande__mode {
+		flex: none;
+		color: var(--signal);
+		font-family: var(--mono);
+		font-size: 0.62rem;
+		text-transform: uppercase;
+	}
+
+	.commande__mode--uefi {
+		color: var(--live);
 	}
 
 	.commande__copier {

@@ -18,9 +18,11 @@ interface Props {
   /** Identifiant de collection, ex. « os/debian/test ». Absent hors blog. */
   id?: string;
   statistiques?: Statistiques;
+  /** Nom du fichier source ; à défaut, « <fichier>.md ». */
+  source?: string;
 }
 
-const { title, pubDate, updatedDate, id, statistiques } = Astro.props;
+const { title, pubDate, updatedDate, id, statistiques, source } = Astro.props;
 
 const formatDate = (d: Date | undefined) =>
   d ? d.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -48,7 +50,7 @@ const enKo = (octets: number) =>
 <span class="ln">   Since: <span class="v">{formatDate(pubDate)}</span></span>
 {updatedDate && <span class="ln"> Updated: <span class="v">{formatDate(updatedDate)}</span></span>}
 {dossier && <span class="ln">  Folder: <span class="v">{dossier}</span></span>}
-{fichier && <span class="ln">  Source: <span class="v">{fichier}.md</span></span>}
+{fichier && <span class="ln">  Source: <span class="v">{source ?? `.md`}</span></span>}
 {statistiques && <span class="ln">   Words: <span class="v">{statistiques.mots}</span></span>}
 {statistiques && <span class="ln"> Reading: <span class="v">~{statistiques.lecture} min</span></span>}
 {statistiques && <span class="ln">    Size: <span class="v">{enKo(statistiques.taille)}</span></span>}</pre>

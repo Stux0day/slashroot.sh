@@ -36,6 +36,6 @@ const statistiques = {
 };
 ---
 
-<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes}>
+<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes} source={post.filePath?.split('/').pop()}>
 	<Content />
 </BlogPost>
