@@ -18,13 +18,15 @@
 //   - une ligne finie par « \ » se poursuit sur la suivante.
 // Les doublons sont retirés, l'ordre d'apparition conservé.
 
+import { estVariante, type Variante } from './variantes';
+
 export interface Commande {
   texte: string;
   /** 'shell' ou 'sql' : la pastille affichée à côté. */
   langage: 'shell' | 'sql';
-  /** Mode de démarrage, si la commande ne figure que dans un passage
-   *  <Mode pour="bios|uefi"> d'un article MDX. Absent : commune. */
-  mode?: 'bios' | 'uefi';
+  /** Variante (BIOS, UEFI, OpenRC, systemd), si la commande ne figure que
+   *  dans un passage <Mode pour="…"> d'un article MDX. Absent : commune. */
+  mode?: Variante;
 }
 
 const IGNORES = new Set(['markdown', 'md', 'html', 'xml', 'apache', 'nginx', 'yaml', 'yml', 'json', 'toml', 'ini', 'conf', 'text', 'txt', 'diff', 'css', 'js', 'ts', 'javascript', 'typescript', 'astro', 'mdx']);
@@ -80,7 +82,7 @@ export function releverCommandes(markdown: string): Commande[] {
   // Pour chaque commande : les modes où elle apparaît ('commun' hors de
   // tout passage <Mode>).
   const modes = new Map<string, Set<string>>();
-  let modeCourant: 'bios' | 'uefi' | undefined;
+  let modeCourant: Variante | undefined;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
     if (!t) return;
@@ -97,8 +99,8 @@ export function releverCommandes(markdown: string): Commande[] {
   while (i < lignes.length) {
     const ouverture = lignes[i].match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
     if (!ouverture) {
-      const balise = lignes[i].match(/^\s*<Mode\s+pour="(bios|uefi)"\s*>/);
-      if (balise) modeCourant = balise[1] as 'bios' | 'uefi';
+      const balise = lignes[i].match(/^\s*<Mode\s+pour="(\w+)"\s*>/);
+      if (balise && estVariante(balise[1])) modeCourant = balise[1];
       else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
       i++;
       continue;
@@ -154,7 +156,7 @@ export function releverCommandes(markdown: string): Commande[] {
   // les deux, ou hors de tout passage, elle reste commune.
   for (const c of trouvees) {
     const vus = modes.get(c.texte)!;
-    if (vus.size === 1 && !vus.has('commun')) c.mode = [...vus][0] as 'bios' | 'uefi';
+    if (vus.size === 1 && !vus.has('commun')) c.mode = [...vus][0] as Variante;
   }
   return trouvees;
 }

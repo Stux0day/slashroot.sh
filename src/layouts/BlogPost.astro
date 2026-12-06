@@ -9,6 +9,7 @@ import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
 import { SITE_TITLE } from '../consts';
 import type { Commande } from '../lib/commandes';
+import { AXES, VARIANTES, type Axe } from '../lib/variantes';
 
 // ---------------------------------------------------------------------------
 // Disposition des métadonnées. Changer cette seule valeur puis recharger.
@@ -56,6 +57,12 @@ const dossier = (id?.split('/').slice(0, -1) ?? []).join('/');
 // Seuls les titres de section : au-delà de h3 le sommaire devient un plan
 // détaillé, illisible dans un rail étroit.
 const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
+
+// Un sélecteur dans le rail par axe (démarrage, init) dont des commandes
+// dépendent, dans l'ordre de src/lib/variantes.ts.
+const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
+	commandes.some((c) => c.mode && VARIANTES[c.mode].axe === axe),
+);
 ---
 
 <!doctype html>
@@ -93,13 +100,13 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 											<span class="commandes__fleche" aria-hidden="true">▸</span>
 										</span>
 									</summary>
-									{commandes.some((c) => c.mode) && <FiltreMode compact />}
+									{axesFiltres.map((axe) => <FiltreMode axe={axe} compact />)}
 									<ol class="commandes__liste">
 										{commandes.map((c) => (
 											<li class="commande" data-mode={c.mode}>
 												<button class="commande__texte" type="button" data-cmd={c.texte} title="Aller à la commande dans l'article">
 													{c.langage === 'sql' && <span class="commande__langage">sql</span>}
-												{c.mode && <span class:list={['commande__mode', `commande__mode--${c.mode}`]}>{c.mode}</span>}
+												{c.mode && <span class:list={['commande__mode', VARIANTES[c.mode].seconde && 'commande__mode--seconde']}>{VARIANTES[c.mode].libelle}</span>}
 													<code>{c.texte}</code>
 												</button>
 												<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
@@ -575,16 +582,16 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 		font-size: 0.64rem;
 	}
 
-	/* Mode d'une commande propre au BIOS ou à l'UEFI. */
+	/* Variante d'une commande propre au BIOS, à l'UEFI, à OpenRC ou à
+	   systemd (src/lib/variantes.ts). */
 	.commande__mode {
 		flex: none;
 		color: var(--signal);
 		font-family: var(--mono);
 		font-size: 0.62rem;
-		text-transform: uppercase;
 	}
 
-	.commande__mode--uefi {
+	.commande__mode--seconde {
 		color: var(--live);
 	}
 

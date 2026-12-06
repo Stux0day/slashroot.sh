@@ -7,9 +7,9 @@ pubDate: 'Dec 06 2026'
 import FiltreMode from '../../../../components/FiltreMode.astro';
 import Mode from '../../../../components/Mode.astro';
 
-Gentoo est une distribution source : chaque paquet peut être compilé avec ses propres options, gérées par **Portage** (`emerge`). On l'installe à la main, en partant d'une archive minimale, le **stage3**. Cet article utilise OpenRC, le **noyau précompilé** et les **paquets binaires officiels** : l'installation se fait en quelques dizaines de minutes, sans compiler. Il a été vérifié de bout en bout sur deux machines virtuelles VMware, l'une en **BIOS**, l'autre en **UEFI**.
+Gentoo est une distribution source : chaque paquet peut être compilé avec ses propres options, gérées par **Portage** (`emerge`). On l'installe à la main, en partant d'une archive minimale, le **stage3**. Cet article utilise le **noyau précompilé** et les **paquets binaires officiels** : l'installation se fait en quelques dizaines de minutes, sans compiler. Il a été vérifié de bout en bout sur des machines virtuelles VMware, en **BIOS** et en **UEFI**, avec **OpenRC** et avec **systemd**.
 
-> **Filtre BIOS / UEFI** : dans la colonne de gauche (au-dessus de l'article sur téléphone), il n'affiche que les étapes et les commandes du mode de démarrage choisi.
+> **Filtres BIOS / UEFI et OpenRC / systemd** : dans la colonne de gauche (au-dessus de l'article sur téléphone), ils n'affichent que les étapes et les commandes de la machine choisie.
 
 ## BIOS ou UEFI ?
 
@@ -22,6 +22,17 @@ On démarre sur l'image **Minimal Installation CD** (amd64), téléchargée sur 
 Le sélecteur ci-dessous n'affiche que les étapes du mode choisi. Il est repris dans la colonne des commandes, à gauche.
 
 <FiltreMode />
+
+## OpenRC ou systemd ?
+
+Le **système d'initialisation** est le premier programme lancé par le noyau : il démarre les services et gère la machine jusqu'à son arrêt. Gentoo laisse le choix :
+
+- **OpenRC**, son système historique : léger, des scripts dans `/etc/init.d`, gérés avec `rc-update` et `rc-service` ;
+- **systemd**, celui de la plupart des distributions (Arch, Debian, Red Hat…) : des unités gérées avec `systemctl`, et des outils pour la langue, l'heure ou le réseau.
+
+Le choix se fait dès le départ, avec la variante du stage3, et ne change que quelques étapes. L'image d'installation, elle, tourne toujours sous OpenRC.
+
+<FiltreMode axe="init" />
 
 ## Préparer l'environnement d'installation
 
@@ -231,7 +242,11 @@ swapon /dev/sda4
 
 ## Installer le stage3
 
-Le **stage3** est une archive d'un système Gentoo minimal, publiée chaque semaine. On prend la variante `openrc`, dont le nom exact est donné par un petit fichier texte :
+Le **stage3** est une archive d'un système Gentoo minimal, publiée chaque semaine dans une variante par système d'initialisation. Le nom exact de la dernière est donné par un petit fichier texte.
+
+<Mode pour="openrc">
+
+Avec OpenRC, on prend la variante `openrc` :
 
 ```bash
 cd /mnt/gentoo
@@ -239,6 +254,21 @@ URL=https://distfiles.gentoo.org/releases/amd64/autobuilds
 STAGE3=$(curl -s $URL/latest-stage3-amd64-openrc.txt | grep -o '^[0-9TZ]*/stage3-[^ ]*\.xz')
 wget $URL/$STAGE3 $URL/$STAGE3.asc
 ```
+
+</Mode>
+
+<Mode pour="systemd">
+
+Avec systemd, on prend la variante `systemd` :
+
+```bash
+cd /mnt/gentoo
+URL=https://distfiles.gentoo.org/releases/amd64/autobuilds
+STAGE3=$(curl -s $URL/latest-stage3-amd64-systemd.txt | grep -o '^[0-9TZ]*/stage3-[^ ]*\.xz')
+wget $URL/$STAGE3 $URL/$STAGE3.asc
+```
+
+</Mode>
 
 On vérifie sa signature avec la clé de Gentoo, déjà présente sur l'image d'installation. On doit lire `Good signature from "Gentoo Linux Release Engineering…"` ; l'avertissement sur la confiance accordée à la clé est normal.
 
@@ -303,17 +333,31 @@ On télécharge l'arbre de Portage, la liste de tous les paquets disponibles :
 emerge-webrsync
 ```
 
-Le **profil** fixe les réglages par défaut du système. Celui du stage3, `default/linux/amd64/23.0`, convient à un serveur ; il est marqué d'une étoile :
+Le **profil** fixe les réglages par défaut du système. Le stage3 a déjà choisi celui qui lui correspond, marqué d'une étoile ; il convient à un serveur :
 
 ```bash
 eselect profile list
 ```
+
+<Mode pour="openrc">
 
 ```text
   [1]   default/linux/amd64/23.0 (stable) *
   [2]   default/linux/amd64/23.0/systemd (stable)
   [3]   default/linux/amd64/23.0/desktop (stable)
 ```
+
+</Mode>
+
+<Mode pour="systemd">
+
+```text
+  [1]   default/linux/amd64/23.0 (stable)
+  [2]   default/linux/amd64/23.0/systemd (stable) *
+  [3]   default/linux/amd64/23.0/desktop (stable)
+```
+
+</Mode>
 
 Enfin, `getuto` prépare le trousseau de clés qui vérifie la signature des paquets binaires :
 
@@ -395,20 +439,55 @@ Puis on génère sa configuration ; elle doit trouver le noyau et son initramfs 
 grub-mkconfig -o /boot/grub/grub.cfg
 ```
 
+<Mode pour="openrc">
+
 ```text
 Image Linux trouvée : /boot/vmlinuz-6.18.65-gentoo-dist-bin
 Image mémoire initiale trouvée : /boot/amd-uc.img /boot/initramfs-6.18.65-gentoo-dist-bin.img
 ```
 
+</Mode>
+
+<Mode pour="systemd">
+
+Sous systemd, le noyau est installé sous le nom `kernel-…` plutôt que `vmlinuz-…` :
+
+```text
+Image Linux trouvée : /boot/kernel-6.18.65-gentoo-dist-bin
+Image mémoire initiale trouvée : /boot/amd-uc.img /boot/initramfs-6.18.65-gentoo-dist-bin.img
+```
+
+</Mode>
+
 ## Configurer le système
 
 ### Clavier et nom de la machine
+
+<Mode pour="openrc">
 
 Sous OpenRC, ces réglages vivent dans `/etc/conf.d` :
 
 ```bash
 sed -i 's/^keymap="us"/keymap="fr"/' /etc/conf.d/keymaps
 echo 'hostname="gentooserver"' > /etc/conf.d/hostname
+```
+
+</Mode>
+
+<Mode pour="systemd">
+
+Sous systemd, dans `/etc/vconsole.conf` et `/etc/hostname`, comme sur Arch :
+
+```bash
+echo "KEYMAP=fr" > /etc/vconsole.conf
+echo gentooserver > /etc/hostname
+```
+
+</Mode>
+
+Puis on ajoute la machine à `/etc/hosts` :
+
+```bash
 echo "127.0.1.1   gentooserver.localdomain gentooserver" >> /etc/hosts
 ```
 
@@ -436,12 +515,36 @@ On y décommente la ligne qui donne les droits sudo au groupe `wheel` :
 
 ### Services au démarrage
 
+<Mode pour="openrc">
+
 OpenRC range les services par niveau d'exécution ; `default` est celui du démarrage normal. On y ajoute le réseau et le serveur SSH :
 
 ```bash
 rc-update add dhcpcd default
 rc-update add sshd default
 ```
+
+</Mode>
+
+<Mode pour="systemd">
+
+systemd identifie chaque installation par un **machine-id**, qu'on crée d'abord. `preset-all` active ensuite les services que Gentoo prévoit par défaut, dont la connexion sur la console et la synchronisation de l'heure (`systemd-timesyncd`) :
+
+```bash
+systemd-machine-id-setup
+systemctl preset-all --preset-mode=enable-only
+```
+
+Parmi eux figure `systemd-resolved`, le résolveur DNS de systemd. On le désactive : c'est `dhcpcd` qui renseigne `/etc/resolv.conf`, et derrière le DNS de VMware, `systemd-resolved` rejette les réponses (`DNSSEC validation failed`), ce qui coupe toute résolution de noms. On active enfin le réseau et le serveur SSH :
+
+```bash
+systemctl disable systemd-resolved
+systemctl enable dhcpcd sshd
+```
+
+Comme dans le chroot d'Arch, il ne sert à rien de les lancer avec `systemctl start` : ils démarreront au premier démarrage.
+
+</Mode>
 
 ## Redémarrer
 
@@ -462,11 +565,32 @@ GRUB démarre Gentoo. L'adresse IP peut changer par rapport à l'image d'install
 ssh flynn@192.168.219.134
 ```
 
+<Mode pour="openrc">
+
 Les services `dhcpcd` et `sshd` doivent être `started` :
 
 ```bash
 rc-status
 ```
+
+</Mode>
+
+<Mode pour="systemd">
+
+Le système doit être `running`, sans service en échec (`0 loaded units listed`). `localectl` confirme la langue et le clavier :
+
+```bash
+systemctl is-system-running
+systemctl --failed
+localectl
+```
+
+```text
+System Locale: LANG=fr_FR.utf8
+    VC Keymap: fr
+```
+
+</Mode>
 
 Enfin, on met le système à jour. Avec les paquets binaires, cela ne prend que quelques secondes ou minutes :
 
@@ -475,4 +599,4 @@ sudo emerge --sync
 sudo emerge --ask --update --deep --newuse @world
 ```
 
-L'installation est terminée : on dispose d'un Gentoo minimal sous OpenRC, en réseau, accessible en SSH, sur lequel installer ce dont on a besoin. Pour compiler un paquet avec ses propres options, il suffit de les déclarer dans `/etc/portage/package.use` : Portage reprend alors la compilation pour ce paquet seulement.
+L'installation est terminée : on dispose d'un Gentoo minimal sous OpenRC ou systemd, en réseau, accessible en SSH, sur lequel installer ce dont on a besoin. Pour compiler un paquet avec ses propres options, il suffit de les déclarer dans `/etc/portage/package.use` : Portage reprend alors la compilation pour ce paquet seulement.

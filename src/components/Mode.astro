@@ -1,8 +1,8 @@
 ---
 // src/components/Mode.astro
 //
-// Passage d'un article propre à un mode de démarrage (BIOS ou UEFI), dans un
-// article MDX :
+// Passage d'un article propre à une variante, dans un article MDX : mode de
+// démarrage (BIOS ou UEFI) ou système d'initialisation (OpenRC ou systemd).
 //
 //   <Mode pour="uefi">
 //
@@ -11,20 +11,23 @@
 //
 //   </Mode>
 //
-// Une pastille rappelle le mode. Le filtre (FiltreMode.astro) masque les
-// passages de l'autre mode ; sans JavaScript, tout reste affiché.
-// Les lignes vides autour du contenu sont nécessaires pour que MDX le lise
-// comme du Markdown.
+// Une pastille rappelle la variante. Le filtre (FiltreMode.astro) masque les
+// passages de l'autre variante du même axe ; sans JavaScript, tout reste
+// affiché. Les lignes vides autour du contenu sont nécessaires pour que MDX
+// le lise comme du Markdown. Les passages ne s'imbriquent pas.
+
+import { VARIANTES, type Variante } from '../lib/variantes';
 
 interface Props {
-  pour: 'bios' | 'uefi';
+  pour: Variante;
 }
 
 const { pour } = Astro.props;
+const { libelle, seconde } = VARIANTES[pour];
 ---
 
-<div class="mode" data-mode={pour}>
-  <span class="mode__pastille">{pour === 'bios' ? 'BIOS' : 'UEFI'}</span>
+<div class:list={['mode', seconde && 'mode--seconde']} data-mode={pour}>
+  <span class="mode__pastille">{libelle}</span>
   <slot />
 </div>
 
@@ -39,7 +42,7 @@ const { pour } = Astro.props;
     background: color-mix(in srgb, var(--panel) 55%, transparent);
   }
 
-  .mode[data-mode='uefi'] {
+  .mode--seconde {
     border-left-color: var(--live);
   }
 
@@ -58,7 +61,7 @@ const { pour } = Astro.props;
     line-height: 1.5;
   }
 
-  .mode[data-mode='uefi'] .mode__pastille {
+  .mode--seconde .mode__pastille {
     color: var(--live);
   }
 
