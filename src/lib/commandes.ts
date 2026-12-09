@@ -6,12 +6,13 @@
 // sortie d'écran : chaque ligne doit donc ressembler à une commande pour être
 // retenue. Règles, dans l'ordre :
 //   - blocs markdown, html, apache, xml, yaml, json… : ignorés (du contenu,
-//     pas des commandes) ;
+//     pas des commandes), de même qu'un script qui commence par « #! » ;
 //   - blocs sql : chaque instruction est retenue telle quelle ;
 //   - autres blocs (bash, sh, sans langage…) : une ligne est une commande si
 //     elle commence, une fois l'invite retirée (« $ », « root@hote ~ # »),
 //     par un nom de programme en minuscules (« apt », « systemctl »,
-//     « glpi-agent », « VBoxManage.exe ») suivi d'un espace ou de rien ;
+//     « glpi-agent », « VBoxManage.exe ») ou par une cmdlet PowerShell
+//     (« Disable-WindowsOptionalFeature »), suivi d'un espace ou de rien ;
 //     les commentaires (#), les lignes indentées, les balises (<…>), les
 //     réponses à une invite (« Hex code (type L…): 82 »), les affectations de
 //     configuration (« %wheel ALL=… », « ServerTokens Prod ») sont écartés ;
@@ -57,10 +58,12 @@ function estCommandeShell(ligne: string): boolean {
   while (mots.length > 1 && /^[A-Z_][A-Z0-9_]*=\S*$/.test(mots[0])) mots.shift();
   const premier = mots[0];
   // Un nom de programme : minuscules, chiffres, . _ + -, éventuellement un
-  // script local (./script.sh), un exécutable rangé dans un dossier de
+  // script local (./script.sh, .\VBoxManage.exe), un exécutable rangé dans un dossier de
   // binaires (/usr/bin/x) ou un .exe (VBoxManage.exe). Pas n'importe quel
   // chemin : « /dev/sda1 2048 … » est une ligne de sortie de fdisk.
-  const programme = /^(?:\.{1,2}\/[\w./+-]+|\/(?:usr|opt|bin|sbin)\/[\w./+-]+|[a-z0-9][a-z0-9._+-]*|[A-Za-z][\w.-]*\.exe)$/.test(premier);
+  // Une cmdlet PowerShell (Verbe-Nom : « Disable-WindowsOptionalFeature »)
+  // compte aussi.
+  const programme = /^(?:\.{1,2}[\/\\][\w.\/\\+-]+|\/(?:usr|opt|bin|sbin)\/[\w./+-]+|[a-z0-9][a-z0-9._+-]*|[A-Za-z][\w.-]*\.exe|[A-Z][a-z]+-[A-Z][A-Za-z]+)$/.test(premier);
   if (!programme) return false;
   if (premier.endsWith(':') || /^\d+$/.test(premier)) return false;
   if (MOTS_CONFIG.has(premier)) return false;
@@ -116,6 +119,9 @@ export function releverCommandes(markdown: string): Commande[] {
     i++; // la clôture
 
     if (IGNORES.has(langage)) continue;
+    // Un bloc qui commence par « #! » est le contenu d'un script à écrire
+    // dans un fichier, pas des commandes à taper.
+    if (/^\s*#!/.test(contenu.find((l) => l.trim()) ?? '')) continue;
 
     if (SQL.has(langage)) {
       // Une instruction peut tenir sur plusieurs lignes : on regroupe
