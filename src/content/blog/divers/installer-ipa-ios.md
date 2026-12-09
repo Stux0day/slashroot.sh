@@ -1,33 +1,49 @@
 ---
-title: 'Installer des applications IPA sur IOS'
-description: "Installer des applications IPA sur IOS."
+title: 'Installer des applications IPA sur iOS'
+description: "Installer sur iPhone des applications absentes de l'App Store avec AltStore, depuis Windows : iTunes et iCloud, AltServer, AltStore sur l'iPhone, mode développeur, installation d'une application IPA."
 pubDate: 'Jul 29 2026'
-updatedDate: 'Aug 13 2026'
+updatedDate: 'Dec 09 2026'
 ---
 
-Il peut s'avérer pratique d'installer des applications que l'on ne trouve pas forcément sur le l'AppleStore, comme par exemple des applications avec des fonctionnalités supplémentaires ... 😉Des fonctionnalités premiums ... 🫣
+Une application iOS se distribue sous la forme d'un fichier `.ipa`. AltStore permet d'installer sur un iPhone des applications absentes de l'App Store, à partir de ces fichiers, en les signant avec un identifiant Apple. On le met en place depuis un PC sous Windows, avec AltServer, sa partie pour l'ordinateur.
 
-⚠️ Cette méthode nécessite de réinstaller le certificat pour les différentes applications chaque semaine, il suffit d'un clique mais il faut être brancher sur son ordinateur. Vous avez besoin d'un vrai certificat de développeur IOS afin d'étendre la limite d'une semaine. ⚠️
+> **Limite de 7 jours** : avec un identifiant Apple gratuit, les applications sont signées pour 7 jours. AltServer les renouvelle quand l'iPhone est branché à l'ordinateur, ou sur le même réseau Wi-Fi si la synchronisation Wi-Fi est activée dans iTunes. Trois applications au plus peuvent être installées ainsi en même temps, AltStore compris. Un compte développeur Apple payant lève la limite des 7 jours.
 
-⚠️ Je ne suis pas responsable de votre téléphone ⚠️ 
+## Ce qu'il faut
 
-Il est possible que des étapes manques à ce tutoriel vu que je n'ai eu besoin de le faire qu'une seule fois, mais le gros du travail y est, vous n'aurez pas de mal à trouver si il manque quelques petites étapes 😉
+- un PC sous Windows ;
+- un iPhone et son câble ;
+- un identifiant Apple.
 
-Dans un premier temps, nous allons avoir besoin d'installer Itunes sur notre ordinateur, pas la version du Microsoft Store, mais celle sur la version du site d'Apple. Voici le lien: https://apple.com/itunes/download/win64/
+## Installer iTunes et iCloud
 
-Ensuite nous allons avoir besoin d'installer Icloud qui va venir compléter des librairies supplémentaires que notre application va avoir besoin. Comme Itunes, il nous faut la version du site d'Apple et pas celle du Microsoft Store. Vu qu'il est compliqué à trouver, voici le lien: https://updates.cdn-apple.com/2020/windows/001-39935-20200911-1A70AA56-F448-11EA-8CC0-99D41950005E/iCloudSetup.exe
+AltServer s'appuie sur iTunes et sur iCloud pour communiquer avec l'iPhone et y installer AltStore. Il lui faut les versions du site d'Apple, **pas celles du Microsoft Store** :
 
-Une fois ces deux logiciels installés, nous allons pouvoir installer AltStore sur notre Windows, qui va utiliser Itunes et Icloud pour installer l'application AltStore sur notre Iphone. Voici le lien: https://cdn.altstore.io/file/altstore/altinstaller.zip
+- [iTunes pour Windows (64 bits)](https://apple.com/itunes/download/win64/) ;
+- [iCloud pour Windows](https://updates.cdn-apple.com/2020/windows/001-39935-20200911-1A70AA56-F448-11EA-8CC0-99D41950005E/iCloudSetup.exe) : un lien direct vers l'installateur, difficile à trouver sur le site d'Apple.
 
-Donc en récapitulatif, sur notre Windows nous avons besoin d'Itunes, Icloud, et AltStore. 
+## Installer AltServer
 
-Vous pouvez lancer le logiciel AltServer sur votre Windows, et un logo carré en losange s'affiche dans votre barre d'état système en bas à droite de votre Windows. N'hésitez pas à cliquer sur la petite flèche pour afficher toutes les applications en arrière-plan. Le logiciel démarre automatiquement afin de renouveler votre certificat automatiquement sans que vous avez besoin d'y penser dès que votre téléphone sera branché.
+On télécharge [l'installateur d'AltServer pour Windows](https://cdn.altstore.io/file/altstore/altinstaller.zip), on extrait l'archive, puis on lance l'installateur qu'elle contient.
 
-Vous pouvez maintenant faire un clique gauche sur install AltStore, puis sélectionner votre Iphone ( Je précise pas, mais il faut bien sur que votre Iphone soit connecté à votre ordinateur et bien détecté 😁 ) Il va vous demander les identifiants de votre compte Apple, pour passer par Itunes pour installer l'application.
+On démarre ensuite AltServer. Une icône en losange apparaît dans la zone de notification, en bas à droite de l'écran ; elle peut se cacher derrière la flèche qui affiche les icônes masquées. AltServer tourne en arrière-plan, et renouvelle les applications dès que l'iPhone est branché.
 
-Il faut activer le mode développeur sur Iphone, direction Réglages > Confidentialité et sécurité > Mode développeur. Votre téléphone va redémarrer. Une fois que ceci est fait, rendez-vous dans Réglages > Général > VPN & Gestion de l'appareil > Votre adresse mail > Vérifier l'app.
+## Installer AltStore sur l'iPhone
 
-Vous pouvez dès à présent ouvrir l'application AltStore sur votre Iphone. Une solution simple pour trouver et installer les applications que vous souhaitez, allez sur le site https://appdb.to et cliquez sur "Link your device". Mettez votre adresse mail, celle que vous souhaitez. Le site va vous faire télécharger un profil de configuration, que vous autorisez. Rendez-vous dans réglages > Profil téléchargé > Installer.
+L'iPhone doit être branché à l'ordinateur, et reconnu par celui-ci. Un clic sur l'icône d'AltServer ouvre son menu : *Install AltStore* → le nom de l'iPhone. AltServer demande alors l'identifiant Apple et son mot de passe, qui servent à signer AltStore.
 
+## Autoriser AltStore sur l'iPhone
 
-Et voilà, vous n'avez plus qu'à trouver les applications que vous souhaitez sur appdb, les télécharger puis les ouvrir avec AltStore sur votre Iphone. C'est un peu laborieux comme manipulation mais ça a le mérite de fonctionner 😁 Enjoy 😁
+Avant de s'ouvrir, AltStore doit être autorisé sur l'iPhone. On active d'abord le mode développeur : *Réglages* → *Confidentialité et sécurité* → *Mode développeur*. L'iPhone redémarre.
+
+On fait ensuite confiance au profil de l'identifiant Apple : *Réglages* → *Général* → *VPN et gestion de l'appareil* → l'adresse de l'identifiant Apple → *Faire confiance*.
+
+AltStore s'ouvre désormais sur l'iPhone.
+
+## Installer une application IPA
+
+Le site [appdb](https://appdb.to) recense des applications à installer de cette façon. Depuis l'iPhone, on y choisit **Link your device**, puis on saisit une adresse email, au choix. Le site fait télécharger un profil de configuration, qu'on autorise, puis qu'on installe : *Réglages* → *Profil téléchargé* → *Installer*.
+
+On télécharge ensuite sur appdb le fichier `.ipa` de l'application voulue, puis on l'ouvre avec AltStore, qui l'installe.
+
+L'application s'installe comme celles de l'App Store, signée pour 7 jours : il suffit de brancher l'iPhone à l'ordinateur avant l'échéance pour qu'AltServer la renouvelle.

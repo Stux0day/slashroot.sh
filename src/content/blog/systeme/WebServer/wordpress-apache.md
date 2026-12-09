@@ -1,167 +1,129 @@
 ---
-title: 'WordPress (Apache & Debian)'
-description: 'Installer WordPress sur Debian avec Apache et Mariadb, puis mettre en place HTTPS.'
+title: 'Installer WordPress sur Debian'
+description: "Installer WordPress sur Debian 13 avec Apache, PHP et MariaDB, terminer l'installation dans le navigateur, puis passer en HTTPS avec un certificat auto-signé ou Let's Encrypt."
 pubDate: 'Jan 28 2025'
+updatedDate: 'Dec 09 2026'
 ---
 
-WordPress, éminent dans le panorama des CMS (Systèmes de Gestion de Contenu), se distingue par sa robustesse et sa flexibilité, en particulier pour les professionnels de l'informatique qui souhaitent édifier des sites web sophistiqués. Reposant sur une architecture modulaire et open source, WordPress permet une personnalisation poussée grâce à son écosystème de thèmes et de plugins. Son architecture PHP et MySQL, associée à une interface conviviale, facilite le développement et la gestion de sites web complexes, tout en offrant une scalabilité appréciable. En outre, sa communauté active et ses normes de sécurité rigoureuses en font un choix de prédilection pour ceux qui exigent un équilibre entre puissance, fiabilité et facilité de maintenance dans le domaine de l'informatique.
+WordPress est le gestionnaire de contenu (CMS) le plus répandu : un site écrit en PHP, qui range ses pages, articles et réglages dans une base MySQL ou MariaDB, et s'enrichit de thèmes et d'extensions. Cet article l'installe sur Debian 13, avec Apache, PHP 8.4 et MariaDB, puis le passe en HTTPS : avec un certificat auto-signé pour un réseau interne, ou un certificat Let's Encrypt pour un site public. Le serveur a pour adresse `192.168.1.10`.
 
-## Installation wordpress
+## Installer les paquets
 
-L'installation va se faire une debian 12. Nous allons utiliser apache2 en tant que service WEB et Mariadb en tant que SGBD ( Système de Gestion de base de donnée ). Dans notre tutoriel nous allons utiliser la version 8 de PHP et installer tous les modules PHP nécessaires au bon fonctionnement de notre site WordPress. On commence par installer les paquets nécessaires.
+On installe Apache, MariaDB, PHP et les extensions qu'utilise WordPress :
 
-```
-apt-get install apache2 libapache2-mod-php8.4 mariadb-server unzip php8.4 php8.4-bz2 php8.4-cgi php8.4-cli php8.4-common php8.4-mysql php8.4-curl
-```
-
-Pour le bon fonctionnement de notre wordpress, nous pouvons installer quelques librairies PHP supplémentaires qui vont être nécessaires pour quelques actions.
-
-- php8.4-opcache
-- php8.4-phpdbg
-- php8.4-pspell
-- php8.4-readline
-- php8.4-snmp
-- php8.4-soap
-- php8.4-sybase
-- php8.4-tidy
-- php8.4-xml
-- php8.4-zip
-- php8.4-curl
-- php8.4-gd
-- php8.4-gmagick
-- php8.4-igbinary
-- php8.4-intl
-- php8.4-mbstring
-
-A partir de ce moment-la, il est maitenant possible d'accéder à notre site internet qui possède une page internet par défault. Si vous avez un navigateur sur votre serveur, vous pouvez rentrer l'adresse « http://localhost ». Il est possible de pouvoir y accéder à partir du moment que vous êtes sur le même réseau et si il n'y a aucun élèment réseau qui bloque la connexion. Sur google chrome ou firefox, vous pouvez y accéder grâce à l'adresse IP de votre serveur en faisant « http://192.168.1.10 » par exemple. Vous pourrez trouver l'adresse de votre serveur à l'aide de la commande « ip a ».
-
-Deux nouveaux services sont maintenant installés sur notre serveur, apache2 et mariadb. Nous allons maintenant « enabled » nos services afins qu'ils soient persistant au redémarrage. Cela va permettre à nos services de démarrer seul lorsque notre serveur va démarrer.
-
-```
-systemctl enable apache2.service
+```bash
+apt install apache2 mariadb-server libapache2-mod-php php-mysql php-curl php-gd php-intl php-mbstring php-xml php-zip php-imagick unzip
 ```
 
-```
-systemctl enable mariadb.service
+- `libapache2-mod-php` : PHP, exécuté par Apache lui-même ;
+- `php-mysql` : la connexion à MariaDB ;
+- `php-curl`, `php-gd`, `php-intl`, `php-mbstring`, `php-xml`, `php-zip`, `php-imagick` : les extensions que WordPress recommande, pour ses téléchargements, ses images, ses traductions et les archives de ses extensions ;
+- `unzip` : pour extraire l'archive de WordPress.
+
+Sous Debian, Apache et MariaDB démarrent dès leur installation, et sont déjà activés au démarrage de la machine (`enabled`) :
+
+```bash
+systemctl is-enabled apache2 mariadb
 ```
 
-On passe maintenant à la création et la configuration de la base de donnée. On rentre dans l'interpréteur MariaDB qui va nous permettre d'exécuter des commandes SQL ou des opérations d'administration, telles que la création de bases de données, la modification des autorisations d'utilisateur, ou l'exécution de requêtes sur les bases de données existantes.
+Depuis un navigateur, `http://192.168.1.10` affiche la page par défaut d'Apache ; `ip -br a` donne l'adresse du serveur.
 
-```
-mysql -u root -p
+## Créer la base de données
+
+On ouvre la console de MariaDB ; sous Debian, root s'y connecte sans mot de passe depuis le compte root du système :
+
+```bash
+mariadb
 ```
 
-On créé une nouvelle base de données nommée « wordpress_database » dans le système de gestion de bases de données MySQL. Cette base de données est utilisée pour stocker des données structurées selon les besoins de l'application, dans le cas de WordPress, pour stocker les articles, les commentaires, les réglages, etc.
+On crée la base `wordpress` et l'utilisateur `wordpress`, qui n'a de droits que sur elle et ne se connecte que depuis la machine elle-même. On remplace `mot_de_passe` par un mot de passe solide.
 
 ```sql
-CREATE DATABASE wordpress_database;
-```
-
-On créé maintenant un utilisateur « wordpress_user_database » qui va être utilisé pour faire les actions sur la base de donnée. On précise que l'utilisateur peut se connecter que sur la base de donnée qui se trouve sur cette machine. On précise le mot de passe de l'utilisateur de la base de donnée « password ».
-
-```sql
-CREATE USER 'wordpress_user_database'@'localhost' IDENTIFIED BY 'password';
-```
-
-```sql
-GRANT ALL PRIVILEGES ON wordpress_database.* TO 'wordpress_user_database'@'localhost' IDENTIFIED BY 'password';
-```
-
-```sql
-FLUSH PRIVILEGES;
-```
-
-```sql
+CREATE DATABASE wordpress;
+CREATE USER 'wordpress'@'localhost' IDENTIFIED BY 'mot_de_passe';
+GRANT ALL PRIVILEGES ON wordpress.* TO 'wordpress'@'localhost';
 EXIT;
 ```
 
-On vient ce déplacer dans le répertoire temporaire de la machine « /tmp » puis on y télécharge la dernière version de l'archive contenant WordPress.
+## Télécharger WordPress
 
-```
+On télécharge la dernière version, on l'extrait dans `/var/www`, ce qui crée le dossier `/var/www/wordpress`, puis on en donne la propriété à `www-data`, l'utilisateur d'Apache : WordPress doit pouvoir y écrire sa configuration, ses mises à jour et les fichiers envoyés.
+
+```bash
 cd /tmp
-
 wget https://wordpress.org/latest.zip
-```
-
-On décompresse l'archive que l'on vient de télécharger à l'aide de la commande unzip dans le répertoire /var/www.
-
-```
 unzip latest.zip -d /var/www/
-```
-
-On modifie les droits du répertoire wordpress et de ses sous-répertoire graçe à l'argument -R, que l'on vient de décompresser afin qu'il appartienne à l'utilisateur www-data et au groupe www-data. L'utilisateur et le groupe www-data sont utilisés par le serveur web apache2 pour pouvoir accéder aux fichiers et s'assurer qu'il a les autorisations nécessaires pour lire et écrire dans ce répertoire.
-
-```
 chown -R www-data:www-data /var/www/wordpress
 ```
 
-Afin de réaliser une installation plus propre, nous supprimons le répertoire par défaut /var/www/html qui ne nous est pas utile.
+## Configurer Apache
 
-```
-rm -rf /var/www/html/
-```
+On crée l'hôte virtuel du site :
 
-Lors de l'installation d'apache, un fichier de configuration pour le site par défault est créé qui se nomme « 000-default.conf » on va le renommer afin que son nom colle un peu plus à notre application. Nous allons le renommer « wordpress.conf ».
-
-```
-mv /etc/apache2/sites-available/000-default.conf /etc/apache2/sites-available/wordpress.conf
+```bash
+nano /etc/apache2/sites-available/wordpress.conf
 ```
 
-Suite au renommage de notre fichier de configuration, on désactive le site par défault « 000-default.conf » qui n'existe maintenant plus.
-
-```
-a2dissite 000-default.conf
-```
-
-Suite au renommage de notre fichier de configuration, on active le site que l'on vient de remplacer afin qu'il soit prit en compte pour remplacer « 000-default.conf » qui s'appelle dans ce tutoriel « wordpress.conf ».
-
-```
-a2ensite wordpress.conf
-```
-
-L'activation de notre site internet « wordpress.conf » nécessite le rechargement de notre serveur WEB. On redémarre donc notre serveur WEB.
-
-```
-systemctl reload apache2
-```
-
-On modifie notre fichier de configuration spécifique à notre site internet pour lui indiquer le nouveau chemin à prendre en compte. Sur cette modification, on supprime tous les commentaires afin d'y voir plus clair et on modifie la valeur « DocumentRoot » sur « /var/www/wordpress ». Ce nouveau chemin représente le dossier WordPress que l'on vient de télécharger et placer à cet endroit.
+On y met :
 
 ```apache
-# /etc/apache2/sites-available/wordpress.conf
 <VirtualHost *:80>
-        ServerAdmin webmaster@localhost
-        DocumentRoot /var/www/wordpress
-        ErrorLog ${APACHE_LOG_DIR}/error.log
-        CustomLog ${APACHE_LOG_DIR}/access.log combined
+    ServerName overcomputing.net
+    DocumentRoot /var/www/wordpress
+
+    <Directory /var/www/wordpress>
+        AllowOverride All
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/wordpress-error.log
+    CustomLog ${APACHE_LOG_DIR}/wordpress-access.log combined
 </VirtualHost>
 ```
 
-Et pour finir cette installation, on vient redémarrer notre serveur WEB.
+- `ServerName` : le nom du site, dont certbot aura besoin plus loin ;
+- `DocumentRoot` : le dossier de WordPress ;
+- `AllowOverride All` : autorise le fichier `.htaccess` de WordPress, qui réécrit les adresses des pages (les « permaliens »), avec le module `rewrite`.
 
-```
+On active le module `rewrite`, on remplace le site par défaut d'Apache par celui-ci, puis on redémarre Apache. Le dossier `/var/www/html`, qui contenait la page par défaut, ne sert plus.
+
+```bash
+a2enmod rewrite
+a2dissite 000-default.conf
+a2ensite wordpress.conf
 systemctl restart apache2
+rm -rf /var/www/html
 ```
 
-### Mise en place de HTTPS avec certificat auto-signé
+## Terminer l'installation dans le navigateur
 
-Les certificats auto-signés sont des outils de sécurité utilisés pour chiffrer les données échangées sur internet et vérifier l'identité des parties impliquées dans une communication. Contrairement aux certificats émis par des autorités de certification reconnues, les certificats auto-signés sont créés et signés par l'entité elle-même, sans validation externe. Bien qu'ils offrent un niveau de cryptage, leur principal inconvénient réside dans le manque de validation externe, ce qui signifie que leur fiabilité dépend entièrement de la confiance accordée à l'entité qui les génère
+On ouvre `http://192.168.1.10`. L'assistant de WordPress démarre :
 
-Dans un premier temps, on active le module d'apache2 qui va nous permettre de supporter la cryptographie SSL ( Secure Socket Layer ). Puis à la suite de l'activation du module, on redémarre le serveur WEB permettant de prendre en compte le module.
+1. on choisit la langue, **Français** ;
+2. **C'est parti !** : WordPress demande les informations de la base ;
+3. nom de la base de données `wordpress`, identifiant `wordpress`, son mot de passe, adresse de la base de données `localhost`, préfixe des tables `wp_` ;
+4. **Lancer l'installation** : WordPress écrit lui-même son fichier `wp-config.php` ;
+5. le titre du site, l'identifiant et le mot de passe de l'administrateur, son adresse e-mail, puis **Installer WordPress**.
 
-```
+L'administration du site se trouve ensuite sous `/wp-admin`.
+
+## Passer en HTTPS
+
+Deux façons d'obtenir un certificat : auto-signé, pour un site interne, ou Let's Encrypt, gratuit et reconnu par les navigateurs, pour un site public.
+
+### Avec un certificat auto-signé
+
+Un certificat auto-signé chiffre les échanges, mais aucune autorité ne l'a signé : le navigateur affiche un avertissement, qu'on accepte une fois (*Paramètres avancés* → *Continuer vers le site*). Pour un réseau interne, seul le chiffrement compte.
+
+On active le module SSL d'Apache, puis on génère le certificat et sa clé, valables un an :
+
+```bash
 a2enmod ssl
-
-systemctl restart apache2
-```
-
-On génère le certificat self-signed qui va permettre de chiffrer les communications entre notre client web et le serveur. Une série de question va nous êtres posés. Il faut remplir les informations avec exactitudes, en particulier sur la ligne numéro 6 qui demande le FQDN. Il faut mettre le lien complet final pour accéder à votre site internet.
-
-```
 openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/overcomputing.net.key -out /etc/ssl/certs/overcomputing.net.crt
 ```
 
-```
+`openssl` pose une série de questions. La plus importante est `Common Name` : le nom complet par lequel on appellera le site.
+
+```text
 Country Name (2 letter code) [AU]:FR
 State or Province Name (full name) [Some-State]:France
 Locality Name (eg, city) []:Lille
@@ -171,84 +133,78 @@ Common Name (e.g. server FQDN or YOUR name) []:overcomputing.net
 Email Address []:flynn@overcomputing.net
 ```
 
-Un virtualhost par défault est présent pour le SSL, nous allons le renommer afin de coller au nom de notre application.
+On crée l'hôte virtuel HTTPS :
 
-```
-mv /etc/apache2/sites-available/default-ssl.conf /etc/apache2/sites-available/wordpress-SSL.conf
-```
-
-On active ce nouveau site.
-
-```
-a2ensite wordpress-SSL.conf
+```bash
+nano /etc/apache2/sites-available/wordpress-ssl.conf
 ```
 
-Maintenant il est temps de modifier le fichier de configuration de notre site internet, celui que nous venons de renommer afin de pouvoir lui indiquer les chemins des certificats. On viendra nettoyer tous les commentaires et indiquer le chemin de nos certificats sur les lignes 8 et 9 sur le code ci-dessous. On va également corriger la ligne « DocumentRoot » pour lui indiquer notre wordpress.
+On y met :
 
 ```apache
-# /etc/apache2/sites-available/wordpress-SSL.conf
 <VirtualHost *:443>
-        ServerAdmin webmaster@localhost
-        DocumentRoot /var/www/wordpress
-        ErrorLog ${APACHE_LOG_DIR}/error.log
-        CustomLog ${APACHE_LOG_DIR}/access.log combined
-        SSLEngine on
-        SSLCertificateFile      /etc/ssl/certs/overcomputing.net.crt
-        SSLCertificateKeyFile   /etc/ssl/private/overcomputing.net.key
-        <FilesMatch "\.(?:cgi|shtml|phtml|php)$">
-                SSLOptions +StdEnvVars
-        </FilesMatch>
-        <Directory /usr/lib/cgi-bin>
-                SSLOptions +StdEnvVars
-        </Directory>
+    ServerName overcomputing.net
+    DocumentRoot /var/www/wordpress
+
+    <Directory /var/www/wordpress>
+        AllowOverride All
+    </Directory>
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/overcomputing.net.crt
+    SSLCertificateKeyFile /etc/ssl/private/overcomputing.net.key
+
+    ErrorLog ${APACHE_LOG_DIR}/wordpress-error.log
+    CustomLog ${APACHE_LOG_DIR}/wordpress-access.log combined
 </VirtualHost>
 ```
 
-On vient redémarrer notre serveur afin de prendre en compte les modifications.
+Puis on l'active et on redémarre Apache :
 
-```
+```bash
+a2ensite wordpress-ssl.conf
 systemctl restart apache2
 ```
 
-Nous pouvons maintenant nous rendre sur notre site internet en HTTPS. Un avertissement va apparaitre pour nous indiquer que le certificat est auto-signé et qu'il n'y a aucune autorité de confiance pour ce certificat, mais nous pouvons cliquer sur « Paramètres avancés » puis sur « Continuer vers le site ». Ce qui nous intéresse pour de l'interne c'est seulement le chiffrement, l'autorité de confiance nous importe peu dans notre cas.
+### Avec Let's Encrypt
 
-### Mise en place d'HTTPS avec certbot
+Let's Encrypt vérifie que l'on contrôle le domaine : le nom (`overcomputing.net`) doit pointer vers le serveur, et le port 80 doit être joignable depuis Internet. On installe certbot et son module pour Apache, puis on le lance :
 
-Certbot est un outil open-source qui simplifie l'obtention et le renouvellement des certificats SSL/TLS, garantissant la sécurité des sites web. En automatisant le processus, il facilite la configuration des certificats et assure des communications sécurisées entre les utilisateurs et les serveurs. Son interface conviviale et sa compatibilité avec diverses plates-formes en font un choix populaire parmi les administrateurs système et les développeurs.
-
-```
+```bash
 apt install certbot python3-certbot-apache
-```
-
-On lance la configuration de certbot pour apache. Une série de question va apparaitre à l'écran.
-
-```
 certbot --apache
 ```
 
-### Redirection HTTP vers HTTPS
+certbot demande une adresse e-mail, l'acceptation des conditions d'utilisation et le domaine, qu'il trouve dans le `ServerName` de l'hôte virtuel. Il obtient le certificat, l'installe dans un nouvel hôte virtuel HTTPS, et programme son renouvellement automatique. On vérifie que le renouvellement fonctionne :
 
-La mise en place d'une redirection de HTTP vers HTTPS revêt une importance capitale dans la sécurisation des communications sur un site web. En redirigeant automatiquement les utilisateurs vers une connexion chiffrée via HTTPS, cette pratique renforce la confidentialité et l'intégrité des données échangées entre le navigateur de l'utilisateur et le serveur web. HTTPS garantit également l'authenticité du site web, ce qui aide à prévenir les attaques de type « Man-in-the-Middle » et renforce la confiance des visiteurs. De plus, la majorité des navigateurs modernes signalent les sites non sécurisés, ce qui peut dissuader les utilisateurs. Ainsi, en instaurant une redirection de HTTP vers HTTPS, les sites web renforcent leur sécurité tout en préservant la confiance de leurs visiteurs.
-
-Dans un premier temps, on active le module d'apache permettant de réécrire les URLs. Puis comme pour tous les modules d'apache, on redémarre le serveur WEB.
-
-```
-a2enmod rewrite
-
-systemctl restart apache2
+```bash
+certbot renew --dry-run
 ```
 
-On modifie notre fichier de configuration de notre site internet HTTP.
+### Mettre WordPress à l'adresse HTTPS
+
+WordPress a retenu l'adresse utilisée pendant l'installation, en `http://`. Dans *Réglages* → *Général*, on passe **Adresse web de WordPress (URL)** et **Adresse web du site (URL)** en `https://`, puis on enregistre.
+
+## Rediriger HTTP vers HTTPS
+
+Il reste à envoyer vers le HTTPS les visiteurs qui arrivent en HTTP. Si certbot a déjà ajouté une redirection à l'hôte virtuel, c'est fait. Sinon, on ajoute ces trois lignes dans le bloc `<VirtualHost *:80>` de `/etc/apache2/sites-available/wordpress.conf` :
 
 ```apache
-# /etc/apache2/sites-available/wordpress.conf
-<VirtualHost *:80>
-        ServerAdmin webmaster@localhost
-        DocumentRoot /var/www/wordpress
-        ErrorLog ${APACHE_LOG_DIR}/error.log
-        CustomLog ${APACHE_LOG_DIR}/access.log combined
-        RewriteEngine On
-        RewriteCond %{HTTPS} !on
-        RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-</VirtualHost>
+RewriteEngine On
+RewriteCond %{HTTPS} !on
+RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 ```
+
+Le module `rewrite` est déjà actif ; on recharge la configuration :
+
+```bash
+systemctl reload apache2
+```
+
+Une requête en HTTP doit maintenant recevoir une redirection permanente (`301 Moved Permanently`), avec l'adresse HTTPS dans l'en-tête `Location` :
+
+```bash
+curl -I http://192.168.1.10
+```
+
+WordPress est installé, servi en HTTPS, et les visiteurs qui arrivent en HTTP sont redirigés : il ne reste qu'à choisir un thème et à écrire.

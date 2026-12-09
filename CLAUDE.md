@@ -24,6 +24,20 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
   `--mono` et `--display` (dans `global.css`) tombent sur la police par défaut du navigateur.
 - Les dates s'affichent en français (`FormattedDate.astro`, `fr-FR`).
 
+## Articles
+
+- Format de référence : `os/ArchLinux/archlinux-installation.mdx`, `os/Gentoo/gentoo-installation.mdx` et
+  `devs/publier-un-site-avec-netlify.md` (dans `src/content/blog/`). Tous les articles suivent ce format.
+- Frontmatter : titre à l'infinitif (« Installer Debian »), description en une phrase (« ce que fait l'article :
+  étapes clés »), `pubDate` d'origine, `updatedDate` à chaque révision de fond.
+- Corps : introduction sans titre, sections `##` et `###`, ton impersonnel (« on »), une dernière section de
+  vérification, puis une phrase de conclusion. Pas d'émoji.
+- Blocs : `bash` pour les commandes (sans invite ni commentaire), `text` pour les sorties et les fichiers sans
+  langage adapté. Le rappel des commandes (`src/lib/commandes.ts`) relève les blocs `bash` et sans langage, mais
+  pas un script qui commence par `#!` ; les blocs de commandes Cisco IOS restent sans langage pour y figurer.
+- Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
+  redirection de l'ancienne adresse dans `astro.config.mjs`.
+
 ## Couleurs
 
 - Une seule palette, sombre : rouge signal sur noir neutre. Plus de mode clair, de bascule jour/nuit ni de palettes

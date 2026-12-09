@@ -14,6 +14,18 @@ export default defineConfig({
 		'/about': '/',
 		// L'article d'installation d'Arch Linux a perdu son « facile ».
 		'/blog/os/archlinux/archlinux-installation-facile': '/blog/os/archlinux/archlinux-installation/',
+		// Articles alignés sur le format d'Arch et de Gentoo (décembre 2026) :
+		// fichiers renommés (plus de « facile », d'espaces ni d'accents dans
+		// les adresses), doublons fusionnés. Les anciennes adresses suivent.
+		'/blog/os/debian/debian-installation-facile': '/blog/os/debian/debian-installation/',
+		'/blog/os/redhat/redhat-installation-facile': '/blog/os/redhat/redhat-installation/',
+		'/blog/reseaux/cisco': '/blog/reseaux/packet-tracer/',
+		'/blog/reseaux/réseaux/cisco': '/blog/reseaux/packet-tracer/',
+		'/blog/systeme/virtualisation/proxmox/simple-installation': '/blog/systeme/virtualisation/proxmox/proxmox-installation/',
+		'/blog/systeme/virtualisation/proxmox/création-dun-cluster-proxmox': '/blog/systeme/virtualisation/proxmox/proxmox-cluster/',
+		'/blog/systeme/virtualisation/proxmox/intel-vt-x--ept-is-not-supported': '/blog/systeme/virtualisation/proxmox/intel-vt-x-ept/',
+		'/blog/systeme/webserver/send---alternative-à-wetransfer': '/blog/systeme/webserver/send/',
+		'/blog/systeme/webserver/wordpress': '/blog/systeme/webserver/wordpress-apache/',
 	},
 	fonts: [
 		{
