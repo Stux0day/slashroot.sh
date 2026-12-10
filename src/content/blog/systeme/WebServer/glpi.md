@@ -1,11 +1,11 @@
 ---
 title: 'Installer GLPI sur Debian'
-description: "Installer GLPI 12 sur Debian 13 avec Apache, PHP-FPM et MariaDB : base de données, hôte virtuel, assistant d'installation, comptes par défaut, actions automatiques, puis inventaire des postes avec GLPI Agent."
+description: "Installer GLPI 12 sur Debian 13 avec Apache, PHP-FPM et MariaDB : base de données, hôte virtuel, assistant d'installation, comptes par défaut, actions automatiques, HTTPS, puis inventaire des postes avec GLPI Agent."
 pubDate: 'Aug 14 2026'
 updatedDate: 'Dec 10 2026'
 ---
 
-GLPI est un logiciel libre de gestion de parc informatique et d'assistance : inventaire du matériel et des logiciels, tickets, contrats, prêts… Cet article installe GLPI 12 sur Debian 13, servi par Apache, avec PHP 8.4 exécuté par PHP-FPM et une base MariaDB, puis met en place l'inventaire automatique des postes avec GLPI Agent.
+GLPI est un logiciel libre de gestion de parc informatique et d'assistance : inventaire du matériel et des logiciels, tickets, contrats, prêts… Cet article installe GLPI 12 sur Debian 13, servi par Apache, avec PHP 8.4 exécuté par PHP-FPM et une base MariaDB, le passe en HTTPS, puis met en place l'inventaire automatique des postes avec GLPI Agent.
 
 L'installation a été vérifiée sur une machine virtuelle Debian 13, d'adresse `192.168.219.138`, jusqu'au premier inventaire et après redémarrage ; GLPI y répond à la racine du site. La partie Windows de l'agent suit la documentation officielle.
 
@@ -121,7 +121,7 @@ sed -i -e 's/^session.cookie_httponly =.*/session.cookie_httponly = On/' -e 's/^
 systemctl restart php8.4-fpm
 ```
 
-Une fois GLPI servi uniquement en HTTPS, on ajoutera `session.cookie_secure = On`.
+La troisième option, `session.cookie_secure`, attendra le passage en HTTPS.
 
 ## Installer GLPI dans le navigateur
 
@@ -198,6 +198,108 @@ Cette tâche n'exécute que les actions en mode « CLI », une vingtaine sur 51.
 
 L'avertissement « Les actions automatiques peuvent ne pas s'exécuter comme prévu », en tête de la liste, disparaît alors.
 
+## Passer en HTTPS
+
+En HTTP, les mots de passe des utilisateurs, et celui que les agents enverront à chaque inventaire, circulent en clair sur le réseau. On sert donc GLPI en HTTPS, avant d'installer les agents.
+
+Le certificat dépend de l'adresse du serveur :
+
+- un nom de domaine public, joignable depuis Internet sur le port 80 : un certificat Let's Encrypt, gratuit et reconnu par les navigateurs comme par les agents. certbot l'obtient et crée lui-même l'hôte virtuel HTTPS à partir de celui du port 80, une fois le nom placé dans `ServerName` (voir la partie « Avec Let's Encrypt » de l'article [WordPress sur Debian](/blog/systeme/webserver/wordpress-apache/)) ; on passe ensuite directement à « Adapter PHP et GLPI » ;
+- un serveur interne, comme ici : un certificat signé par l'autorité de certification de l'entreprise s'il y en a une, sinon un certificat auto-signé.
+
+### Créer un certificat auto-signé
+
+```bash
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/glpi.key -out /etc/ssl/certs/glpi.crt -subj "/CN=192.168.219.138" -addext "subjectAltName=IP:192.168.219.138"
+```
+
+- `-x509` : un certificat signé par sa propre clé, au lieu d'une demande de signature destinée à une autorité ;
+- `-nodes` : une clé privée non chiffrée, pour qu'Apache démarre sans demander de phrase de passe. OpenSSL la crée lisible par root seul ;
+- `-days 365` : valable un an ;
+- `-subj` : le nom du certificat, donné directement plutôt qu'en répondant aux questions d'`openssl` ;
+- `subjectAltName` : l'adresse par laquelle on joint le serveur. C'est ce champ que vérifient les navigateurs et les agents, et non le nom (`CN`). Pour un nom DNS, on écrit `DNS:glpi.exemple.lan`.
+
+Le certificat, `/etc/ssl/certs/glpi.crt`, n'a rien de secret : on le copiera sur les postes. Seule la clé doit rester sur le serveur.
+
+### Configurer Apache
+
+L'hôte virtuel du port 80 ne fera plus que rediriger vers HTTPS ; un second, sur le port 443, reprend son contenu, avec le certificat. On rouvre le fichier :
+
+```bash
+nano /etc/apache2/sites-available/glpi.conf
+```
+
+Et on remplace son contenu par :
+
+```apache
+<VirtualHost *:80>
+    ServerName 192.168.219.138
+    Redirect permanent / https://192.168.219.138/
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName 192.168.219.138
+    DocumentRoot /var/www/glpi/public
+
+    SSLEngine on
+    SSLCertificateFile /etc/ssl/certs/glpi.crt
+    SSLCertificateKeyFile /etc/ssl/private/glpi.key
+
+    <Directory /var/www/glpi/public>
+        Require all granted
+
+        RewriteEngine On
+
+        RewriteCond %{HTTP:Authorization} ^(.+)$
+        RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteRule ^(.*)$ index.php [QSA,L]
+    </Directory>
+
+    ErrorLog ${APACHE_LOG_DIR}/glpi_error.log
+    CustomLog ${APACHE_LOG_DIR}/glpi_access.log combined
+</VirtualHost>
+```
+
+On active le module SSL d'Apache, puis on le redémarre :
+
+```bash
+a2enmod ssl
+systemctl restart apache2
+```
+
+### Adapter PHP et GLPI
+
+Le cookie de session ne doit plus partir qu'en HTTPS. Dans la configuration de PHP-FPM, la ligne `session.cookie_secure` est commentée par un `;` : la commande la décommente et l'active.
+
+```bash
+sed -i 's/^;\?session.cookie_secure =.*/session.cookie_secure = On/' /etc/php/8.4/fpm/php.ini
+systemctl restart php8.4-fpm
+```
+
+GLPI a retenu l'adresse utilisée pendant l'installation, en `http://`, pour construire les liens de ses notifications. On la passe en `https://` :
+
+```bash
+cd /var/www/glpi
+runuser -u www-data -- php bin/console config:set url_base https://192.168.219.138
+```
+
+### Tester la redirection
+
+Une requête en HTTP reçoit maintenant une redirection permanente vers l'adresse HTTPS :
+
+```bash
+wget -S --max-redirect=0 -O /dev/null http://192.168.219.138/ 2>&1 | grep -E 'HTTP/|Location'
+```
+
+```text
+  HTTP/1.1 301 Moved Permanently
+  Location: https://192.168.219.138/
+```
+
+À la première visite de `https://192.168.219.138/`, le navigateur avertit qu'aucune autorité connue n'a signé le certificat : on l'accepte (*Paramètres avancés* → *Continuer vers le site*). Pour ne plus voir cet avertissement, on importe le certificat dans les autorités de certification racines de confiance des postes d'administration.
+
 ## Inventorier les postes
 
 ### Activer l'inventaire
@@ -216,12 +318,18 @@ La même page règle ce que l'agent remonte, et la fréquence des inventaires : 
 
 ### Installer l'agent sous Linux
 
-Sur chaque poste Linux, on télécharge l'installateur de GLPI Agent, 1.21 à l'heure où l'article est écrit (voir la [page des versions](https://github.com/glpi-project/glpi-agent/releases)), puis on le lance avec l'adresse de GLPI et le compte des agents :
+Sur chaque poste Linux, on copie d'abord le certificat du serveur au même endroit, par exemple avec `scp` et un compte du serveur :
+
+```bash
+scp utilisateur@192.168.219.138:/etc/ssl/certs/glpi.crt /etc/ssl/certs/
+```
+
+On télécharge ensuite l'installateur de GLPI Agent, 1.21 à l'heure où l'article est écrit (voir la [page des versions](https://github.com/glpi-project/glpi-agent/releases)), puis on le lance avec l'adresse de GLPI, le certificat auquel se fier et le compte des agents :
 
 ```bash
 cd /tmp
 wget https://github.com/glpi-project/glpi-agent/releases/download/1.21/glpi-agent-1.21-linux-installer.pl
-perl glpi-agent-1.21-linux-installer.pl --server=http://192.168.219.138/ --user=agent --password=mot_de_passe --runnow
+perl glpi-agent-1.21-linux-installer.pl --server=https://192.168.219.138/ --ca-cert-file=/etc/ssl/certs/glpi.crt --user=agent --password=mot_de_passe --runnow
 ```
 
 L'installateur ajoute les paquets de l'agent, écrit sa configuration, active son service et, avec `--runnow`, lance un premier inventaire :
@@ -233,7 +341,7 @@ Enabling glpi-agent service...
 Asking service to run inventory now as requested...
 ```
 
-L'adresse est celle de GLPI. S'il est servi dans un sous-dossier, on l'ajoute : `http://serveur/glpi/`.
+L'adresse est celle de GLPI. S'il est servi dans un sous-dossier, on l'ajoute : `https://serveur/glpi/`. Avec un certificat Let's Encrypt, que l'agent reconnaît déjà, `--ca-cert-file` est inutile.
 
 La configuration est écrite dans `/etc/glpi-agent/conf.d/00-install.cfg`, avec le mot de passe en clair, dans un fichier lisible par tous. Le service tourne en root : on réserve le fichier à root.
 
@@ -250,15 +358,25 @@ glpi-agent --force
 ```text
 [info] sending contact request to server0
 [info] running task Inventory
-[info] New inventory from debian-2026-12-10-20-03-39 for server0
+[info] New inventory from debian-2026-12-10-20-40-35 for server0
 ```
+
+Sans le certificat, l'agent refuse la connexion :
+
+```text
+[error] [http client] internal response: 500 Can't connect to 192.168.219.138:443 (certificate verify failed), SSL connect attempt failed error:0A000086:SSL routines::certificate verify failed
+[error] Failed to request prolog with server at https://192.168.219.138/
+```
+
+Un agent installé avant le passage en HTTPS n'envoie plus rien non plus : il suit la redirection, mais refuse le certificat ou, s'il le reconnaît, n'y renvoie pas son mot de passe. Dans son fichier `00-install.cfg`, on passe `server` en `https://`, on ajoute la ligne `ca-cert-file = /etc/ssl/certs/glpi.crt`, puis on redémarre son service, `glpi-agent`.
 
 ### Installer l'agent sous Windows
 
-Sous Windows, l'installateur `GLPI-Agent-1.21-x64.msi`, sur la même page des versions, demande les mêmes informations. Pour l'installer sans assistant, la documentation de l'agent déconseille PowerShell : on passe par une invite de commandes ouverte en administrateur.
+Sous Windows, l'installateur `GLPI-Agent-1.21-x64.msi`, sur la même page des versions, demande les mêmes informations. L'agent se fie aussi aux certificats du magasin de Windows : on y importe celui de GLPI, parmi les autorités de certification racines de confiance, ce qui fait aussi disparaître l'avertissement d'Edge et de Chrome sur ce poste. Pour installer sans assistant, la documentation de l'agent déconseille PowerShell : on passe par une invite de commandes ouverte en administrateur.
 
 ```bat
-msiexec /i GLPI-Agent-1.21-x64.msi /quiet SERVER=http://192.168.219.138/ USER=agent PASSWORD=mot_de_passe RUNNOW=1
+certutil -addstore Root glpi.crt
+msiexec /i GLPI-Agent-1.21-x64.msi /quiet SERVER=https://192.168.219.138/ USER=agent PASSWORD=mot_de_passe RUNNOW=1
 ```
 
 ## Vérifier
@@ -271,6 +389,4 @@ Sa fiche regroupe ce que l'agent a relevé : système d'exploitation, composants
 
 ![Fiche de l'ordinateur debian : 56 composants, 661 logiciels, 2 ports réseau](./images/glpi-08.png)
 
-> **HTTPS** : en HTTP, le mot de passe des agents et celui des utilisateurs circulent en clair sur le réseau. En production, on sert GLPI en HTTPS, par exemple avec un certificat Let's Encrypt, comme dans l'article [WordPress sur Debian](/blog/systeme/webserver/wordpress-apache/), puis on active `session.cookie_secure`.
-
-GLPI est en place : l'interface répond à la racine du serveur, ses actions automatiques tournent chaque minute, et chaque poste équipé de l'agent remonte son inventaire tout seul.
+GLPI est en place : l'interface répond en HTTPS à la racine du serveur, ses actions automatiques tournent chaque minute, et chaque poste équipé de l'agent remonte son inventaire tout seul.
