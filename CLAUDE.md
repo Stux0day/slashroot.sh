@@ -35,6 +35,8 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 - Blocs : `bash` pour les commandes (sans invite ni commentaire), `text` pour les sorties et les fichiers sans
   langage adapté. Le rappel des commandes (`src/lib/commandes.ts`) relève les blocs `bash` et sans langage, mais
   pas un script qui commence par `#!` ; les blocs de commandes Cisco IOS restent sans langage pour y figurer.
+- Schémas de réseau : composant `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site,
+  coordonnées données par l'article), dans un article `.mdx` ; exemple : `reseaux/routage-statique.mdx`.
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 

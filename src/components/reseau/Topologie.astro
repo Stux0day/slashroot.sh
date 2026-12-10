@@ -1,0 +1,352 @@
+---
+// src/components/reseau/Topologie.astro
+//
+// Schéma de réseau pour les articles : routeurs, PC et nuage, reliés par des
+// liens qui portent l'adresse de leur réseau et, à chaque bout, le nom de
+// l'interface suivi de la fin de son adresse (« Gi0/1 .2 »).
+//
+// Dessiné en SVG dans la page plutôt qu'importé en image : il prend ainsi les
+// couleurs du site (variables de global.css) et ses polices. Les coordonnées
+// sont données par l'article, dans le repère du viewBox (largeur × hauteur).
+//
+// Sur petit écran, le schéma garde une largeur minimale et défile à
+// l'horizontale : réduit à la largeur d'un téléphone, ses adresses
+// deviendraient illisibles.
+
+type Type = 'routeur' | 'pc' | 'nuage';
+type Place = 'dessous' | 'dessus' | 'gauche' | 'droite';
+type Ancre = 'start' | 'middle' | 'end';
+/** Texte seul, ou texte décalé de sa position calculée (dx, dy). */
+type Etiquette = string | { texte: string; dx?: number; dy?: number; ancre?: Ancre };
+
+interface Noeud {
+  id: string;
+  type: Type;
+  x: number;
+  y: number;
+  nom: string;
+  /** Seconde ligne, sous le nom (une adresse, un rôle). */
+  sous?: string;
+  place?: Place;
+}
+
+interface Lien {
+  de: string;
+  a: string;
+  /** Adresse du réseau, posée au milieu du lien. */
+  reseau?: Etiquette;
+  /** Courte mention sous l'adresse du réseau. */
+  note?: string;
+  /** Interface et fin d'adresse, côté `de` puis côté `a`. */
+  ifDe?: Etiquette;
+  ifA?: Etiquette;
+  /** Côté des étiquettes d'interface : 1 au-dessus (ou à droite d'un lien vertical), -1 en face. */
+  cote?: 1 | -1;
+  pointille?: boolean;
+}
+
+interface Props {
+  id: string;
+  titre: string;
+  legende?: string;
+  largeur: number;
+  hauteur: number;
+  noeuds: Noeud[];
+  liens: Lien[];
+}
+
+const { id, titre, legende, largeur, hauteur, noeuds, liens } = Astro.props;
+
+const parId = new Map(noeuds.map((n) => [n.id, n]));
+const texte = (e?: Etiquette) => (e === undefined ? '' : typeof e === 'string' ? e : e.texte);
+const decalage = (e?: Etiquette) => (typeof e === 'object' ? { dx: e.dx ?? 0, dy: e.dy ?? 0, ancre: e.ancre } : { dx: 0, dy: 0, ancre: undefined });
+
+// Chasse fixe d'IBM Plex Mono : 0,6 em par caractère, ce qui permet de
+// dimensionner le cartouche d'une adresse sans mesurer le texte.
+const TAILLE_RESEAU = 12;
+const largeurTexte = (s: string, taille: number) => s.length * taille * 0.6;
+
+const traces = liens.map((l) => {
+  const p = parId.get(l.de)!;
+  const q = parId.get(l.a)!;
+  const longueur = Math.hypot(q.x - p.x, q.y - p.y);
+  const u = { x: (q.x - p.x) / longueur, y: (q.y - p.y) / longueur };
+  // Normale tournée vers le haut, ou vers la droite pour un lien vertical.
+  let n = { x: -u.y, y: u.x };
+  if (n.y > 0.001 || (Math.abs(n.y) <= 0.001 && n.x < 0)) n = { x: -n.x, y: -n.y };
+  const cote = l.cote ?? 1;
+  const vertical = Math.abs(u.x) < 0.2;
+
+  const etiquetteInterface = (e: Etiquette | undefined, bout: typeof p, sens: 1 | -1) => {
+    if (!e) return null;
+    const d = decalage(e);
+    const recul = 50;
+    const ecart = vertical ? 10 : 15;
+    const x = bout.x + sens * u.x * recul + cote * n.x * ecart + d.dx;
+    const y = bout.y + sens * u.y * recul + cote * n.y * ecart + d.dy + (vertical ? 4 : 0);
+    // Sur un lien penché ou vertical, l'étiquette s'étend du côté opposé au
+    // lien : centrée, la moitié de son texte retomberait sur le trait.
+    const ancre: Ancre = d.ancre ?? (Math.abs(n.x) > 0.3 ? (n.x * cote > 0 ? 'start' : 'end') : 'middle');
+    return { texte: texte(e), x, y, ancre };
+  };
+
+  let reseau = null;
+  if (l.reseau) {
+    const d = decalage(l.reseau);
+    const t = texte(l.reseau);
+    const cx = (p.x + q.x) / 2 + d.dx;
+    const cy = (p.y + q.y) / 2 + d.dy;
+    const w = largeurTexte(t, TAILLE_RESEAU) + 14;
+    reseau = { texte: t, cx, cy, w };
+  }
+
+  return {
+    p,
+    q,
+    pointille: l.pointille ?? false,
+    reseau,
+    note: l.note,
+    ifDe: etiquetteInterface(l.ifDe, p, 1),
+    ifA: etiquetteInterface(l.ifA, q, -1),
+  };
+});
+
+// Position du nom (et de la ligne qui le suit) autour de l'icône.
+const placer = (n: Noeud) => {
+  const rayon = n.type === 'nuage' ? 24 : 21;
+  switch (n.place ?? 'dessous') {
+    case 'dessus':
+      return { x: n.x, y: n.y - rayon - 12, ancre: 'middle' as Ancre, ySous: n.y - rayon - 28 };
+    case 'gauche':
+      return { x: n.x - rayon - 12, y: n.y - 1, ancre: 'end' as Ancre, ySous: n.y + 15 };
+    case 'droite':
+      return { x: n.x + rayon + 12, y: n.y - 1, ancre: 'start' as Ancre, ySous: n.y + 15 };
+    default:
+      return { x: n.x, y: n.y + rayon + 18, ancre: 'middle' as Ancre, ySous: n.y + rayon + 34 };
+  }
+};
+
+// Flèche de p vers q, pointe en q.
+const fleche = (x1: number, y1: number, x2: number, y2: number) => {
+  const a = Math.atan2(y2 - y1, x2 - x1);
+  const t = 4;
+  const g = (s: number) => `${(x2 - t * Math.cos(a + s)).toFixed(2)} ${(y2 - t * Math.sin(a + s)).toFixed(2)}`;
+  return `M ${x1.toFixed(2)} ${y1.toFixed(2)} L ${x2.toFixed(2)} ${y2.toFixed(2)} M ${g(0.6)} L ${x2.toFixed(2)} ${y2.toFixed(2)} L ${g(-0.6)}`;
+};
+// Pictogramme du routeur : deux flèches sortantes (nord-est, sud-ouest) et
+// deux entrantes (nord-ouest, sud-est), comme le symbole usuel.
+const r2 = Math.SQRT1_2;
+const flechesRouteur = [
+  fleche(6 * r2, -6 * r2, 14 * r2, -14 * r2),
+  fleche(-6 * r2, 6 * r2, -14 * r2, 14 * r2),
+  fleche(-14 * r2, -14 * r2, -6 * r2, -6 * r2),
+  fleche(14 * r2, 14 * r2, 6 * r2, 6 * r2),
+].join(' ');
+---
+
+<figure class="topologie">
+  <div class="topologie__cadre">
+    <svg
+      viewBox={`0 0 ${largeur} ${hauteur}`}
+      role="img"
+      aria-labelledby={`${id}-titre`}
+      aria-describedby={legende ? `${id}-legende` : undefined}
+    >
+      <title id={`${id}-titre`}>{titre}</title>
+
+      {
+        traces.map((t) => (
+          <line
+            class:list={['topologie__lien', { 'topologie__lien--pointille': t.pointille }]}
+            x1={t.p.x}
+            y1={t.p.y}
+            x2={t.q.x}
+            y2={t.q.y}
+          />
+        ))
+      }
+
+      {
+        noeuds.map((n) => (
+          <g transform={`translate(${n.x} ${n.y})`}>
+            {n.type === 'routeur' && (
+              <>
+                <circle class="topologie__icone topologie__icone--routeur" r="21" />
+                <path class="topologie__fleches" d={flechesRouteur} />
+              </>
+            )}
+            {n.type === 'pc' && (
+              <>
+                <rect class="topologie__icone topologie__icone--pc" x="-16" y="-15" width="32" height="22" rx="2" />
+                <path class="topologie__pied" d="M 0 7 L 0 12 M -8 13 L 8 13" />
+              </>
+            )}
+            {n.type === 'nuage' && (
+              <path
+                class="topologie__icone topologie__icone--nuage"
+                d="M -22 12 C -34 12 -34 -4 -22 -4 C -22 -18 -2 -22 4 -12 C 12 -20 28 -14 24 -2 C 34 0 32 14 22 12 Z"
+              />
+            )}
+          </g>
+        ))
+      }
+
+      {
+        traces.map((t) => (
+          <>
+            {t.reseau && (
+              <g>
+                <rect
+                  class="topologie__cartouche"
+                  x={t.reseau.cx - t.reseau.w / 2}
+                  y={t.reseau.cy - 10}
+                  width={t.reseau.w}
+                  height="20"
+                  rx="3"
+                />
+                <text class="topologie__reseau" x={t.reseau.cx} y={t.reseau.cy + 4} text-anchor="middle">
+                  {t.reseau.texte}
+                </text>
+                {t.note && (
+                  <text class="topologie__note" x={t.reseau.cx} y={t.reseau.cy + 25} text-anchor="middle">
+                    {t.note}
+                  </text>
+                )}
+              </g>
+            )}
+            {[t.ifDe, t.ifA].map(
+              (e) =>
+                e && (
+                  <text class="topologie__interface" x={e.x} y={e.y} text-anchor={e.ancre}>
+                    {e.texte}
+                  </text>
+                ),
+            )}
+          </>
+        ))
+      }
+
+      {
+        noeuds.map((n) => {
+          const pos = placer(n);
+          return (
+            <>
+              <text class="topologie__nom" x={pos.x} y={pos.y} text-anchor={pos.ancre}>
+                {n.nom}
+              </text>
+              {n.sous && (
+                <text class="topologie__sous" x={pos.x} y={pos.ySous} text-anchor={pos.ancre}>
+                  {n.sous}
+                </text>
+              )}
+            </>
+          );
+        })
+      }
+    </svg>
+  </div>
+  {legende && <figcaption id={`${id}-legende`}>{legende}</figcaption>}
+</figure>
+
+<style>
+  .topologie {
+    margin: 2rem 0;
+  }
+
+  .topologie__cadre {
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+  }
+
+  /* 38 rem de large au minimum : en dessous, le texte du schéma passerait
+     sous les 10 pixels. */
+  svg {
+    display: block;
+    width: 100%;
+    min-width: 38rem;
+    height: auto;
+    padding: 0.75rem 0.5rem;
+  }
+
+  figcaption {
+    margin-top: 0.6rem;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .topologie__lien {
+    stroke: var(--dim);
+    stroke-width: 1.5;
+  }
+
+  .topologie__lien--pointille {
+    stroke-dasharray: 6 5;
+  }
+
+  .topologie__icone {
+    fill: var(--void);
+    stroke-width: 1.6;
+  }
+
+  .topologie__icone--routeur {
+    stroke: var(--signal);
+  }
+
+  .topologie__icone--pc {
+    stroke: var(--text);
+  }
+
+  .topologie__icone--nuage {
+    stroke: var(--dim);
+  }
+
+  .topologie__fleches {
+    fill: none;
+    stroke: var(--signal);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .topologie__pied {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+
+  .topologie__cartouche {
+    fill: var(--void);
+    stroke: var(--rule);
+  }
+
+  .topologie__reseau {
+    fill: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .topologie__interface,
+  .topologie__sous {
+    fill: var(--dim);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .topologie__note {
+    fill: var(--dim);
+    font-family: var(--sans);
+    font-size: 11px;
+    font-style: italic;
+  }
+
+  .topologie__nom {
+    fill: var(--text);
+    font-family: var(--display);
+    font-size: 15px;
+    font-weight: 600;
+  }
+</style>
