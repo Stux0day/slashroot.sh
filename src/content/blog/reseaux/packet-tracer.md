@@ -29,4 +29,4 @@ Le `./` indique à `apt` un fichier local, et non un paquet des dépôts.
 
 Au premier lancement, Packet Tracer demande de se connecter : on utilise le même compte Cisco Networking Academy.
 
-Packet Tracer est prêt : il ne reste qu'à monter une première maquette, par exemple celle du [routage statique](/blog/reseaux/routage-statique/).
+Packet Tracer est prêt : il ne reste qu'à monter une première maquette, par exemple la [configuration de base d'un routeur](/blog/reseaux/configuration-de-base-routeur/), puis le [routage statique](/blog/reseaux/routage-statique/).

@@ -1,0 +1,299 @@
+---
+title: 'Configurer un routeur Cisco'
+description: "La configuration de base d'un routeur Cisco, dans Packet Tracer : nom et bannière, mot de passe du mode privilégié, compte local, console, interfaces, administration à distance par SSH, enregistrement et vérification."
+pubDate: 'Dec 10 2026'
+---
+
+import Topologie from '../../../components/reseau/Topologie.astro';
+
+export const maquette = {
+  id: 'maquette',
+  titre: 'Maquette : PC-ADMIN relié au port console de R1, PC1 sur le réseau local 192.168.1.0/24',
+  legende: "La maquette. PC-ADMIN configure R1 par le câble console ; PC1, sur le réseau local, teste l'accès à distance.",
+  largeur: 760,
+  hauteur: 104,
+  noeuds: [
+    { id: 'admin', type: 'pc', x: 70, y: 52, nom: 'PC-ADMIN' },
+    { id: 'r1', type: 'routeur', x: 380, y: 52, nom: 'R1' },
+    { id: 'pc1', type: 'pc', x: 690, y: 52, nom: 'PC1' },
+  ],
+  liens: [
+    { de: 'admin', a: 'r1', reseau: 'câble console', ifDe: 'RS 232', ifA: 'Console', pointille: true },
+    { de: 'r1', a: 'pc1', reseau: '192.168.1.0/24', ifDe: 'Gi0/0 .1', ifA: '.10' },
+  ],
+};
+
+Un routeur qui sort du carton n'a ni nom, ni mot de passe, ni adresse : quiconque branche un câble sur son port console en prend le contrôle, et il ne route encore rien. La configuration de base lui donne une identité, ferme ses accès, allume ses interfaces et permet de l'administrer à distance, sur une connexion chiffrée. C'est la première chose qu'on fait sur un routeur, avant de lui ajouter des routes.
+
+Cet article la détaille sur un routeur Cisco 2911, dans Packet Tracer (voir [Télécharger Cisco Packet Tracer](/blog/reseaux/packet-tracer/)), commande par commande, avec ce que fait chacune. Ce sont des commandes IOS : elles valent aussi pour un vrai routeur Cisco.
+
+## La maquette
+
+<Topologie {...maquette} />
+
+- R1 : un routeur Cisco 2911 ;
+- PC-ADMIN, relié au routeur par un câble console (*Console*), de son port RS 232 au port Console du routeur : c'est le poste d'où l'on configure R1 ;
+- PC1, relié au port `Gi0/0` du routeur par un câble croisé (*Copper Cross-Over*) : il testera l'accès à distance.
+
+| Équipement | Interface | Adresse IP     | Masque          | Passerelle    |
+| ---------- | --------- | -------------- | --------------- | ------------- |
+| R1         | `Gi0/0`   | `192.168.1.1`  | `255.255.255.0` | —             |
+| PC1        | `Fa0`     | `192.168.1.10` | `255.255.255.0` | `192.168.1.1` |
+
+Sur PC1, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. PC-ADMIN n'a pas besoin d'adresse : le câble console n'est pas un lien réseau, il relie directement le poste à la ligne de commande du routeur.
+
+## Ce qu'il faut protéger
+
+On entre dans un routeur Cisco par deux portes :
+
+- le **port console**, sur place, avec un câble : c'est la ligne `console 0`. Elle fonctionne même quand le réseau est en panne, ou avant qu'il existe, comme ici ;
+- le **réseau**, à distance, en Telnet ou en SSH : ce sont les lignes virtuelles `vty 0 4`, qui acceptent cinq sessions à la fois.
+
+Derrière chacune, IOS distingue deux niveaux. Le **mode utilisateur**, à l'invite `R1>`, permet de consulter l'état du routeur sans rien modifier. Le **mode privilégié**, à l'invite `R1#`, obtenu par la commande `enable`, donne tous les droits : afficher et modifier la configuration, redémarrer, tout effacer.
+
+Neuf, le routeur ouvre sa console sans rien demander, et `enable` mène au mode privilégié sans plus de questions. Ses lignes VTY, elles, refusent toute connexion tant qu'aucun mot de passe n'y est défini. Il y a donc trois verrous à poser :
+
+| Accès           | Par où                                     | Verrou          |
+| --------------- | ------------------------------------------ | --------------- |
+| Console         | le câble console, sur place                | un compte local |
+| À distance      | le réseau, en SSH seulement                | un compte local |
+| Mode privilégié | la commande `enable`, après l'une ou l'autre | `enable secret` |
+
+## Ouvrir la ligne de commande
+
+Sur PC-ADMIN, *Desktop* → *Terminal* ouvre une session sur le port console. On garde les réglages proposés (9600 bauds, 8 bits de données, sans parité, 1 bit d'arrêt, sans contrôle de flux), puis **OK** : c'est ce qu'on ferait avec PuTTY et un câble console sur un vrai routeur. Packet Tracer offre aussi un raccourci, l'onglet *CLI* du routeur.
+
+Au premier démarrage, IOS propose un assistant de configuration (« Would you like to enter the initial configuration dialog? [yes/no]: ») : on répond `no`, puis Entrée affiche l'invite `Router>`.
+
+Quelques réflexes servent tout au long de la configuration :
+
+- `?` liste les commandes possibles à l'endroit où l'on se trouve, et Tab complète un mot commencé ;
+- les commandes s'abrègent : `conf t` pour `configure terminal`, `int gi0/0` pour `interface GigabitEthernet0/0` ;
+- `no` devant une commande l'annule : `no shutdown` rallume une interface éteinte ;
+- `exit` remonte d'un niveau, `end` revient directement au mode privilégié ;
+- en mode de configuration, `do` lance une commande du mode privilégié sans en sortir : `do show ip interface brief`.
+
+On passe en mode privilégié, puis en mode de configuration, où se tapent tous les blocs qui suivent :
+
+```
+enable
+configure terminal
+```
+
+## Donner une identité au routeur
+
+```
+hostname R1
+no ip domain-lookup
+banner motd # Acces reserve aux personnes autorisees. #
+```
+
+- `hostname` : le nom du routeur. Il apparaît dans l'invite (`R1(config)#`), ce qui évite de taper une commande sur le mauvais routeur, et il entrera dans le nom de la clé SSH ;
+- `no ip domain-lookup` : IOS prend un mot qu'il ne connaît pas pour le nom d'une machine à joindre en Telnet, et cherche son adresse auprès d'un serveur DNS. Une faute de frappe, `shwo` au lieu de `show`, bloque alors la console plusieurs dizaines de secondes (« Translating "shwo"...domain server (255.255.255.255) »). Cette commande coupe la résolution de noms ;
+- `banner motd` : un message affiché à chaque connexion, entre deux délimiteurs, ici `#`, qui ne doivent pas apparaître dans le texte. Il rappelle que l'accès est réservé ; on évite les « Bienvenue », qui sonnent comme une invitation. On l'écrit sans accents, qu'IOS affiche mal.
+
+## Protéger le mode privilégié
+
+```
+security passwords min-length 10
+enable secret mot_de_passe_enable
+```
+
+- `security passwords min-length 10` : IOS refuse désormais tout mot de passe de moins de dix caractères. La règle ne vaut que pour les mots de passe définis après elle : on la pose en premier ;
+- `enable secret` : le mot de passe que demande `enable`. IOS n'en garde qu'une empreinte, un condensat qu'on ne peut pas inverser : `show running-config` affiche `enable secret 5 $1$…`, où `5` désigne l'algorithme, MD5. Les versions récentes d'IOS en utilisent de plus robustes, les types 8 et 9.
+
+La commande voisine, `enable password`, garde le mot de passe en clair dans la configuration ; si les deux sont définies, `enable secret` l'emporte. On n'utilise que `enable secret`.
+
+## Créer un compte d'administration
+
+```
+username admin secret mot_de_passe_admin
+```
+
+Le compte `admin` servira à se connecter, sur la console comme à distance ; `secret` le range lui aussi en empreinte. Il ouvre le mode utilisateur : pour modifier quoi que ce soit, il faut encore `enable` et le mot de passe du mode privilégié. Placé avant `secret`, `privilege 15` le ferait entrer directement en mode privilégié.
+
+On remplace `mot_de_passe_enable` et `mot_de_passe_admin` par deux mots de passe solides, différents, d'au moins dix caractères.
+
+## Protéger la console
+
+```
+line console 0
+login local
+exec-timeout 5 0
+logging synchronous
+exit
+```
+
+- `login local` : la console demande un identifiant et un mot de passe, et les vérifie dans les comptes locaux, ceux créés par `username` ;
+- `exec-timeout 5 0` : une session inactive se ferme au bout de 5 minutes et 0 seconde, au lieu de 10 minutes par défaut. Un terminal oublié ouvert ne reste pas à la disposition du premier venu ;
+- `logging synchronous` : les messages du routeur, comme l'annonce d'une interface qui s'allume, ne coupent plus la commande en cours de frappe ; IOS la réécrit en dessous.
+
+Beaucoup de cours protègent la console par un mot de passe de ligne : `password`, suivi de `login`. Ce mot de passe est commun à tous ceux qui se connectent, et rangé en clair dans la configuration ; un compte local est nominatif, et rangé en empreinte. Dans les deux cas, c'est `login` qui déclenche la demande : un `password` sans `login` ne protège rien.
+
+## Configurer les interfaces
+
+```
+interface GigabitEthernet0/0
+description LAN des postes
+ip address 192.168.1.1 255.255.255.0
+no shutdown
+exit
+```
+
+- `description` : une note libre, affichée par `show running-config` et `show interfaces` : à quoi sert l'interface, où va son câble ;
+- `ip address` : l'adresse du routeur sur ce réseau, que les postes prennent pour passerelle ;
+- `no shutdown` : les interfaces d'un routeur Cisco sont éteintes par défaut ; celle-ci s'allume, et IOS l'annonce (« %LINK-5-CHANGED: Interface GigabitEthernet0/0, changed state to up »).
+
+Les interfaces inutilisées, `Gi0/1` et `Gi0/2`, restent éteintes : rien ne peut entrer par elles.
+
+## Administrer à distance par SSH
+
+Telnet transmet tout en clair, identifiant et mot de passe compris : n'importe quel poste placé sur le chemin peut les lire. SSH chiffre la session. Il lui faut une paire de clés RSA, que le routeur nomme d'après son nom et un nom de domaine.
+
+### Créer la clé
+
+```
+ip domain-name lab.lan
+crypto key generate rsa
+```
+
+IOS demande la taille de la clé. Packet Tracer accepte jusqu'à 2048 bits, la valeur à prendre :
+
+```text
+The name for the keys will be: R1.lab.lan
+Choose the size of the key modulus in the range of 360 to 2048 for your
+  General Purpose Keys. Choosing a key modulus greater than 512 may take
+  a few minutes.
+
+How many bits in the modulus [512]: 2048
+% Generating 2048 bit RSA keys, keys will be non-exportable...[OK]
+```
+
+Avec le nom par défaut, `Router`, ou sans nom de domaine, IOS refuse de créer la clé : `hostname` et `ip domain-name` viennent donc avant. Une fois la clé créée, SSH est actif.
+
+### N'accepter que SSH version 2
+
+```
+ip ssh version 2
+```
+
+SSH s'active dans ses deux versions à la fois (« SSH 1.99 has been enabled ») ; la version 1, ancienne, a des failles connues. La version 2 demande une clé d'au moins 768 bits : celle de 2048 bits convient.
+
+### Réserver les lignes VTY à SSH
+
+```
+line vty 0 4
+login local
+transport input ssh
+exec-timeout 5 0
+exit
+```
+
+- `login local` : comme sur la console, les comptes locaux ;
+- `transport input ssh` : les lignes n'acceptent plus que SSH. Une tentative de connexion en Telnet est refusée.
+
+### Freiner les attaques par force brute
+
+```
+login block-for 120 attempts 3 within 60
+```
+
+Après trois échecs de connexion en 60 secondes, le routeur refuse toute nouvelle connexion à distance pendant 120 secondes. Essayer des mots de passe à la chaîne devient trop lent pour aboutir. La console n'est pas concernée : l'administrateur garde toujours un accès sur place.
+
+## Chiffrer les mots de passe restants
+
+```
+service password-encryption
+```
+
+Les mots de passe définis par `secret` sont déjà des empreintes. `service password-encryption` chiffre les autres, ceux qui seraient rangés en clair, comme un mot de passe de ligne ou un `enable password` : `show running-config` les affiche alors précédés d'un `7`. Ce chiffrement est faible, et s'inverse en un instant avec des outils trouvés en ligne : il protège seulement d'un regard jeté par-dessus l'épaule. Il reste un filet de sécurité, au cas où un mot de passe en clair serait ajouté plus tard.
+
+## Enregistrer la configuration
+
+Tout ce qui précède vit dans la configuration en cours, `running-config`, en mémoire vive : un redémarrage l'effacerait. Le routeur démarre, lui, sur la configuration de démarrage, `startup-config`, rangée en mémoire non volatile (NVRAM). On revient au mode privilégié, puis on copie la première sur la seconde :
+
+```
+end
+copy running-config startup-config
+```
+
+IOS demande le nom du fichier de destination (« Destination filename [startup-config]? ») : Entrée valide la valeur proposée, et « [OK] » confirme l'enregistrement.
+
+### Repartir de zéro
+
+Pour une autre maquette, plus tard, on efface la configuration de démarrage, puis on redémarre le routeur :
+
+```
+erase startup-config
+reload
+```
+
+IOS demande deux confirmations, que valide Entrée. S'il demande aussi « System configuration has been modified. Save? [yes/no]: », on répond `no` : sinon, la configuration en cours serait enregistrée de nouveau. Le routeur redémarre vierge, sur l'assistant de configuration.
+
+## Vérifier
+
+### La configuration
+
+En mode privilégié, `show running-config` affiche la configuration en cours :
+
+```
+show running-config
+```
+
+Les mots de passe n'y apparaissent qu'en empreinte (`enable secret 5 $1$…`, `username admin secret 5 $1$…`), la bannière entre deux `^C`, par lesquels IOS remplace le délimiteur, et les lignes portent leurs réglages :
+
+```text
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+ login local
+!
+line vty 0 4
+ exec-timeout 5 0
+ login local
+ transport input ssh
+```
+
+### Les interfaces
+
+```
+show ip interface brief
+```
+
+`GigabitEthernet0/0` doit porter son adresse et être `up` dans les deux dernières colonnes ; les deux autres restent `administratively down`, c'est-à-dire éteintes par configuration :
+
+```text
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/0     192.168.1.1     YES manual up                    up
+GigabitEthernet0/1     unassigned      YES unset  administratively down down
+GigabitEthernet0/2     unassigned      YES unset  administratively down down
+```
+
+### SSH
+
+```
+show ip ssh
+```
+
+```text
+SSH Enabled - version 2.0
+Authentication timeout: 120 secs; Authentication retries: 3
+```
+
+### Les accès
+
+Sur PC-ADMIN, `exit` ferme la session. Entrée en ouvre une nouvelle : la bannière s'affiche, puis « User Access Verification », et le routeur demande l'identifiant (`Username:`) et le mot de passe (`Password:`) du compte `admin`.
+
+Depuis PC1, dans *Desktop* → *Command Prompt*, on se connecte en SSH avec le compte `admin` :
+
+```
+ssh -l admin 192.168.1.1
+```
+
+Après le mot de passe, l'invite `R1>` s'affiche ; `enable` et le mot de passe du mode privilégié mènent à `R1#`. `exit` ferme la session. Une connexion en Telnet, elle, est refusée :
+
+```
+telnet 192.168.1.1
+```
+
+R1 a maintenant un nom, des accès fermés à clé et une administration à distance chiffrée : il est prêt à router, par exemple avec des [routes statiques](/blog/reseaux/routage-statique/).
