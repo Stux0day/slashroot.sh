@@ -24,6 +24,11 @@
 // gardent cet appareil et ne sont pas dédoublonnées. D'un routeur à l'autre,
 // « configure terminal » revient sans être la même commande, et la suite
 // d'un appareil doit rester complète pour être collée d'un coup.
+//
+// Les blocs de la solution d'un exercice (<Replie solution>,
+// src/components/Replie.astro) ne sont pas relevés : le rappel, ouvert à côté
+// de l'énoncé, la dévoilerait. Ils comptent tout de même dans le rang des
+// blocs, qui doit suivre l'ordre des blocs de la page.
 
 import { estVariante, type Variante } from './variantes';
 
@@ -101,10 +106,11 @@ export function releverCommandes(markdown: string): Commande[] {
   const modes = new Map<string, Set<string>>();
   let modeCourant: Variante | undefined;
   let appareilCourant: string | undefined;
+  let dansSolution = false;
   let rangBloc = -1;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
-    if (!t) return;
+    if (!t || dansSolution) return;
     if (appareilCourant) {
       trouvees.push({ texte: t, langage, mode: modeCourant, appareil: appareilCourant, bloc: rangBloc });
       return;
@@ -128,6 +134,10 @@ export function releverCommandes(markdown: string): Commande[] {
       else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
       else if (sur) appareilCourant = sur[1];
       else if (/^\s*<\/Sur>/.test(lignes[i])) appareilCourant = undefined;
+      // L'attribut solution, hors des guillemets : un titre peut contenir
+      // le mot (« Afficher la solution »).
+      else if (/^\s*<Replie\b/.test(lignes[i])) dansSolution = /\bsolution\b/.test(lignes[i].replace(/"[^"]*"/g, '""'));
+      else if (/^\s*<\/Replie>/.test(lignes[i])) dansSolution = false;
       i++;
       continue;
     }

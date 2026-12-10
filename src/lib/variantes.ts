@@ -51,12 +51,12 @@ export const AXES = {
   },
   schema: {
     nom: 'Schéma',
-    variantes: ['schema1', 'schema2', 'schema3'],
+    variantes: ['schema1', 'schema2', 'schema3', 'schema4'],
     cle: 'filtre-schema',
     attribut: 'filtreSchema',
-    tout: 'Les trois',
+    tout: 'Tous',
     toutCourt: 'tous',
-    // Un schéma à la fois : l'article entier, avec ses trois maquettes,
+    // Un schéma à la fois : l'article entier, avec toutes ses maquettes,
     // décourage avant la première commande.
     defaut: 'schema1',
     parArticle: true,
@@ -75,6 +75,7 @@ export const VARIANTES: Record<Variante, { axe: Axe; libelle: string; court: str
   schema1: { axe: 'schema', libelle: 'Schéma 1', court: '1', seconde: false },
   schema2: { axe: 'schema', libelle: 'Schéma 2', court: '2', seconde: false },
   schema3: { axe: 'schema', libelle: 'Schéma 3', court: '3', seconde: false },
+  schema4: { axe: 'schema', libelle: 'Schéma 4', court: '4', seconde: false },
 };
 
 export const estVariante = (v: string): v is Variante => v in VARIANTES;

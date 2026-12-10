@@ -1,6 +1,6 @@
 ---
 title: 'Comprendre le routage statique'
-description: "Comprendre et configurer le routage statique sur des routeurs Cisco, dans Packet Tracer, en trois schémas de difficulté croissante : table de routage, prochain saut, route de retour, route par défaut, route résumée et route flottante."
+description: "Comprendre et configurer le routage statique sur des routeurs Cisco, dans Packet Tracer, en trois schémas de difficulté croissante et un exercice : table de routage, prochain saut, route de retour, route par défaut, route résumée et route flottante."
 pubDate: 'Aug 14 2026'
 updatedDate: 'Dec 10 2026'
 ---
@@ -77,11 +77,39 @@ export const schema3 = {
   ],
 };
 
+export const schema4 = {
+  id: 'schema-4',
+  titre: "Schéma 4 : R1, R2, R3 et R4 en anneau, reliés deux à deux par des liens en /30 ; R1 relié au FAI, un PC sous R2, R3 et R4",
+  legende: "Schéma 4. Quatre routeurs en anneau ; R1, sans réseau local, mène au FAI. Chaque réseau se joint par deux chemins, un de chaque côté de l'anneau.",
+  largeur: 760,
+  hauteur: 650,
+  noeuds: [
+    { id: 'fai', type: 'routeur', x: 200, y: 50, nom: 'FAI', sous: 'Lo0 203.0.113.10\n(Internet)', place: 'droite' },
+    { id: 'pc2', type: 'pc', x: 560, y: 50, nom: 'PC2', sous: '10.0.2.10\npasserelle 10.0.2.1', place: 'droite' },
+    { id: 'r1', type: 'routeur', x: 200, y: 230, nom: 'R1', place: 'gauche' },
+    { id: 'r2', type: 'routeur', x: 560, y: 230, nom: 'R2', place: 'droite' },
+    { id: 'r4', type: 'routeur', x: 200, y: 430, nom: 'R4', place: 'gauche' },
+    { id: 'r3', type: 'routeur', x: 560, y: 430, nom: 'R3', place: 'droite' },
+    { id: 'pc4', type: 'pc', x: 200, y: 600, nom: 'PC4', sous: '10.0.4.10\npasserelle 10.0.4.1', place: 'gauche' },
+    { id: 'pc3', type: 'pc', x: 560, y: 600, nom: 'PC3', sous: '10.0.3.10\npasserelle 10.0.3.1', place: 'droite' },
+  ],
+  liens: [
+    { de: 'fai', a: 'r1', reseau: '198.51.100.0/30', ifDe: 'Gi0/0\n198.51.100.1', ifA: 'Gi0/0\n198.51.100.2', cote: -1 },
+    { de: 'r1', a: 'r2', reseau: '10.0.12.0/30', ifDe: 'Gi0/1\n10.0.12.1', ifA: 'Gi0/1\n10.0.12.2' },
+    { de: 'r2', a: 'r3', reseau: '10.0.23.0/30', ifDe: 'Gi0/2\n10.0.23.1', ifA: 'Gi0/1\n10.0.23.2', cote: -1 },
+    { de: 'r3', a: 'r4', reseau: '10.0.34.0/30', ifDe: 'Gi0/2\n10.0.34.1', ifA: 'Gi0/1\n10.0.34.2', cote: -1 },
+    { de: 'r4', a: 'r1', reseau: '10.0.14.0/30', ifDe: 'Gi0/2\n10.0.14.2', ifA: 'Gi0/2\n10.0.14.1' },
+    { de: 'r2', a: 'pc2', reseau: '10.0.2.0/24', ifDe: 'Gi0/0\n10.0.2.1' },
+    { de: 'r3', a: 'pc3', reseau: '10.0.3.0/24', ifDe: 'Gi0/0\n10.0.3.1' },
+    { de: 'r4', a: 'pc4', reseau: '10.0.4.0/24', ifDe: 'Gi0/0\n10.0.4.1', cote: -1 },
+  ],
+};
+
 Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il est branché ; pour joindre les autres, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**. Écrire une route n'a rien de compliqué. Savoir lesquelles écrire, et sur quel routeur, demande en revanche de raisonner comme lui.
 
-Cet article explique donc d'abord comment un routeur choisit où envoyer un paquet, puis applique ce raisonnement à trois schémas, du plus simple au plus difficile : deux routeurs, trois routeurs en ligne, puis deux sites reliés à Internet avec un lien de secours. Pour chacun, la même question : que sait déjà chaque routeur, et que lui manque-t-il ? Les maquettes se montent dans Cisco Packet Tracer (voir [Télécharger Cisco Packet Tracer](/blog/reseaux/packet-tracer/)).
+Cet article explique donc d'abord comment un routeur choisit où envoyer un paquet, puis applique ce raisonnement à trois schémas, du plus simple au plus difficile : deux routeurs, trois routeurs en ligne, puis deux sites reliés à Internet avec un lien de secours. Pour chacun, la même question : que sait déjà chaque routeur, et que lui manque-t-il ? Un quatrième schéma, quatre routeurs en anneau, sert d'exercice : on y écrit soi-même toutes les routes. Les maquettes se montent dans Cisco Packet Tracer (voir [Télécharger Cisco Packet Tracer](/blog/reseaux/packet-tracer/)).
 
-> **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
+> **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3, R1 à R4 au schéma 4 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
 
 ## Comment un routeur choisit sa route
 
@@ -124,11 +152,11 @@ Entre deux routes vers le même réseau, avec le même masque, le routeur dépar
 
 Un PC raisonne comme un routeur réduit au minimum : il joint directement les adresses de son propre réseau, et confie tout le reste à sa **passerelle par défaut**, l'adresse du routeur sur ce réseau. Avec une passerelle fausse, le PC ne sort pas de son réseau, quelles que soient les routes des routeurs.
 
-## Les trois schémas
+## Les quatre schémas
 
-Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
+Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
 
-<FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', tout: 'les trois' }} />
+<FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', schema4: '4 · exercice', tout: 'les quatre' }} />
 
 <Mode pour="schema1">
 
@@ -785,6 +813,331 @@ Ce schéma montre aussi ce que le routage statique ne sait pas faire :
 - chaque réseau ajouté demande des routes sur tous les routeurs concernés, dans les deux sens.
 
 Au-delà de quelques routeurs, un protocole de routage dynamique, comme OSPF, prend le relais : les routeurs s'annoncent leurs réseaux, et recalculent eux-mêmes leurs chemins quand un lien tombe.
+
+<FiltreMode aller="schema4" libelleAller="Passer au schéma 4 : l'exercice" />
+
+</Mode>
+
+<Mode pour="schema4">
+
+## Schéma 4 : exercice, quatre routeurs en anneau
+
+Ce dernier schéma n'apporte aucune notion nouvelle : c'est un exercice, qui reprend toutes celles des précédents. Quatre routeurs forment un anneau, et R1, qui n'a pas de réseau local, mène au FAI. Chaque réseau se joint ainsi par deux chemins, un de chaque côté de l'anneau, et les routes doivent choisir le plus court.
+
+<Topologie {...schema4} />
+
+<Replie titre="Tableau d'adressage">
+
+| Équipement | Interface   | Adresse IP     | Masque            | Passerelle |
+| ---------- | ----------- | -------------- | ----------------- | ---------- |
+| FAI        | `Gi0/0`     | `198.51.100.1` | `255.255.255.252` | —          |
+| FAI        | `Loopback0` | `203.0.113.10` | `255.255.255.255` | —          |
+| R1         | `Gi0/0`     | `198.51.100.2` | `255.255.255.252` | —          |
+| R1         | `Gi0/1`     | `10.0.12.1`    | `255.255.255.252` | —          |
+| R1         | `Gi0/2`     | `10.0.14.1`    | `255.255.255.252` | —          |
+| R2         | `Gi0/0`     | `10.0.2.1`     | `255.255.255.0`   | —          |
+| R2         | `Gi0/1`     | `10.0.12.2`    | `255.255.255.252` | —          |
+| R2         | `Gi0/2`     | `10.0.23.1`    | `255.255.255.252` | —          |
+| R3         | `Gi0/0`     | `10.0.3.1`     | `255.255.255.0`   | —          |
+| R3         | `Gi0/1`     | `10.0.23.2`    | `255.255.255.252` | —          |
+| R3         | `Gi0/2`     | `10.0.34.1`    | `255.255.255.252` | —          |
+| R4         | `Gi0/0`     | `10.0.4.1`     | `255.255.255.0`   | —          |
+| R4         | `Gi0/1`     | `10.0.34.2`    | `255.255.255.252` | —          |
+| R4         | `Gi0/2`     | `10.0.14.2`    | `255.255.255.252` | —          |
+| PC2        | `Fa0`       | `10.0.2.10`    | `255.255.255.0`   | `10.0.2.1` |
+| PC3        | `Fa0`       | `10.0.3.10`    | `255.255.255.0`   | `10.0.3.1` |
+| PC4        | `Fa0`       | `10.0.4.10`    | `255.255.255.0`   | `10.0.4.1` |
+
+</Replie>
+
+Les adresses de l'entreprise sont toutes prises dans `10.0.0.0/16`. Chaque réseau local porte le numéro de son routeur (`10.0.2.0/24` derrière R2), chaque lien ceux des deux routeurs qu'il relie (`10.0.23.0/30` entre R2 et R3). Comme au schéma 3, l'interface de bouclage du FAI joue Internet.
+
+### Monter la maquette
+
+C'est une nouvelle maquette, dans un nouveau fichier Packet Tracer. L'exercice porte sur les routes : les interfaces se configurent comme aux schémas précédents, avec les blocs ci-dessous, et chaque PC reçoit son adresse, son masque et sa passerelle dans *Desktop* → *IP Configuration*.
+
+<Sur appareil="FAI">
+
+```
+enable
+configure terminal
+hostname FAI
+interface GigabitEthernet0/0
+ip address 198.51.100.1 255.255.255.252
+no shutdown
+exit
+interface Loopback0
+ip address 203.0.113.10 255.255.255.255
+end
+```
+
+</Sur>
+
+<Sur appareil="R1">
+
+```
+enable
+configure terminal
+hostname R1
+interface GigabitEthernet0/0
+ip address 198.51.100.2 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/1
+ip address 10.0.12.1 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/2
+ip address 10.0.14.1 255.255.255.252
+no shutdown
+end
+```
+
+</Sur>
+
+<Sur appareil="R2">
+
+```
+enable
+configure terminal
+hostname R2
+interface GigabitEthernet0/0
+ip address 10.0.2.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/1
+ip address 10.0.12.2 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/2
+ip address 10.0.23.1 255.255.255.252
+no shutdown
+end
+```
+
+</Sur>
+
+<Sur appareil="R3">
+
+```
+enable
+configure terminal
+hostname R3
+interface GigabitEthernet0/0
+ip address 10.0.3.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/1
+ip address 10.0.23.2 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/2
+ip address 10.0.34.1 255.255.255.252
+no shutdown
+end
+```
+
+</Sur>
+
+<Sur appareil="R4">
+
+```
+enable
+configure terminal
+hostname R4
+interface GigabitEthernet0/0
+ip address 10.0.4.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/1
+ip address 10.0.34.2 255.255.255.252
+no shutdown
+exit
+interface GigabitEthernet0/2
+ip address 10.0.14.2 255.255.255.252
+no shutdown
+end
+```
+
+</Sur>
+
+### L'énoncé
+
+Il reste à écrire les routes statiques de chaque routeur, FAI compris, de sorte que :
+
+1. chaque PC joigne les deux autres, et Internet (`203.0.113.10`) ;
+2. chaque paquet prenne le plus court chemin : jamais trois liens de l'anneau quand un seul suffit ;
+3. le FAI n'ait qu'une route vers les réseaux de l'entreprise ;
+4. un paquet pour une adresse inutilisée de l'entreprise, `10.0.99.10` par exemple, soit jeté sans tourner en boucle.
+
+Les liens entre routeurs n'ont pas à être joignables depuis les PC. Onze routes suffisent, pour les cinq routeurs. Avant la première commande, on dresse, comme aux schémas précédents, la liste de ce qui manque à chaque routeur, et du voisin par lequel il doit passer. Trois indices, à n'ouvrir qu'en cas de besoin :
+
+<Replie titre="Indice 1 : par où commencer">
+
+Par les routes par défaut. Chaque routeur confie ce qu'il ne connaît pas au voisin qui le rapproche de la sortie, R1 ; R3, à deux liens de R1 des deux côtés, a le choix. Deux routes par défaut qui se désignent l'une l'autre forment une boucle, comme au schéma 2.
+
+</Replie>
+
+<Replie titre="Indice 2 : ce que la route par défaut ne couvre pas">
+
+Une fois les routes par défaut posées, on reprend chaque routeur, réseau local par réseau local : sa route par défaut y mène-t-elle par le plus court chemin ? Sinon, il lui faut une route précise, qui l'emportera sur elle. R1 est à part : sa route par défaut part vers Internet. Il lui faut une route vers chaque réseau de l'entreprise ; deux d'entre eux peuvent partager une route résumée.
+
+</Replie>
+
+<Replie titre="Indice 3 : l'adresse inutilisée">
+
+C'est le piège de la boucle, au schéma 3 : sans parade, la route par défaut de R1 et la route résumée du FAI se renvoient le paquet.
+
+</Replie>
+
+### Vérifier sa solution
+
+Depuis chaque PC, un ping vers les deux autres et vers Internet doit réussir. Depuis PC2, par exemple :
+
+<Sur appareil="PC2">
+
+```
+ping 10.0.3.10
+ping 10.0.4.10
+ping 203.0.113.10
+```
+
+</Sur>
+
+Le TTL des réponses vérifie le chemin du retour : 126, soit deux routeurs, entre PC2 et PC3 comme entre PC3 et PC4, dont les routeurs sont voisins ; 125, trois routeurs, entre PC2 et PC4, dont les routeurs se font face. Un TTL plus bas trahit un détour : la réponse a fait le grand tour de l'anneau.
+
+`tracert` vérifie l'aller. R2 et R4 touchent R1 : depuis PC2 et PC4, Internet est à trois étapes, leur passerelle, R1, puis `203.0.113.10`. Depuis PC3, il est à quatre : R1 est à deux liens de R3, d'un côté comme de l'autre.
+
+<Sur appareil="PC3">
+
+```
+tracert 203.0.113.10
+tracert 10.0.99.10
+```
+
+</Sur>
+
+Le second `tracert` doit s'arrêter sur R1, sans alterner entre R1 et le FAI.
+
+### La solution
+
+Elle est repliée, pour ne pas la lire avant d'avoir cherché ; le rappel des commandes ne la contient pas non plus.
+
+<Replie titre="Afficher la solution" solution>
+
+**Les routes par défaut.** Elles mènent toutes vers R1 par le plus court chemin : celles de R2 et de R4 directement, celle de R3 par R2. R1 étant à deux liens de R3 des deux côtés, passer par R4 serait tout aussi juste. Celle de R1 mène au FAI.
+
+**Les routes précises.** Il en faut une là où la route par défaut prendrait le mauvais côté de l'anneau :
+
+- sur R2, vers le réseau de R3, son voisin : la route par défaut l'enverrait à R1 ;
+- sur R3, vers le réseau de R4 : la route par défaut l'enverrait à R2 ;
+- sur R4, vers le réseau de R3 : la route par défaut l'enverrait à R1.
+
+Vu de R2, le réseau de R4 est à deux liens des deux côtés : la route par défaut, par R1, y mène aussi vite que le chemin par R3. Il en va de même pour le réseau de R2, vu de R4.
+
+**R1.** Sa route par défaut part vers Internet : il a besoin d'une route vers chaque réseau de l'entreprise. Ceux de R2 et de R3 se joignent tous deux par R2, et leurs adresses se suivent : un masque `/23` (`255.255.254.0`) les couvre d'une seule route, de `10.0.2.0` à `10.0.3.255`. S'y ajoute la route vers `Null0`, qui jette les adresses inutilisées au lieu de les renvoyer au FAI.
+
+**Le FAI.** Une route résumée vers `10.0.0.0/16`, par R1.
+
+<Sur appareil="FAI">
+
+```
+configure terminal
+ip route 10.0.0.0 255.255.0.0 198.51.100.2
+end
+```
+
+</Sur>
+
+<Sur appareil="R1">
+
+```
+configure terminal
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+ip route 10.0.2.0 255.255.254.0 10.0.12.2
+ip route 10.0.4.0 255.255.255.0 10.0.14.2
+ip route 10.0.0.0 255.255.0.0 Null0
+end
+```
+
+</Sur>
+
+<Sur appareil="R2">
+
+```
+configure terminal
+ip route 0.0.0.0 0.0.0.0 10.0.12.1
+ip route 10.0.3.0 255.255.255.0 10.0.23.2
+end
+```
+
+</Sur>
+
+<Sur appareil="R3">
+
+```
+configure terminal
+ip route 0.0.0.0 0.0.0.0 10.0.23.1
+ip route 10.0.4.0 255.255.255.0 10.0.34.2
+end
+```
+
+</Sur>
+
+<Sur appareil="R4">
+
+```
+configure terminal
+ip route 0.0.0.0 0.0.0.0 10.0.14.1
+ip route 10.0.3.0 255.255.255.0 10.0.34.1
+end
+```
+
+</Sur>
+
+Onze routes en tout. Sur R1, deux routes séparées vers `10.0.2.0/24` et `10.0.3.0/24`, la seconde par R2 ou par R4, donnent une solution tout aussi juste, en douze. Si R3 sort par R4, sa route par défaut passe par `10.0.34.2`, et sa route précise mène au réseau de R2, `10.0.2.0/24`, par `10.0.23.1`.
+
+</Replie>
+
+### Si un lien de l'anneau tombe
+
+Dernière question, à résoudre sur le schéma avant de la vérifier : le lien entre R2 et R3 tombe. Que devient un ping de PC2 vers PC3 ? Et que peut encore joindre PC3 ?
+
+Pour vérifier, on coupe le lien en éteignant l'interface de R2 :
+
+<Sur appareil="R2">
+
+```
+configure terminal
+interface GigabitEthernet0/2
+shutdown
+end
+```
+
+</Sur>
+
+<Replie titre="Afficher la réponse">
+
+Le ping de PC2 vers PC3 échoue : la requête tourne en boucle. R2 a perdu le réseau `10.0.23.0/30`, et avec lui sa route vers le réseau de R3, dont le prochain saut n'est plus joignable. Il envoie donc la requête par sa route par défaut, à R1. R1 n'a rien vu de la panne : sa route en `/23` désigne toujours R2, à qui il la renvoie. Le paquet fait des allers-retours entre R2 et R1 jusqu'à épuisement de son TTL ; `tracert 10.0.3.10`, depuis PC2, les montre en alternance.
+
+PC3, lui, ne joint plus que PC4 : la route par défaut de R3 passait par le lien coupé, et a disparu avec lui. Pour PC2 comme pour Internet, R3 répond que la destination est injoignable : « Reply from 10.0.3.1: Destination host unreachable. ». PC2 et PC4 se joignent toujours, et joignent Internet.
+
+Des routes statiques n'y peuvent pas grand-chose. Si R1 joint le réseau de R3 par R4, et que R3 reçoit une route par défaut de secours par R4, à la distance de 200, cette panne-ci est contournée ; mais la panne du lien entre R3 et R4 fait alors tourner les paquets entre R4 et R1. Par quelque côté que R1 joigne R3, la panne d'un lien au-delà de son voisin lui échappe : une route statique ne voit que les liens de son propre routeur. Un protocole de routage dynamique, comme OSPF, suit l'état de tout l'anneau : quand un lien tombe, les routeurs recalculent leurs chemins par l'autre côté.
+
+</Replie>
+
+On rallume l'interface :
+
+<Sur appareil="R2">
+
+```
+configure terminal
+interface GigabitEthernet0/2
+no shutdown
+end
+```
+
+</Sur>
 
 </Mode>
 

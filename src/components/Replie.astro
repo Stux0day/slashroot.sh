@@ -11,16 +11,20 @@
 //
 // Pour ce qui complète le texte sans que tout lecteur en ait besoin : le
 // tableau d'adressage d'une maquette, dont le schéma porte déjà les adresses,
-// mais qu'un lecteur d'écran, lui, ne peut pas lire sur un dessin.
+// mais qu'un lecteur d'écran, lui, ne peut pas lire sur un dessin ; les
+// indices et la solution d'un exercice.
 
 interface Props {
   titre: string;
+  /** Solution d'un exercice : le rappel des commandes (src/lib/commandes.ts)
+   *  n'en relève pas les blocs, il la dévoilerait. */
+  solution?: boolean;
 }
 
-const { titre } = Astro.props;
+const { titre, solution = false } = Astro.props;
 ---
 
-<details class="replie">
+<details class="replie" data-solution={solution ? '' : undefined}>
   <summary class="replie__titre">
     <span class="replie__fleche" aria-hidden="true">▸</span>
     {titre}
