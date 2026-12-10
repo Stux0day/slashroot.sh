@@ -12,24 +12,37 @@
 //   </Mode>
 //
 // Une pastille rappelle la variante. Le filtre (FiltreMode.astro) masque les
-// passages de l'autre variante du même axe ; sans JavaScript, tout reste
+// passages des autres variantes du même axe ; sans JavaScript, tout reste
 // affiché. Les lignes vides autour du contenu sont nécessaires pour que MDX
 // le lise comme du Markdown. Les passages ne s'imbriquent pas.
+//
+// Sur un axe sans cadre (les schémas d'un article réseau, variantes.ts), le
+// passage est une partie entière de l'article, avec son propre titre : ni
+// cadre ni pastille, le filtre seul.
 
-import { VARIANTES, type Variante } from '../lib/variantes';
+import { AXES, VARIANTES, type Variante } from '../lib/variantes';
 
 interface Props {
   pour: Variante;
 }
 
 const { pour } = Astro.props;
-const { libelle, seconde } = VARIANTES[pour];
+const { libelle, seconde, axe } = VARIANTES[pour];
+const encadre = AXES[axe].encadre;
 ---
 
-<div class:list={['mode', seconde && 'mode--seconde']} data-mode={pour}>
-  <span class="mode__pastille">{libelle}</span>
-  <slot />
-</div>
+{
+  encadre ? (
+    <div class:list={['mode', seconde && 'mode--seconde']} data-mode={pour}>
+      <span class="mode__pastille">{libelle}</span>
+      <slot />
+    </div>
+  ) : (
+    <div class="partie" data-mode={pour}>
+      <slot />
+    </div>
+  )
+}
 
 <style>
   .mode {

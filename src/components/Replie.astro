@@ -1,0 +1,78 @@
+---
+// src/components/Replie.astro
+//
+// Passage replié, ouvert d'un clic, dans un article MDX :
+//
+//   <Replie titre="Tableau d'adressage">
+//
+//   | Équipement | … |
+//
+//   </Replie>
+//
+// Pour ce qui complète le texte sans que tout lecteur en ait besoin : le
+// tableau d'adressage d'une maquette, dont le schéma porte déjà les adresses,
+// mais qu'un lecteur d'écran, lui, ne peut pas lire sur un dessin.
+
+interface Props {
+  titre: string;
+}
+
+const { titre } = Astro.props;
+---
+
+<details class="replie">
+  <summary class="replie__titre">
+    <span class="replie__fleche" aria-hidden="true">▸</span>
+    {titre}
+  </summary>
+  <div class="replie__corps">
+    <slot />
+  </div>
+</details>
+
+<style>
+  .replie {
+    margin: 1rem 0 1.5rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+  }
+
+  .replie__titre {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.8rem;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .replie__titre::-webkit-details-marker {
+    display: none;
+  }
+
+  .replie__titre:hover,
+  .replie__titre:focus-visible {
+    color: var(--text);
+  }
+
+  .replie__fleche {
+    display: inline-block;
+    color: var(--signal);
+    transition: rotate 0.15s ease;
+  }
+
+  .replie[open] .replie__fleche {
+    rotate: 90deg;
+  }
+
+  .replie__corps {
+    padding: 0 0.8rem 0.2rem;
+  }
+
+  .replie__corps > :global(:first-child) {
+    margin-top: 0.2rem;
+  }
+</style>

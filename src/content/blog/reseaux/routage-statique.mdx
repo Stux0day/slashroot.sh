@@ -5,71 +5,75 @@ pubDate: 'Aug 14 2026'
 updatedDate: 'Dec 10 2026'
 ---
 
+import FiltreMode from '../../../components/FiltreMode.astro';
+import Mode from '../../../components/Mode.astro';
+import Replie from '../../../components/Replie.astro';
+import Sur from '../../../components/reseau/Sur.astro';
 import Topologie from '../../../components/reseau/Topologie.astro';
 
 export const schema1 = {
   id: 'schema-1',
-  titre: 'Schéma 1 : PC1 derrière R1, PC2 derrière R2, les deux routeurs reliés par 10.0.12.0/30',
+  titre: 'Schéma 1 : R1 et R2 reliés par 10.0.12.0/30, PC1 sous R1 sur 192.168.1.0/24, PC2 sous R2 sur 192.168.2.0/24',
   legende: 'Schéma 1. Deux réseaux locaux, chacun derrière son routeur ; les routeurs sont reliés par un troisième réseau.',
   largeur: 760,
-  hauteur: 104,
+  hauteur: 316,
   noeuds: [
-    { id: 'pc1', type: 'pc', x: 60, y: 52, nom: 'PC1' },
-    { id: 'r1', type: 'routeur', x: 260, y: 52, nom: 'R1' },
-    { id: 'r2', type: 'routeur', x: 500, y: 52, nom: 'R2' },
-    { id: 'pc2', type: 'pc', x: 700, y: 52, nom: 'PC2' },
+    { id: 'r1', type: 'routeur', x: 250, y: 66, nom: 'R1', place: 'gauche' },
+    { id: 'r2', type: 'routeur', x: 510, y: 66, nom: 'R2', place: 'droite' },
+    { id: 'pc1', type: 'pc', x: 250, y: 232, nom: 'PC1', sous: '192.168.1.10\npasserelle 192.168.1.1' },
+    { id: 'pc2', type: 'pc', x: 510, y: 232, nom: 'PC2', sous: '192.168.2.10\npasserelle 192.168.2.1' },
   ],
   liens: [
-    { de: 'pc1', a: 'r1', reseau: '192.168.1.0/24', ifDe: '.10', ifA: 'Gi0/0 .1' },
-    { de: 'r1', a: 'r2', reseau: '10.0.12.0/30', ifDe: 'Gi0/1 .1', ifA: 'Gi0/1 .2' },
-    { de: 'r2', a: 'pc2', reseau: '192.168.2.0/24', ifDe: 'Gi0/0 .1', ifA: '.10' },
+    { de: 'r1', a: 'r2', reseau: '10.0.12.0/30', ifDe: 'Gi0/1\n10.0.12.1', ifA: 'Gi0/1\n10.0.12.2' },
+    { de: 'r1', a: 'pc1', reseau: '192.168.1.0/24', ifDe: 'Gi0/0\n192.168.1.1' },
+    { de: 'r2', a: 'pc2', reseau: '192.168.2.0/24', ifDe: 'Gi0/0\n192.168.2.1' },
   ],
 };
 
 export const schema2 = {
   id: 'schema-2',
-  titre: 'Schéma 2 : R1, R2 et R3 en ligne, chacun avec un PC sur son réseau local',
+  titre: 'Schéma 2 : R1, R2 et R3 en ligne, reliés par 10.0.12.0/30 et 10.0.23.0/30, chacun avec un PC sur son réseau local',
   legende: "Schéma 2. R3 et son réseau s'ajoutent au schéma 1, derrière R2, qui utilise ses trois ports.",
-  largeur: 800,
-  hauteur: 230,
+  largeur: 760,
+  hauteur: 316,
   noeuds: [
-    { id: 'pc1', type: 'pc', x: 50, y: 64, nom: 'PC1' },
-    { id: 'r1', type: 'routeur', x: 220, y: 64, nom: 'R1' },
-    { id: 'r2', type: 'routeur', x: 400, y: 64, nom: 'R2', place: 'dessus' },
-    { id: 'r3', type: 'routeur', x: 580, y: 64, nom: 'R3' },
-    { id: 'pc3', type: 'pc', x: 750, y: 64, nom: 'PC3' },
-    { id: 'pc2', type: 'pc', x: 400, y: 205, nom: 'PC2', place: 'droite' },
+    { id: 'r1', type: 'routeur', x: 125, y: 66, nom: 'R1', place: 'gauche' },
+    { id: 'r2', type: 'routeur', x: 380, y: 66, nom: 'R2', place: 'dessus' },
+    { id: 'r3', type: 'routeur', x: 635, y: 66, nom: 'R3', place: 'droite' },
+    { id: 'pc1', type: 'pc', x: 125, y: 232, nom: 'PC1', sous: '192.168.1.10\npasserelle 192.168.1.1' },
+    { id: 'pc2', type: 'pc', x: 380, y: 232, nom: 'PC2', sous: '192.168.2.10\npasserelle 192.168.2.1' },
+    { id: 'pc3', type: 'pc', x: 635, y: 232, nom: 'PC3', sous: '192.168.3.10\npasserelle 192.168.3.1' },
   ],
   liens: [
-    { de: 'pc1', a: 'r1', reseau: '192.168.1.0/24', ifDe: '.10', ifA: 'Gi0/0 .1' },
-    { de: 'r1', a: 'r2', reseau: '10.0.12.0/30', ifDe: 'Gi0/1 .1', ifA: 'Gi0/1 .2' },
-    { de: 'r2', a: 'r3', reseau: '10.0.23.0/30', ifDe: 'Gi0/2 .1', ifA: 'Gi0/1 .2' },
-    { de: 'r3', a: 'pc3', reseau: '192.168.3.0/24', ifDe: 'Gi0/0 .1', ifA: '.10' },
-    { de: 'r2', a: 'pc2', reseau: '192.168.2.0/24', ifDe: 'Gi0/0 .1', ifA: '.10' },
+    { de: 'r1', a: 'r2', reseau: '10.0.12.0/30', ifDe: 'Gi0/1\n10.0.12.1', ifA: 'Gi0/1\n10.0.12.2' },
+    { de: 'r2', a: 'r3', reseau: '10.0.23.0/30', ifDe: 'Gi0/2\n10.0.23.1', ifA: 'Gi0/1\n10.0.23.2' },
+    { de: 'r1', a: 'pc1', reseau: '192.168.1.0/24', ifDe: 'Gi0/0\n192.168.1.1' },
+    { de: 'r2', a: 'pc2', reseau: '192.168.2.0/24', ifDe: 'Gi0/0\n192.168.2.1' },
+    { de: 'r3', a: 'pc3', reseau: '192.168.3.0/24', ifDe: 'Gi0/0\n192.168.3.1' },
   ],
 };
 
 export const schema3 = {
   id: 'schema-3',
-  titre: 'Schéma 3 : SITE-A et SITE-B reliés à CENTRAL et entre eux, CENTRAL relié au FAI',
+  titre: 'Schéma 3 : SITE-A et SITE-B reliés à CENTRAL et entre eux, CENTRAL relié au FAI, un PC sous chaque site',
   legende: "Schéma 3. Deux sites, reliés au routeur central et entre eux ; le central mène au FAI, dont l'interface de bouclage joue Internet.",
-  largeur: 800,
-  hauteur: 372,
+  largeur: 760,
+  hauteur: 606,
   noeuds: [
-    { id: 'fai', type: 'routeur', x: 400, y: 40, nom: 'FAI', sous: 'Lo0 203.0.113.10 (Internet)', place: 'droite' },
-    { id: 'central', type: 'routeur', x: 400, y: 190, nom: 'CENTRAL', place: 'droite' },
-    { id: 'a', type: 'routeur', x: 220, y: 312, nom: 'SITE-A' },
-    { id: 'b', type: 'routeur', x: 580, y: 312, nom: 'SITE-B' },
-    { id: 'pca', type: 'pc', x: 60, y: 312, nom: 'PC-A' },
-    { id: 'pcb', type: 'pc', x: 740, y: 312, nom: 'PC-B' },
+    { id: 'fai', type: 'routeur', x: 380, y: 42, nom: 'FAI', sous: 'Lo0 203.0.113.10\n(Internet)', place: 'droite' },
+    { id: 'central', type: 'routeur', x: 380, y: 200, nom: 'CENTRAL' },
+    { id: 'a', type: 'routeur', x: 170, y: 350, nom: 'SITE-A', place: 'gauche' },
+    { id: 'b', type: 'routeur', x: 590, y: 350, nom: 'SITE-B', place: 'droite' },
+    { id: 'pca', type: 'pc', x: 170, y: 520, nom: 'PC-A', sous: '172.16.1.10\npasserelle 172.16.1.1' },
+    { id: 'pcb', type: 'pc', x: 590, y: 520, nom: 'PC-B', sous: '172.16.2.10\npasserelle 172.16.2.1' },
   ],
   liens: [
-    { de: 'fai', a: 'central', reseau: '198.51.100.0/30', ifDe: 'Gi0/0 .1', ifA: 'Gi0/0 .2' },
-    { de: 'central', a: 'a', reseau: '172.16.101.0/30', ifDe: 'Gi0/1 .1', ifA: 'Gi0/1 .2' },
-    { de: 'central', a: 'b', reseau: '172.16.102.0/30', ifDe: 'Gi0/2 .1', ifA: 'Gi0/1 .2' },
-    { de: 'a', a: 'b', reseau: '172.16.103.0/30', note: 'lien direct, et de secours', ifDe: 'Gi0/2 .1', ifA: 'Gi0/2 .2', cote: -1 },
-    { de: 'pca', a: 'a', reseau: '172.16.1.0/24', ifDe: '.10', ifA: 'Gi0/0 .1' },
-    { de: 'b', a: 'pcb', reseau: '172.16.2.0/24', ifDe: 'Gi0/0 .1', ifA: '.10' },
+    { de: 'fai', a: 'central', reseau: '198.51.100.0/30', ifDe: 'Gi0/0\n198.51.100.1', ifA: 'Gi0/0\n198.51.100.2' },
+    { de: 'central', a: 'a', reseau: { texte: '172.16.101.0/30', dx: 10, dy: -7 }, ifDe: 'Gi0/1\n172.16.101.1', ifA: { texte: 'Gi0/1\n172.16.101.2', dx: -8, dy: -2 } },
+    { de: 'central', a: 'b', reseau: { texte: '172.16.102.0/30', dx: -10, dy: -7 }, ifDe: 'Gi0/2\n172.16.102.1', ifA: { texte: 'Gi0/1\n172.16.102.2', dx: 8, dy: -2 } },
+    { de: 'a', a: 'b', reseau: '172.16.103.0/30', note: 'lien direct, et de secours', ifDe: 'Gi0/2\n172.16.103.1', ifA: 'Gi0/2\n172.16.103.2', cote: -1 },
+    { de: 'a', a: 'pca', reseau: '172.16.1.0/24', ifDe: 'Gi0/0\n172.16.1.1', cote: -1 },
+    { de: 'b', a: 'pcb', reseau: '172.16.2.0/24', ifDe: 'Gi0/0\n172.16.2.1' },
   ],
 };
 
@@ -77,7 +81,7 @@ Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il e
 
 Cet article explique donc d'abord comment un routeur choisit où envoyer un paquet, puis applique ce raisonnement à trois schémas, du plus simple au plus difficile : deux routeurs, trois routeurs en ligne, puis deux sites reliés à Internet avec un lien de secours. Pour chacun, la même question : que sait déjà chaque routeur, et que lui manque-t-il ? Les maquettes se montent dans Cisco Packet Tracer (voir [Télécharger Cisco Packet Tracer](/blog/reseaux/packet-tracer/)).
 
-> **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les tableaux d'adressage.
+> **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
 
 ## Comment un routeur choisit sa route
 
@@ -120,13 +124,21 @@ Entre deux routes vers le même réseau, avec le même masque, le routeur dépar
 
 Un PC raisonne comme un routeur réduit au minimum : il joint directement les adresses de son propre réseau, et confie tout le reste à sa **passerelle par défaut**, l'adresse du routeur sur ce réseau. Avec une passerelle fausse, le PC ne sort pas de son réseau, quelles que soient les routes des routeurs.
 
+## Les trois schémas
+
+Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
+
+<FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', tout: 'les trois' }} />
+
+<Mode pour="schema1">
+
 ## Schéma 1 : deux routeurs
 
 Deux réseaux locaux, chacun derrière son routeur. Les deux routeurs sont reliés par un troisième réseau, qui ne contient qu'eux.
 
 <Topologie {...schema1} />
 
-### L'adressage
+<Replie titre="Tableau d'adressage">
 
 | Équipement | Interface | Adresse IP     | Masque            | Passerelle    |
 | ---------- | --------- | -------------- | ----------------- | ------------- |
@@ -136,6 +148,8 @@ Deux réseaux locaux, chacun derrière son routeur. Les deux routeurs sont reli�
 | R2         | `Gi0/1`   | `10.0.12.2`    | `255.255.255.252` | —             |
 | R2         | `Gi0/0`   | `192.168.2.1`  | `255.255.255.0`   | —             |
 | PC2        | `Fa0`     | `192.168.2.10` | `255.255.255.0`   | `192.168.2.1` |
+
+</Replie>
 
 Le lien entre R1 et R2 est un réseau à part entière, mais il ne porte que deux adresses. Un masque `/30` (`255.255.255.252`) en fournit exactement deux : dans `10.0.12.0/30`, `10.0.12.0` désigne le réseau, `10.0.12.3` est l'adresse de diffusion, et il reste `10.0.12.1` et `10.0.12.2`. Le « 12 » rappelle que le lien relie R1 et R2.
 
@@ -165,7 +179,9 @@ L'invite indique le mode dans lequel on se trouve :
 
 Les maquettes de cet article s'en tiennent au nom des routeurs et à leurs adresses. Leur protection, mots de passe, compte d'administration et accès SSH, est détaillée dans [Configurer un routeur Cisco](/blog/reseaux/configuration-de-base-routeur/).
 
-Les interfaces d'un routeur Cisco sont éteintes par défaut : `no shutdown` les allume. `hostname` donne au routeur un nom, repris dans l'invite : on sait ainsi à tout moment sur lequel on travaille. Sur R1 :
+Les interfaces d'un routeur Cisco sont éteintes par défaut : `no shutdown` les allume. `hostname` donne au routeur un nom, repris dans l'invite : on sait ainsi à tout moment sur lequel on travaille. Chaque bloc porte le nom de l'appareil qui le reçoit, et son bouton le copie en entier, prêt à coller dans la ligne de commande.
+
+<Sur appareil="R1">
 
 ```
 enable
@@ -181,7 +197,9 @@ no shutdown
 end
 ```
 
-Sur R2 :
+</Sur>
+
+<Sur appareil="R2">
 
 ```
 enable
@@ -197,9 +215,13 @@ no shutdown
 end
 ```
 
+</Sur>
+
 ### Déclarer les routes
 
-Sur R1 :
+R1 apprend le réseau de R2, et R2 celui de R1 :
+
+<Sur appareil="R1">
 
 ```
 configure terminal
@@ -207,7 +229,9 @@ ip route 192.168.2.0 255.255.255.0 10.0.12.2
 end
 ```
 
-Sur R2 :
+</Sur>
+
+<Sur appareil="R2">
 
 ```
 configure terminal
@@ -215,13 +239,19 @@ ip route 192.168.1.0 255.255.255.0 10.0.12.1
 end
 ```
 
+</Sur>
+
 ### Lire la table de routage
 
-`show ip route` affiche la table de routage. Sur R1 :
+`show ip route` affiche la table de routage :
+
+<Sur appareil="R1">
 
 ```
 show ip route
 ```
+
+</Sur>
 
 Après la légende des codes, on lit :
 
@@ -247,9 +277,13 @@ S     192.168.2.0/24 [1/0] via 10.0.12.2
 
 Depuis PC1, dans *Desktop* → *Command Prompt* :
 
+<Sur appareil="PC1">
+
 ```
 ping 192.168.2.10
 ```
+
+</Sur>
 
 La première réponse peut manquer (« Request timed out. »), le temps que chaque équipement découvre l'adresse MAC de son voisin ; les suivantes arrivent :
 
@@ -261,7 +295,9 @@ Le TTL raconte le trajet de la réponse : PC2 l'a envoyée avec un TTL de 128, e
 
 ### Retirer une route pour comprendre
 
-Pour voir l'aller-retour à l'œuvre, on retire la route de R2. Sur R2 :
+Pour voir l'aller-retour à l'œuvre, on retire la route de R2 :
+
+<Sur appareil="R2">
 
 ```
 configure terminal
@@ -269,11 +305,15 @@ no ip route 192.168.1.0 255.255.255.0 10.0.12.1
 end
 ```
 
+</Sur>
+
 Le ping de PC1 vers PC2 échoue (« Request timed out. »), et pourtant la requête arrive : PC2 répond, mais R2 ne sait pas où envoyer une réponse destinée à `192.168.1.0/24`, et la jette. Le mode *Simulation* de Packet Tracer (onglet en bas à droite) le montre : on y suit la requête jusqu'à PC2, puis la réponse jusqu'à R2, où elle s'arrête.
 
 Quand c'est la route de R1 qui manque, le paquet s'arrête dès le premier routeur, et R1 prévient l'expéditeur : PC1 affiche « Reply from 192.168.1.1: Destination host unreachable. ». L'adresse qui répond est celle du routeur qui n'a pas de route.
 
 On remet la route de R2 :
+
+<Sur appareil="R2">
 
 ```
 configure terminal
@@ -281,15 +321,21 @@ ip route 192.168.1.0 255.255.255.0 10.0.12.1
 end
 ```
 
+</Sur>
+
+<FiltreMode aller="schema2" libelleAller="Passer au schéma 2 : trois routeurs" />
+
+</Mode>
+
+<Mode pour="schema2">
+
 ## Schéma 2 : trois routeurs en ligne
 
 On ajoute R3, relié au troisième port de R2, avec son propre réseau local et PC3. Le schéma 1 reste en place.
 
 <Topologie {...schema2} />
 
-### L'adressage
-
-S'ajoutent au schéma 1 :
+<Replie titre="Tableau d'adressage : ce qui s'ajoute au schéma 1">
 
 | Équipement | Interface | Adresse IP     | Masque            | Passerelle    |
 | ---------- | --------- | -------------- | ----------------- | ------------- |
@@ -297,6 +343,8 @@ S'ajoutent au schéma 1 :
 | R3         | `Gi0/1`   | `10.0.23.2`    | `255.255.255.252` | —             |
 | R3         | `Gi0/0`   | `192.168.3.1`  | `255.255.255.0`   | —             |
 | PC3        | `Fa0`     | `192.168.3.10` | `255.255.255.0`   | `192.168.3.1` |
+
+</Replie>
 
 Brancher R3 ne suffit pas : R1 n'a aucune route vers `192.168.3.0/24`. Un ping de PC1 vers PC3 reçoit « Destination host unreachable », de la part de `192.168.1.1` : R1.
 
@@ -319,12 +367,16 @@ Quand tous les réseaux inconnus sont dans la même direction, une seule route s
 
 Sur R1, elle remplace la route vers `192.168.2.0/24`, devenue inutile :
 
+<Sur appareil="R1">
+
 ```
 configure terminal
 no ip route 192.168.2.0 255.255.255.0 10.0.12.2
 ip route 0.0.0.0 0.0.0.0 10.0.12.2
 end
 ```
+
+</Sur>
 
 `show ip route` la marque `S*`, et fait de son prochain saut la passerelle de dernier recours :
 
@@ -334,7 +386,9 @@ Gateway of last resort is 10.0.12.2 to network 0.0.0.0
 S*    0.0.0.0/0 [1/0] via 10.0.12.2
 ```
 
-R3 se configure de la même façon : ses interfaces, puis une route par défaut vers R2. Sur R3 :
+R3 se configure de la même façon : ses interfaces, puis une route par défaut vers R2.
+
+<Sur appareil="R3">
 
 ```
 enable
@@ -352,13 +406,17 @@ ip route 0.0.0.0 0.0.0.0 10.0.23.1
 end
 ```
 
+</Sur>
+
 Dix réseaux de plus derrière R2 ne demanderaient rien de plus à R1 ni à R3.
 
 ### Des routes précises pour le routeur du milieu
 
 Une route par défaut ne désigne qu'une direction ; R2 en a deux. Avec une route par défaut vers R3, par exemple, la réponse de PC3 à PC1 arriverait sur R2, qui la renverrait à R3, qui la lui retournerait par sa propre route par défaut, et ainsi de suite : le paquet ferait des allers-retours entre R2 et R3 jusqu'à épuisement de son TTL. C'est une **boucle de routage**.
 
-R2 garde donc une route précise de chaque côté : celle vers `192.168.1.0/24`, déjà en place, et une nouvelle vers `192.168.3.0/24`. Sur R2, avec l'interface du nouveau lien :
+R2 garde donc une route précise de chaque côté : celle vers `192.168.1.0/24`, déjà en place, et une nouvelle vers `192.168.3.0/24`, avec l'interface du nouveau lien :
+
+<Sur appareil="R2">
 
 ```
 configure terminal
@@ -370,17 +428,29 @@ ip route 192.168.3.0 255.255.255.0 10.0.23.2
 end
 ```
 
+</Sur>
+
 ### Suivre le paquet avec tracert
 
-Les trois PC se joignent maintenant deux à deux. Depuis PC1, `tracert` montre le chemin vers PC3 :
+Les trois PC se joignent maintenant deux à deux. `tracert` montre le chemin de PC1 à PC3 :
+
+<Sur appareil="PC1">
 
 ```
 tracert 192.168.3.10
 ```
 
+</Sur>
+
 Il affiche quatre étapes : `192.168.1.1` (R1), `10.0.12.2` (R2), `10.0.23.2` (R3), puis `192.168.3.10`, PC3 lui-même. Chaque routeur répond depuis son interface tournée vers PC1.
 
 `tracert` envoie des paquets au TTL croissant : 1, puis 2, puis 3… Le routeur qui reçoit un paquet arrivé au bout de son TTL le jette et prévient l'expéditeur : le chemin se dessine ainsi, un routeur à la fois. Quand une route manque à l'aller, la liste s'arrête sur le routeur qui ne l'a pas. Quand elle manque au retour, des étoiles (`*`) remplacent les étapes à partir du routeur fautif : ses réponses, comme celles des routeurs situés au-delà, ne reviennent pas.
+
+<FiltreMode aller="schema3" libelleAller="Passer au schéma 3 : secours et Internet" />
+
+</Mode>
+
+<Mode pour="schema3">
 
 ## Schéma 3 : deux sites, un lien de secours et Internet
 
@@ -388,9 +458,7 @@ Une entreprise a deux sites, A et B, chacun avec son réseau local. Les deux sit
 
 <Topologie {...schema3} />
 
-### L'adressage
-
-Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les réseaux locaux en `/24`, les liens entre routeurs en `/30`. Le lien entre le routeur central et le FAI porte des adresses publiques. Internet est simulé par une interface de bouclage du FAI, `Loopback0`, d'adresse `203.0.113.10` : une adresse que le routeur porte sans câble, et qui répond au ping comme le ferait un serveur. Les plages `198.51.100.0/24` et `203.0.113.0/24` sont réservées à la documentation.
+<Replie titre="Tableau d'adressage">
 
 | Équipement | Interface   | Adresse IP     | Masque            | Passerelle   |
 | ---------- | ----------- | -------------- | ----------------- | ------------ |
@@ -408,9 +476,15 @@ Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les rése
 | PC-A       | `Fa0`       | `172.16.1.10`  | `255.255.255.0`   | `172.16.1.1` |
 | PC-B       | `Fa0`       | `172.16.2.10`  | `255.255.255.0`   | `172.16.2.1` |
 
+</Replie>
+
+Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les réseaux locaux en `/24`, les liens entre routeurs en `/30`. Le lien entre le routeur central et le FAI porte des adresses publiques. Internet est simulé par une interface de bouclage du FAI, `Loopback0`, d'adresse `203.0.113.10` : une adresse que le routeur porte sans câble, et qui répond au ping comme le ferait un serveur. Les plages `198.51.100.0/24` et `203.0.113.0/24` sont réservées à la documentation.
+
 ### Configurer les interfaces
 
-Comme aux schémas précédents, d'après le tableau. L'interface de bouclage du FAI est toujours active : elle n'a pas besoin de `no shutdown`. Sur FAI :
+Comme aux schémas précédents : le schéma donne les ports et les adresses. L'interface de bouclage du FAI est toujours active, elle n'a pas besoin de `no shutdown`.
+
+<Sur appareil="FAI">
 
 ```
 enable
@@ -425,7 +499,9 @@ ip address 203.0.113.10 255.255.255.255
 end
 ```
 
-Sur CENTRAL :
+</Sur>
+
+<Sur appareil="CENTRAL">
 
 ```
 enable
@@ -445,7 +521,9 @@ no shutdown
 end
 ```
 
-Sur SITE-A :
+</Sur>
+
+<Sur appareil="SITE-A">
 
 ```
 enable
@@ -465,7 +543,9 @@ no shutdown
 end
 ```
 
-Sur SITE-B :
+</Sur>
+
+<Sur appareil="SITE-B">
 
 ```
 enable
@@ -485,6 +565,8 @@ no shutdown
 end
 ```
 
+</Sur>
+
 ### Ce qui manque à chaque routeur
 
 | Routeur | Doit joindre                     | Par                        |
@@ -500,7 +582,9 @@ end
 
 ### Les sites : une route par défaut et un raccourci
 
-Chaque site envoie tout au routeur central, par une route par défaut, sauf ce qui va vers l'autre site, qu'il joint directement. Sur SITE-A :
+Chaque site envoie tout au routeur central, par une route par défaut, sauf ce qui va vers l'autre site, qu'il joint directement :
+
+<Sur appareil="SITE-A">
 
 ```
 configure terminal
@@ -509,7 +593,9 @@ ip route 172.16.2.0 255.255.255.0 172.16.103.2
 end
 ```
 
-Sur SITE-B :
+</Sur>
+
+<Sur appareil="SITE-B">
 
 ```
 configure terminal
@@ -518,11 +604,15 @@ ip route 172.16.1.0 255.255.255.0 172.16.103.1
 end
 ```
 
+</Sur>
+
 Sur SITE-A, deux routes couvrent `172.16.2.10` : la route par défaut et celle du site B. La plus précise l'emporte, et le trafic entre les deux sites prend le lien direct.
 
 ### Le routeur central
 
-Comme R2 au schéma 2, il a des réseaux de plusieurs côtés : une route précise vers chaque site, et une route par défaut vers le FAI pour tout le reste, c'est-à-dire Internet. Sur CENTRAL :
+Comme R2 au schéma 2, il a des réseaux de plusieurs côtés : une route précise vers chaque site, et une route par défaut vers le FAI pour tout le reste, c'est-à-dire Internet.
+
+<Sur appareil="CENTRAL">
 
 ```
 configure terminal
@@ -532,9 +622,13 @@ ip route 0.0.0.0 0.0.0.0 198.51.100.1
 end
 ```
 
+</Sur>
+
 ### Le FAI : une route résumée
 
-Le FAI doit renvoyer les réponses vers tous les réseaux de l'entreprise. Ils sont tous dans `172.16.0.0/16`, et tous derrière le même prochain saut, CENTRAL : une seule route les couvre, une **route résumée**. Sur FAI :
+Le FAI doit renvoyer les réponses vers tous les réseaux de l'entreprise. Ils sont tous dans `172.16.0.0/16`, et tous derrière le même prochain saut, CENTRAL : une seule route les couvre, une **route résumée**.
+
+<Sur appareil="FAI">
 
 ```
 configure terminal
@@ -542,34 +636,48 @@ ip route 172.16.0.0 255.255.0.0 198.51.100.2
 end
 ```
 
+</Sur>
+
 Un résumé ne fonctionne que si tous les réseaux qu'il couvre sont dans la même direction. Un plan d'adressage pensé à l'avance, comme celui-ci, permet de les regrouper.
 
 Dans la réalité, un FAI n'achemine pas d'adresses privées comme `172.16.0.0/16` : le routeur de l'entreprise les traduit en son adresse publique (NAT). La maquette s'en passe pour s'en tenir au routage.
 
-PC-A et PC-B se joignent, et joignent Internet. Depuis PC-A :
+PC-A et PC-B se joignent, et joignent Internet :
+
+<Sur appareil="PC-A">
 
 ```
 ping 172.16.2.10
 ping 203.0.113.10
 ```
 
+</Sur>
+
 ### Le piège de la boucle
 
-Que devient un paquet pour une adresse de l'entreprise qui n'existe pas, `172.16.50.10` par exemple ? CENTRAL n'a pas de route précise pour lui : il l'envoie par sa route par défaut, au FAI. Le FAI le lui renvoie, par la route résumée, qui couvre toute la plage `172.16.0.0/16`. Le paquet fait des allers-retours entre les deux routeurs jusqu'à épuisement de son TTL, en occupant le lien à chaque passage. Depuis PC-A :
+Que devient un paquet pour une adresse de l'entreprise qui n'existe pas, `172.16.50.10` par exemple ? CENTRAL n'a pas de route précise pour lui : il l'envoie par sa route par défaut, au FAI. Le FAI le lui renvoie, par la route résumée, qui couvre toute la plage `172.16.0.0/16`. Le paquet fait des allers-retours entre les deux routeurs jusqu'à épuisement de son TTL, en occupant le lien à chaque passage.
+
+<Sur appareil="PC-A">
 
 ```
 tracert 172.16.50.10
 ```
 
+</Sur>
+
 Après `172.16.1.1` (SITE-A), `tracert` affiche en alternance `172.16.101.1` (CENTRAL) et `198.51.100.1` (FAI), jusqu'à sa limite de 30 sauts.
 
-La parade : une route vers `Null0`, une interface virtuelle qui jette tout ce qu'on lui envoie. Sur CENTRAL :
+La parade : une route vers `Null0`, une interface virtuelle qui jette tout ce qu'on lui envoie.
+
+<Sur appareil="CENTRAL">
 
 ```
 configure terminal
 ip route 172.16.0.0 255.255.0.0 Null0
 end
 ```
+
+</Sur>
 
 CENTRAL a maintenant trois routes qui se chevauchent, et la plus précise décide :
 
@@ -585,7 +693,9 @@ Le même `tracert` s'arrête désormais sur CENTRAL, sans boucle.
 
 Si le lien entre CENTRAL et SITE-A tombe, le site A perd Internet, alors qu'un autre chemin existe : par SITE-B. Pour s'en servir, on ajoute des routes de secours, avec une distance administrative plus élevée que celle des routes normales, qui est de 1. Tant que la route normale existe, elle l'emporte, et la route de secours reste hors de la table : on dit qu'elle **flotte**. Si la route normale disparaît, la route de secours prend sa place.
 
-Sur SITE-A, une seconde route par défaut, par SITE-B, à la distance de 200 :
+Sur chaque site, une seconde route par défaut, par l'autre site, à la distance de 200 :
+
+<Sur appareil="SITE-A">
 
 ```
 configure terminal
@@ -593,7 +703,9 @@ ip route 0.0.0.0 0.0.0.0 172.16.103.2 200
 end
 ```
 
-Sur SITE-B, la même, par SITE-A :
+</Sur>
+
+<Sur appareil="SITE-B">
 
 ```
 configure terminal
@@ -601,7 +713,11 @@ ip route 0.0.0.0 0.0.0.0 172.16.103.1 200
 end
 ```
 
+</Sur>
+
 Sur CENTRAL, une route de secours vers chaque site, par l'autre :
+
+<Sur appareil="CENTRAL">
 
 ```
 configure terminal
@@ -610,13 +726,17 @@ ip route 172.16.2.0 255.255.255.0 172.16.101.2 200
 end
 ```
 
+</Sur>
+
 Sans ces deux dernières routes, les réponses venues d'Internet n'auraient plus de chemin vers le site coupé : un secours, comme toute route, doit exister dans les deux sens.
 
 Entre routes statiques, n'importe quelle distance supérieure à 1 ferait l'affaire. 200 laisse en plus passer devant ces routes de secours celles qu'apprendrait plus tard un protocole de routage, comme OSPF (distance 110).
 
 ### Tester une panne
 
-On coupe le lien entre CENTRAL et SITE-A en éteignant l'interface de CENTRAL. Sur CENTRAL :
+On coupe le lien entre CENTRAL et SITE-A en éteignant l'interface de CENTRAL :
+
+<Sur appareil="CENTRAL">
 
 ```
 configure terminal
@@ -624,6 +744,8 @@ interface GigabitEthernet0/1
 shutdown
 end
 ```
+
+</Sur>
 
 En face, l'interface de SITE-A tombe aussi. Les deux routeurs perdent le réseau `172.16.101.0/30`, et avec lui les routes qui passaient par ce lien : leur prochain saut n'est plus joignable. Les routes flottantes prennent leur place, avec leur distance de 200. Sur CENTRAL, `show ip route` montre :
 
@@ -643,12 +765,16 @@ Depuis PC-A, `tracert 203.0.113.10` passe maintenant par le site B : `172.16.1.1
 
 On rallume l'interface : les routes normales reviennent, et les routes de secours se remettent à flotter.
 
+<Sur appareil="CENTRAL">
+
 ```
 configure terminal
 interface GigabitEthernet0/1
 no shutdown
 end
 ```
+
+</Sur>
 
 ### Les limites du routage statique
 
@@ -660,13 +786,19 @@ Ce schéma montre aussi ce que le routage statique ne sait pas faire :
 
 Au-delà de quelques routeurs, un protocole de routage dynamique, comme OSPF, prend le relais : les routeurs s'annoncent leurs réseaux, et recalculent eux-mêmes leurs chemins quand un lien tombe.
 
+</Mode>
+
 ## Enregistrer la configuration
 
 La configuration ne vit pour l'instant qu'en mémoire (`running-config`) : elle serait perdue au redémarrage du routeur. Sur chaque routeur, en mode privilégié, on l'enregistre comme configuration de démarrage (`startup-config`) :
 
+<Sur appareil="chaque routeur">
+
 ```
 copy running-config startup-config
 ```
+
+</Sur>
 
 IOS demande le nom du fichier de destination (« Destination filename [startup-config]? ») : Entrée valide la valeur proposée.
 
@@ -682,9 +814,13 @@ Quand un ping échoue, on remonte le chemin, routeur par routeur, à l'aller pui
 
 En mode privilégié, l'état des interfaces, puis les routes statiques configurées :
 
+<Sur appareil="chaque routeur">
+
 ```
 show ip interface brief
 show running-config | include ip route
 ```
+
+</Sur>
 
 Le routage statique tient en une règle : chaque routeur du chemin, à l'aller comme au retour, doit savoir à quel voisin remettre le paquet ; route par défaut, route résumée, route vers Null0 et route flottante ne servent qu'à l'écrire en moins de lignes, et à la faire tenir quand un lien tombe.

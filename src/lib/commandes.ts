@@ -18,6 +18,12 @@
 //     configuration (« %wheel ALL=… », « ServerTokens Prod ») sont écartés ;
 //   - une ligne finie par « \ » se poursuit sur la suivante.
 // Les doublons sont retirés, l'ordre d'apparition conservé.
+//
+// Dans un article réseau, les blocs sont rangés par appareil
+// (<Sur appareil="R1">, src/components/reseau/Sur.astro) : leurs commandes
+// gardent cet appareil et ne sont pas dédoublonnées. D'un routeur à l'autre,
+// « configure terminal » revient sans être la même commande, et la suite
+// d'un appareil doit rester complète pour être collée d'un coup.
 
 import { estVariante, type Variante } from './variantes';
 
@@ -25,9 +31,17 @@ export interface Commande {
   texte: string;
   /** 'shell' ou 'sql' : la pastille affichée à côté. */
   langage: 'shell' | 'sql';
-  /** Variante (BIOS, UEFI, OpenRC, systemd), si la commande ne figure que
-   *  dans un passage <Mode pour="…"> d'un article MDX. Absent : commune. */
+  /** Variante (BIOS, UEFI, OpenRC, systemd, schéma), si la commande ne
+   *  figure que dans un passage <Mode pour="…"> d'un article MDX. Absent :
+   *  commune. */
   mode?: Variante;
+  /** Appareil qui reçoit la commande, si elle figure dans un bloc
+   *  <Sur appareil="…">. */
+  appareil?: string;
+  /** Rang, dans l'article, du bloc de code où figure la commande (la
+   *  première fois) : 0 pour le premier bloc, tous langages confondus. Le
+   *  rappel y ramène. */
+  bloc?: number;
 }
 
 const IGNORES = new Set(['markdown', 'md', 'html', 'xml', 'apache', 'nginx', 'yaml', 'yml', 'json', 'toml', 'ini', 'conf', 'text', 'txt', 'diff', 'css', 'js', 'ts', 'javascript', 'typescript', 'astro', 'mdx']);
@@ -86,16 +100,22 @@ export function releverCommandes(markdown: string): Commande[] {
   // tout passage <Mode>).
   const modes = new Map<string, Set<string>>();
   let modeCourant: Variante | undefined;
+  let appareilCourant: string | undefined;
+  let rangBloc = -1;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
     if (!t) return;
+    if (appareilCourant) {
+      trouvees.push({ texte: t, langage, mode: modeCourant, appareil: appareilCourant, bloc: rangBloc });
+      return;
+    }
     const vus = modes.get(t);
     if (vus) {
       vus.add(modeCourant ?? 'commun');
       return;
     }
     modes.set(t, new Set([modeCourant ?? 'commun']));
-    trouvees.push({ texte: t, langage });
+    trouvees.push({ texte: t, langage, bloc: rangBloc });
   };
 
   let i = 0;
@@ -103,11 +123,15 @@ export function releverCommandes(markdown: string): Commande[] {
     const ouverture = lignes[i].match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
     if (!ouverture) {
       const balise = lignes[i].match(/^\s*<Mode\s+pour="(\w+)"\s*>/);
+      const sur = lignes[i].match(/^\s*<Sur\s+appareil="([^"]+)"\s*>/);
       if (balise && estVariante(balise[1])) modeCourant = balise[1];
       else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
+      else if (sur) appareilCourant = sur[1];
+      else if (/^\s*<\/Sur>/.test(lignes[i])) appareilCourant = undefined;
       i++;
       continue;
     }
+    rangBloc++;
     const cloture = ouverture[1];
     const langage = ouverture[2].toLowerCase();
     const contenu: string[] = [];
@@ -142,6 +166,14 @@ export function releverCommandes(markdown: string): Commande[] {
     // Shell (ou sans langage) : lignes de continuation « \ » recollées.
     for (let j = 0; j < contenu.length; j++) {
       let ligne = sansInvite(contenu[j]);
+      if (appareilCourant) {
+        // Bloc d'un appareil : chaque ligne est une commande à taper, même
+        // celles qu'ailleurs on prendrait pour une ligne de fichier de
+        // configuration (« hostname R1 »). Seuls les commentaires IOS (« ! »)
+        // sont écartés.
+        if (ligne.trim() && !/^\s*!/.test(ligne)) ajouter(ligne.replace(/\s+/g, ' '), 'shell');
+        continue;
+      }
       if (estSql(ligne)) {
         ajouter(ligne.replace(/\s+/g, ' '), 'sql');
         continue;
@@ -159,8 +191,10 @@ export function releverCommandes(markdown: string): Commande[] {
     }
   }
   // Une commande propre à un seul mode en porte la marque ; présente dans
-  // les deux, ou hors de tout passage, elle reste commune.
+  // les deux, ou hors de tout passage, elle reste commune. Celles d'un
+  // appareil ont déjà la leur, occurrence par occurrence.
   for (const c of trouvees) {
+    if (c.appareil) continue;
     const vus = modes.get(c.texte)!;
     if (vus.size === 1 && !vus.has('commun')) c.mode = [...vus][0] as Variante;
   }

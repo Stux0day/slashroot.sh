@@ -1,62 +1,110 @@
 ---
 // src/components/FiltreMode.astro
 //
-// Sélecteur de variante, pour les articles qui en traitent deux sur un même
-// axe (src/lib/variantes.ts) : BIOS / UEFI / BIOS + UEFI, ou OpenRC / systemd /
-// OpenRC + systemd. Il peut figurer plusieurs fois dans une page (dans
-// l'article et dans le rail des commandes) : ceux d'un même axe restent
-// synchronisés.
+// Sélecteur de variante, pour les articles qui en traitent plusieurs sur un
+// même axe (src/lib/variantes.ts) : BIOS / UEFI / BIOS + UEFI, OpenRC /
+// systemd, ou les schémas d'un article réseau. Il peut figurer plusieurs fois
+// dans une page (dans l'article et dans le rail des commandes) : ceux d'un
+// même axe restent synchronisés.
 //
 // Le choix est posé sur <html> (data-filtre-mode="bios|uefi|tout",
-// data-filtre-init="openrc|systemd|tout") et gardé dans le navigateur
-// (localStorage) d'un article à l'autre. Les règles globales ci-dessous
-// masquent alors tout élément marqué data-mode de l'autre variante :
-// passages <Mode>, commandes du rappel, entrées du sommaire.
+// data-filtre-schema="schema1|…|tout"…) et gardé dans le navigateur
+// (localStorage), d'un article à l'autre, ou article par article pour les
+// axes qui le demandent. Les règles générées par reglesDeMasquage() masquent
+// alors tout élément marqué data-mode d'une autre variante : passages <Mode>,
+// commandes du rappel, entrées du sommaire. Sans JavaScript, tout reste
+// affiché.
+//
+// Avec `aller`, le composant n'est qu'un bouton, « Passer au schéma 2 » par
+// exemple : il choisit cette variante et ramène au début de son passage.
 
-import { AXES, VARIANTES, type Axe } from '../lib/variantes';
+import { AXES, VARIANTES, reglesDeMasquage, type Axe, type Variante } from '../lib/variantes';
 
 interface Props {
   /** Axe filtré ; par défaut, le mode de démarrage. */
   axe?: Axe;
   /** Variante compacte, pour le rail. */
   compact?: boolean;
+  /** Libellés propres à l'article, à la place de ceux de variantes.ts. */
+  libelles?: Partial<Record<Variante | 'tout', string>>;
+  /** Un seul bouton, qui mène à cette variante. */
+  aller?: Variante;
+  /** Texte de ce bouton. */
+  libelleAller?: string;
 }
 
-const { axe = 'demarrage', compact = false } = Astro.props;
+const { axe: axeDemande = 'demarrage', compact = false, libelles = {}, aller, libelleAller } = Astro.props;
+const axe: Axe = aller ? VARIANTES[aller].axe : axeDemande;
 const config = AXES[axe];
+const variantes = config.variantes as readonly Variante[];
 
+// Le rail est étroit : libellés courts (« 1 », « 2 »…), précédés du nom de
+// l'axe quand ils ne se suffisent pas.
+const courts = compact && variantes.some((v) => VARIANTES[v].court !== VARIANTES[v].libelle);
 const choix = [
-  ...config.variantes.map((v) => ({ valeur: v, libelle: VARIANTES[v].libelle, seconde: VARIANTES[v].seconde })),
-  { valeur: 'tout', libelle: config.tout, seconde: false },
+  ...variantes.map((v) => ({
+    valeur: v as string,
+    libelle: libelles[v] ?? (compact ? VARIANTES[v].court : VARIANTES[v].libelle),
+    seconde: variantes.length === 2 && VARIANTES[v].seconde,
+  })),
+  { valeur: 'tout', libelle: libelles.tout ?? (compact ? config.toutCourt : config.tout), seconde: false },
 ];
+
+const reglage = {
+  cle: config.cle,
+  attribut: config.attribut,
+  defaut: config.defaut,
+  parArticle: config.parArticle,
+  valides: [...variantes, 'tout'],
+};
 ---
 
-<div
-  class:list={['filtre-mode', compact && 'filtre-mode--compact']}
-  role="group"
-  aria-label={config.nom}
-  data-axe={axe}
-  data-cle={config.cle}
-  data-attribut={config.attribut}
-  data-variantes={config.variantes.join(' ')}
->
-  {!compact && <span class="filtre-mode__libelle">{config.nom}</span>}
-  <div class="filtre-mode__boutons">
-    {
-      choix.map((c) => (
-        <button
-          type="button"
-          class="filtre-mode__bouton"
-          data-filtre={c.valeur}
-          data-seconde={c.seconde ? '' : undefined}
-          aria-pressed={c.valeur === 'tout' ? 'true' : 'false'}
-        >
-          {c.libelle}
-        </button>
-      ))
-    }
-  </div>
-</div>
+{/* Avant que la suite de la page ne s'affiche : le choix mémorisé est posé
+    tout de suite, sans quoi les passages à masquer apparaîtraient un instant. */}
+<script is:inline define:vars={{ reglage }}>
+  (() => {
+    let valeur = reglage.defaut;
+    try {
+      valeur = localStorage.getItem(reglage.parArticle ? reglage.cle + ':' + location.pathname : reglage.cle) ?? valeur;
+    } catch {}
+    if (!reglage.valides.includes(valeur)) valeur = reglage.defaut;
+    document.documentElement.dataset[reglage.attribut] = valeur;
+  })();
+</script>
+<Fragment set:html={`<style>${reglesDeMasquage()}</style>`} />
+
+{
+  aller ? (
+    <div class="filtre-mode filtre-mode--aller" data-axe={axe} data-reglage={JSON.stringify(reglage)}>
+      <button type="button" class="filtre-mode__bouton filtre-mode__suivant" data-filtre={aller} data-defiler="">
+        {libelleAller ?? `Passer au ${VARIANTES[aller].libelle.toLowerCase()}`} →
+      </button>
+    </div>
+  ) : (
+    <div
+      class:list={['filtre-mode', compact && 'filtre-mode--compact']}
+      role="group"
+      aria-label={config.nom}
+      data-axe={axe}
+      data-reglage={JSON.stringify(reglage)}
+    >
+      {(!compact || courts) && <span class="filtre-mode__libelle">{courts ? config.nom.toLowerCase() : config.nom}</span>}
+      <div class="filtre-mode__boutons">
+        {choix.map((c) => (
+          <button
+            type="button"
+            class="filtre-mode__bouton"
+            data-filtre={c.valeur}
+            data-seconde={c.seconde ? '' : undefined}
+            aria-pressed={c.valeur === config.defaut ? 'true' : 'false'}
+          >
+            {c.libelle}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 <style>
   .filtre-mode {
@@ -68,6 +116,8 @@ const choix = [
   }
 
   .filtre-mode--compact {
+    flex-wrap: nowrap;
+    gap: 0.6rem;
     margin: 0 0 0.75rem;
   }
 
@@ -77,17 +127,27 @@ const choix = [
     font-size: 0.74rem;
   }
 
+  .filtre-mode--compact .filtre-mode__libelle {
+    flex: none;
+    font-size: 0.68rem;
+  }
+
+  /* Arrondi borné plutôt que 999px : sur une ligne, le sélecteur reste une
+     pilule ; replié sur deux lignes (téléphone), il devient un rectangle
+     arrondi au lieu d'une capsule déformée. */
   .filtre-mode__boutons {
     display: inline-flex;
+    flex-wrap: wrap;
     padding: 3px;
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: 1.1rem;
     background: var(--panel);
   }
 
   .filtre-mode--compact .filtre-mode__boutons {
     display: flex;
-    width: 100%;
+    flex: 1;
+    flex-wrap: nowrap;
   }
 
   .filtre-mode__bouton {
@@ -128,18 +188,34 @@ const choix = [
     outline: 2px solid var(--signal);
     outline-offset: 1px;
   }
-</style>
 
-<style is:global>
-  html[data-filtre-mode='bios'] [data-mode='uefi'],
-  html[data-filtre-mode='uefi'] [data-mode='bios'],
-  html[data-filtre-init='openrc'] [data-mode='systemd'],
-  html[data-filtre-init='systemd'] [data-mode='openrc'] {
-    display: none !important;
+  /* Le bouton seul, en fin de passage : un lien vers la suite. */
+  .filtre-mode--aller {
+    margin: 2.5rem 0 1rem;
+  }
+
+  .filtre-mode__suivant {
+    flex: none;
+    padding: 0.45rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--signal) 55%, var(--rule));
+    color: var(--signal);
+  }
+
+  .filtre-mode__suivant:hover {
+    background: color-mix(in srgb, var(--signal) 12%, transparent);
+    color: var(--signal);
   }
 </style>
 
 <script>
+  interface Reglage {
+    cle: string;
+    attribut: string;
+    defaut: string;
+    parArticle: boolean;
+    valides: string[];
+  }
+
   // Les entrées du sommaire héritent de la variante de leur titre.
   document.querySelectorAll<HTMLAnchorElement>('.sommaire a[href^="#"]').forEach((lien) => {
     const titre = document.getElementById(decodeURIComponent(lien.hash.slice(1)));
@@ -150,24 +226,47 @@ const choix = [
   // Un axe à la fois : tous les sélecteurs d'un même axe partagent le choix.
   const groupes = [...document.querySelectorAll<HTMLElement>('.filtre-mode[data-axe]')];
   const axes = new Set(groupes.map((g) => g.dataset.axe!));
+  const reduit = matchMedia('(prefers-reduced-motion: reduce)');
 
   axes.forEach((axe) => {
     const siens = groupes.filter((g) => g.dataset.axe === axe);
-    const { cle = '', attribut = '', variantes = '' } = siens[0].dataset;
-    const valides = [...variantes.split(' '), 'tout'];
+    const reglage: Reglage = JSON.parse(siens[0].dataset.reglage ?? '{}');
+    const cle = reglage.parArticle ? `${reglage.cle}:${location.pathname}` : reglage.cle;
     const boutons = siens.flatMap((g) => [...g.querySelectorAll<HTMLButtonElement>('.filtre-mode__bouton')]);
 
     const appliquer = (valeur: string) => {
-      if (!valides.includes(valeur)) valeur = 'tout';
-      document.documentElement.dataset[attribut] = valeur;
-      boutons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filtre === valeur)));
+      if (!reglage.valides.includes(valeur)) valeur = reglage.defaut;
+      document.documentElement.dataset[reglage.attribut] = valeur;
+      boutons.forEach((b) => {
+        if (!b.hasAttribute('data-defiler')) b.setAttribute('aria-pressed', String(b.dataset.filtre === valeur));
+      });
     };
 
-    let memorise = 'tout';
+    let memorise = reglage.defaut;
     try {
-      memorise = localStorage.getItem(cle) ?? 'tout';
+      memorise = localStorage.getItem(cle) ?? reglage.defaut;
     } catch {}
     appliquer(memorise);
+
+    // Un lien vers un titre d'une variante masquée l'affiche : à l'arrivée sur
+    // la page, ou en cours de lecture (lien interne, sommaire). Le navigateur
+    // n'a pas pu s'y rendre, le titre était masqué : on y va, d'un saut,
+    // comme un lien ordinaire. À l'arrivée, on attend que la page soit
+    // chargée et les polices en place ; plus tôt, le texte au-dessus
+    // bougerait encore, et le titre avec lui.
+    const charge = new Promise((ok) => (document.readyState === 'complete' ? ok(null) : addEventListener('load', ok, { once: true })));
+    const montrer = (hash: string, arrivee: boolean) => {
+      const cible = hash ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+      const mode = cible?.closest<HTMLElement>('[data-mode]')?.dataset.mode;
+      const courant = document.documentElement.dataset[reglage.attribut];
+      if (!cible || !mode || !reglage.valides.includes(mode) || courant === 'tout' || courant === mode) return;
+      appliquer(mode);
+      const viser = () => requestAnimationFrame(() => cible.scrollIntoView({ behavior: 'instant' as ScrollBehavior }));
+      if (arrivee) Promise.all([charge, document.fonts?.ready]).then(viser);
+      else viser();
+    };
+    montrer(location.hash, true);
+    addEventListener('hashchange', () => montrer(location.hash, false));
 
     boutons.forEach((b) => {
       b.addEventListener('click', () => {
@@ -176,6 +275,16 @@ const choix = [
         try {
           localStorage.setItem(cle, valeur);
         } catch {}
+        if (b.hasAttribute('data-defiler')) {
+          // Le premier titre du passage, dans l'article : le rail porte lui
+          // aussi des data-mode, et il vient avant dans la page. Les titres ont
+          // une marge de défilement qui les garde sous la barre du haut.
+          const passage = document.querySelector<HTMLElement>(`.prose [data-mode="${valeur}"]`);
+          (passage?.querySelector<HTMLElement>('h2, h3') ?? passage)?.scrollIntoView({
+            block: 'start',
+            behavior: reduit.matches ? 'auto' : 'smooth',
+          });
+        }
       });
     });
   });

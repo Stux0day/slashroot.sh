@@ -3,21 +3,23 @@
 //
 // Schéma de réseau pour les articles : routeurs, PC et nuage, reliés par des
 // liens qui portent l'adresse de leur réseau et, à chaque bout, le nom de
-// l'interface suivi de la fin de son adresse (« Gi0/1 .2 »).
+// l'interface et son adresse, sur deux lignes (« Gi0/1\n10.0.12.1 »).
 //
 // Dessiné en SVG dans la page plutôt qu'importé en image : il prend ainsi les
 // couleurs du site (variables de global.css) et ses polices. Les coordonnées
 // sont données par l'article, dans le repère du viewBox (largeur × hauteur).
 //
-// Sur petit écran, le schéma garde une largeur minimale et défile à
-// l'horizontale : réduit à la largeur d'un téléphone, ses adresses
-// deviendraient illisibles.
+// Le schéma porte toutes les adresses : l'article n'a plus à les répéter dans
+// un tableau visible. Le bouton « agrandir » l'ouvre en plein écran. Sur petit
+// écran, il garde une largeur minimale et défile à l'horizontale : réduit à la
+// largeur d'un téléphone, ses adresses deviendraient illisibles.
 
 type Type = 'routeur' | 'pc' | 'nuage';
 type Place = 'dessous' | 'dessus' | 'gauche' | 'droite';
 type Ancre = 'start' | 'middle' | 'end';
-/** Texte seul, ou texte décalé de sa position calculée (dx, dy). */
-type Etiquette = string | { texte: string; dx?: number; dy?: number; ancre?: Ancre };
+/** Texte seul (un « \n » change de ligne), ou texte décalé de sa position
+ *  calculée (dx, dy), ou plus ou moins éloigné de l'appareil (recul). */
+type Etiquette = string | { texte: string; dx?: number; dy?: number; ancre?: Ancre; recul?: number };
 
 interface Noeud {
   id: string;
@@ -25,7 +27,8 @@ interface Noeud {
   x: number;
   y: number;
   nom: string;
-  /** Seconde ligne, sous le nom (une adresse, un rôle). */
+  /** Lignes sous le nom, séparées par « \n » : l'adresse d'un PC, puis sa
+   *  passerelle. La première est en clair, les suivantes en retrait. */
   sous?: string;
   place?: Place;
 }
@@ -37,7 +40,7 @@ interface Lien {
   reseau?: Etiquette;
   /** Courte mention sous l'adresse du réseau. */
   note?: string;
-  /** Interface et fin d'adresse, côté `de` puis côté `a`. */
+  /** Interface et adresse, côté `de` puis côté `a`. */
   ifDe?: Etiquette;
   ifA?: Etiquette;
   /** Côté des étiquettes d'interface : 1 au-dessus (ou à droite d'un lien vertical), -1 en face. */
@@ -59,11 +62,17 @@ const { id, titre, legende, largeur, hauteur, noeuds, liens } = Astro.props;
 
 const parId = new Map(noeuds.map((n) => [n.id, n]));
 const texte = (e?: Etiquette) => (e === undefined ? '' : typeof e === 'string' ? e : e.texte);
-const decalage = (e?: Etiquette) => (typeof e === 'object' ? { dx: e.dx ?? 0, dy: e.dy ?? 0, ancre: e.ancre } : { dx: 0, dy: 0, ancre: undefined });
+const decalage = (e?: Etiquette) =>
+  typeof e === 'object'
+    ? { dx: e.dx ?? 0, dy: e.dy ?? 0, ancre: e.ancre, recul: e.recul }
+    : { dx: 0, dy: 0, ancre: undefined, recul: undefined };
 
+// Tailles du texte, dans le repère du viewBox : un schéma de 760 de large
+// s'affiche à peu près à l'échelle 1 dans la colonne de l'article.
+const TAILLE_RESEAU = 13;
+const INTERLIGNE = 15;
 // Chasse fixe d'IBM Plex Mono : 0,6 em par caractère, ce qui permet de
 // dimensionner le cartouche d'une adresse sans mesurer le texte.
-const TAILLE_RESEAU = 12;
 const largeurTexte = (s: string, taille: number) => s.length * taille * 0.6;
 
 const traces = liens.map((l) => {
@@ -80,14 +89,20 @@ const traces = liens.map((l) => {
   const etiquetteInterface = (e: Etiquette | undefined, bout: typeof p, sens: 1 | -1) => {
     if (!e) return null;
     const d = decalage(e);
-    const recul = 50;
-    const ecart = vertical ? 10 : 15;
+    const lignes = texte(e).split('\n');
+    const recul = d.recul ?? 52;
+    const ecart = vertical ? 11 : 15;
     const x = bout.x + sens * u.x * recul + cote * n.x * ecart + d.dx;
-    const y = bout.y + sens * u.y * recul + cote * n.y * ecart + d.dy + (vertical ? 4 : 0);
+    const y = bout.y + sens * u.y * recul + cote * n.y * ecart + d.dy;
     // Sur un lien penché ou vertical, l'étiquette s'étend du côté opposé au
     // lien : centrée, la moitié de son texte retomberait sur le trait.
     const ancre: Ancre = d.ancre ?? (Math.abs(n.x) > 0.3 ? (n.x * cote > 0 ? 'start' : 'end') : 'middle');
-    return { texte: texte(e), x, y, ancre };
+    // Plusieurs lignes : au-dessus du lien, le bloc monte depuis le point
+    // calculé ; en dessous, il descend ; à côté d'un lien vertical, il se
+    // centre sur lui.
+    const k = lignes.length;
+    const premiere = vertical ? y + 4 - ((k - 1) * INTERLIGNE) / 2 : n.y * cote < 0 ? y - (k - 1) * INTERLIGNE : y + 4;
+    return { lignes, x, y: premiere, ancre };
   };
 
   let reseau = null;
@@ -96,7 +111,7 @@ const traces = liens.map((l) => {
     const t = texte(l.reseau);
     const cx = (p.x + q.x) / 2 + d.dx;
     const cy = (p.y + q.y) / 2 + d.dy;
-    const w = largeurTexte(t, TAILLE_RESEAU) + 14;
+    const w = largeurTexte(t, TAILLE_RESEAU) + 16;
     reseau = { texte: t, cx, cy, w };
   }
 
@@ -111,18 +126,18 @@ const traces = liens.map((l) => {
   };
 });
 
-// Position du nom (et de la ligne qui le suit) autour de l'icône.
+// Position du nom (et des lignes qui le suivent) autour de l'icône.
 const placer = (n: Noeud) => {
-  const rayon = n.type === 'nuage' ? 24 : 21;
+  const rayon = n.type === 'nuage' ? 24 : 22;
   switch (n.place ?? 'dessous') {
     case 'dessus':
-      return { x: n.x, y: n.y - rayon - 12, ancre: 'middle' as Ancre, ySous: n.y - rayon - 28 };
+      return { x: n.x, y: n.y - rayon - 12, ancre: 'middle' as Ancre, ySous: n.y - rayon - 29 };
     case 'gauche':
-      return { x: n.x - rayon - 12, y: n.y - 1, ancre: 'end' as Ancre, ySous: n.y + 15 };
+      return { x: n.x - rayon - 12, y: n.y + 1, ancre: 'end' as Ancre, ySous: n.y + 18 };
     case 'droite':
-      return { x: n.x + rayon + 12, y: n.y - 1, ancre: 'start' as Ancre, ySous: n.y + 15 };
+      return { x: n.x + rayon + 12, y: n.y + 1, ancre: 'start' as Ancre, ySous: n.y + 18 };
     default:
-      return { x: n.x, y: n.y + rayon + 18, ancre: 'middle' as Ancre, ySous: n.y + rayon + 34 };
+      return { x: n.x, y: n.y + rayon + 20, ancre: 'middle' as Ancre, ySous: n.y + rayon + 37 };
   }
 };
 
@@ -137,14 +152,14 @@ const fleche = (x1: number, y1: number, x2: number, y2: number) => {
 // deux entrantes (nord-ouest, sud-est), comme le symbole usuel.
 const r2 = Math.SQRT1_2;
 const flechesRouteur = [
-  fleche(6 * r2, -6 * r2, 14 * r2, -14 * r2),
-  fleche(-6 * r2, 6 * r2, -14 * r2, 14 * r2),
-  fleche(-14 * r2, -14 * r2, -6 * r2, -6 * r2),
-  fleche(14 * r2, 14 * r2, 6 * r2, 6 * r2),
+  fleche(6 * r2, -6 * r2, 15 * r2, -15 * r2),
+  fleche(-6 * r2, 6 * r2, -15 * r2, 15 * r2),
+  fleche(-15 * r2, -15 * r2, -6 * r2, -6 * r2),
+  fleche(15 * r2, 15 * r2, 6 * r2, 6 * r2),
 ].join(' ');
 ---
 
-<figure class="topologie">
+<figure class="topologie" data-topologie>
   <div class="topologie__cadre">
     <svg
       viewBox={`0 0 ${largeur} ${hauteur}`}
@@ -171,13 +186,13 @@ const flechesRouteur = [
           <g transform={`translate(${n.x} ${n.y})`}>
             {n.type === 'routeur' && (
               <>
-                <circle class="topologie__icone topologie__icone--routeur" r="21" />
+                <circle class="topologie__icone topologie__icone--routeur" r="22" />
                 <path class="topologie__fleches" d={flechesRouteur} />
               </>
             )}
             {n.type === 'pc' && (
               <>
-                <rect class="topologie__icone topologie__icone--pc" x="-16" y="-15" width="32" height="22" rx="2" />
+                <rect class="topologie__icone topologie__icone--pc" x="-17" y="-16" width="34" height="23" rx="2" />
                 <path class="topologie__pied" d="M 0 7 L 0 12 M -8 13 L 8 13" />
               </>
             )}
@@ -199,16 +214,16 @@ const flechesRouteur = [
                 <rect
                   class="topologie__cartouche"
                   x={t.reseau.cx - t.reseau.w / 2}
-                  y={t.reseau.cy - 10}
+                  y={t.reseau.cy - 11}
                   width={t.reseau.w}
-                  height="20"
+                  height="22"
                   rx="3"
                 />
-                <text class="topologie__reseau" x={t.reseau.cx} y={t.reseau.cy + 4} text-anchor="middle">
+                <text class="topologie__reseau" x={t.reseau.cx} y={t.reseau.cy + 4.5} text-anchor="middle">
                   {t.reseau.texte}
                 </text>
                 {t.note && (
-                  <text class="topologie__note" x={t.reseau.cx} y={t.reseau.cy + 25} text-anchor="middle">
+                  <text class="topologie__note" x={t.reseau.cx} y={t.reseau.cy + 28} text-anchor="middle">
                     {t.note}
                   </text>
                 )}
@@ -218,7 +233,11 @@ const flechesRouteur = [
               (e) =>
                 e && (
                   <text class="topologie__interface" x={e.x} y={e.y} text-anchor={e.ancre}>
-                    {e.texte}
+                    {e.lignes.map((ligne, i) => (
+                      <tspan x={e.x} dy={i === 0 ? 0 : INTERLIGNE} class={i > 0 ? 'topologie__adresse' : undefined}>
+                        {ligne}
+                      </tspan>
+                    ))}
                   </text>
                 ),
             )}
@@ -229,27 +248,37 @@ const flechesRouteur = [
       {
         noeuds.map((n) => {
           const pos = placer(n);
+          const lignes = n.sous ? n.sous.split('\n') : [];
           return (
             <>
               <text class="topologie__nom" x={pos.x} y={pos.y} text-anchor={pos.ancre}>
                 {n.nom}
               </text>
-              {n.sous && (
-                <text class="topologie__sous" x={pos.x} y={pos.ySous} text-anchor={pos.ancre}>
-                  {n.sous}
+              {lignes.map((ligne, i) => (
+                <text
+                  class:list={['topologie__sous', { 'topologie__sous--premiere': i === 0 }]}
+                  x={pos.x}
+                  y={pos.ySous + i * INTERLIGNE}
+                  text-anchor={pos.ancre}
+                >
+                  {ligne}
                 </text>
-              )}
+              ))}
             </>
           );
         })
       }
     </svg>
   </div>
+  <button type="button" class="topologie__agrandir" aria-label={`Agrandir : ${titre}`}>
+    <span aria-hidden="true">⤢</span> agrandir
+  </button>
   {legende && <figcaption id={`${id}-legende`}>{legende}</figcaption>}
 </figure>
 
 <style>
   .topologie {
+    position: relative;
     margin: 2rem 0;
   }
 
@@ -275,6 +304,26 @@ const flechesRouteur = [
     font-family: var(--mono);
     font-size: 0.76rem;
     line-height: 1.5;
+  }
+
+  .topologie__agrandir {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--void);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+
+  .topologie__agrandir:hover,
+  .topologie__agrandir:focus-visible {
+    border-color: color-mix(in srgb, var(--signal) 55%, var(--rule));
+    color: var(--signal);
   }
 
   .topologie__lien {
@@ -326,27 +375,119 @@ const flechesRouteur = [
   .topologie__reseau {
     fill: var(--text);
     font-family: var(--mono);
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .topologie__interface,
   .topologie__sous {
     fill: var(--dim);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
+  }
+
+  /* L'adresse, sous le nom de l'interface, et la première ligne sous un
+     nom d'appareil : en clair, c'est ce qu'on vient chercher. */
+  .topologie__adresse,
+  .topologie__sous--premiere {
+    fill: var(--text);
   }
 
   .topologie__note {
     fill: var(--dim);
     font-family: var(--sans);
-    font-size: 11px;
+    font-size: 12px;
     font-style: italic;
   }
 
   .topologie__nom {
     fill: var(--text);
     font-family: var(--display);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 600;
   }
 </style>
+
+<style is:global>
+  /* Le schéma agrandi : une copie du SVG dans une fenêtre modale, en plein
+     écran. Les classes du schéma suivent la copie, ses couleurs aussi. */
+  .topologie-dialogue {
+    width: 96vw;
+    max-width: 96vw;
+    height: 92vh;
+    max-height: 92vh;
+    padding: 2.5rem 1rem 1rem;
+    border: 1px solid var(--rule);
+    background: var(--panel);
+    color: var(--text);
+  }
+
+  .topologie-dialogue::backdrop {
+    background: var(--voile);
+  }
+
+  .topologie-dialogue svg {
+    width: 100%;
+    min-width: 0 !important;
+    height: 100%;
+    padding: 0 !important;
+  }
+
+  .topologie-dialogue__fermer {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.6rem;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    background: var(--void);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+
+  .topologie-dialogue__fermer:hover,
+  .topologie-dialogue__fermer:focus-visible {
+    color: var(--signal);
+  }
+</style>
+
+<script>
+  let dialogue: HTMLDialogElement | null = null;
+
+  const fenetre = () => {
+    if (dialogue) return dialogue;
+    const d = document.createElement('dialog');
+    d.className = 'topologie-dialogue';
+    const fermer = document.createElement('button');
+    fermer.type = 'button';
+    fermer.className = 'topologie-dialogue__fermer';
+    fermer.textContent = '✕ fermer';
+    fermer.addEventListener('click', () => d.close());
+    // Un clic hors du schéma, sur le fond, ferme aussi la fenêtre.
+    d.addEventListener('click', (e) => {
+      if (e.target === d) d.close();
+    });
+    d.append(fermer);
+    document.body.append(d);
+    dialogue = d;
+    return d;
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('.topologie__agrandir').forEach((bouton) => {
+    bouton.addEventListener('click', () => {
+      const svg = bouton.closest('[data-topologie]')?.querySelector('svg');
+      if (!svg) return;
+      const copie = svg.cloneNode(true) as SVGSVGElement;
+      // Deux éléments ne peuvent porter le même identifiant.
+      copie.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      copie.removeAttribute('aria-labelledby');
+      copie.removeAttribute('aria-describedby');
+      copie.setAttribute('aria-label', svg.querySelector('title')?.textContent ?? '');
+      const d = fenetre();
+      d.querySelector('svg')?.remove();
+      d.append(copie);
+      d.showModal();
+    });
+  });
+</script>

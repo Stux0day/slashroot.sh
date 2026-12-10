@@ -35,8 +35,14 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 - Blocs : `bash` pour les commandes (sans invite ni commentaire), `text` pour les sorties et les fichiers sans
   langage adapté. Le rappel des commandes (`src/lib/commandes.ts`) relève les blocs `bash` et sans langage, mais
   pas un script qui commence par `#!` ; les blocs de commandes Cisco IOS restent sans langage pour y figurer.
-- Schémas de réseau : composant `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site,
-  coordonnées données par l'article), dans un article `.mdx` ; exemple : `reseaux/routage-statique.mdx`.
+- Articles réseau (`.mdx`, exemples : `reseaux/routage-statique.mdx`, `reseaux/configuration-de-base-routeur.mdx`) :
+  - schémas : `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site, coordonnées données
+    par l'article), avec toutes les adresses dessus (« Gi0/1\n10.0.12.1 », passerelle sous chaque PC) et un bouton
+    pour agrandir ; le tableau d'adressage reste, replié, dans `<Replie titre="Tableau d'adressage">` ;
+  - chaque bloc de commandes dans `<Sur appareil="R1">` (`src/components/reseau/Sur.astro`) : en-tête au nom de
+    l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner ;
+  - plusieurs maquettes : chacune dans `<Mode pour="schema1">` et un `<FiltreMode axe="schema" />` avant la première
+    (un schéma à la fois, choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma.
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 

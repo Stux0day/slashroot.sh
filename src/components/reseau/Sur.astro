@@ -1,0 +1,131 @@
+---
+// src/components/reseau/Sur.astro
+//
+// Bloc de commandes titré par l'appareil sur lequel les taper, dans un
+// article MDX :
+//
+//   <Sur appareil="R1">
+//
+//   ```
+//   enable
+//   configure terminal
+//   ```
+//
+//   </Sur>
+//
+// Dans un article réseau, une commande ne veut rien dire sans l'appareil qui
+// la reçoit. L'en-tête le nomme, et son bouton copie tout le bloc, à coller
+// d'un coup dans la ligne de commande : IOS exécute les lignes une à une. Le
+// rappel des commandes (src/lib/commandes.ts) range lui aussi les commandes
+// par appareil. Les lignes vides autour du bloc sont nécessaires pour que
+// MDX le lise comme du Markdown.
+
+interface Props {
+  /** Nom de l'appareil, tel qu'il figure sur le schéma (« R1 », « PC1 »). */
+  appareil: string;
+}
+
+const { appareil } = Astro.props;
+// Les postes en neutre, les routeurs dans la couleur du site.
+const poste = /^PC/i.test(appareil);
+---
+
+<div class="sur" data-appareil={appareil}>
+  <div class="sur__tete">
+    <span class:list={['sur__appareil', poste && 'sur__appareil--poste']}>{appareil}</span>
+    <button type="button" class="sur__copier" aria-label={`Copier les commandes de ${appareil}`}>
+      <span class="sur__icone" aria-hidden="true">⧉</span>
+      <span class="sur__action">copier</span>
+    </button>
+  </div>
+  <div class="sur__corps">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .sur {
+    margin: 1.5rem 0;
+  }
+
+  .sur__tete {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+    border: 1px solid var(--rule);
+    border-bottom: 0;
+    background: var(--panel);
+  }
+
+  .sur__appareil {
+    padding: 0 0.6rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: var(--signal);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    line-height: 1.6;
+  }
+
+  .sur__appareil--poste {
+    color: var(--text);
+  }
+
+  .sur__copier {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
+    padding: 0.15rem 0.45rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .sur__copier:hover,
+  .sur__copier:focus-visible,
+  .sur__copier.est-copie {
+    color: var(--signal);
+  }
+
+  .sur__copier:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 1px;
+  }
+
+  /* Le bloc se raccorde à l'en-tête : même largeur, sans marge entre eux. */
+  .sur .sur__corps :global(pre) {
+    margin: 0;
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>('.sur__copier').forEach((bouton) => {
+    const action = bouton.querySelector<HTMLElement>('.sur__action');
+    const icone = bouton.querySelector<HTMLElement>('.sur__icone');
+    bouton.addEventListener('click', async () => {
+      const pre = bouton.closest('.sur')?.querySelector('pre');
+      // Retour à la ligne final : sans lui, la dernière commande collée
+      // attendrait Entrée.
+      const texte = (pre?.textContent ?? '').replace(/\s+$/, '') + '\n';
+      try {
+        await navigator.clipboard.writeText(texte);
+      } catch {
+        return;
+      }
+      bouton.classList.add('est-copie');
+      if (action) action.textContent = 'copié';
+      if (icone) icone.textContent = '✓';
+      setTimeout(() => {
+        bouton.classList.remove('est-copie');
+        if (action) action.textContent = 'copier';
+        if (icone) icone.textContent = '⧉';
+      }, 1400);
+    });
+  });
+</script>

@@ -9,7 +9,7 @@ import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
 import { SITE_TITLE } from '../consts';
 import type { Commande } from '../lib/commandes';
-import { AXES, VARIANTES, type Axe } from '../lib/variantes';
+import { AXES, VARIANTES, type Axe, type Variante } from '../lib/variantes';
 
 // ---------------------------------------------------------------------------
 // Disposition des métadonnées. Changer cette seule valeur puis recharger.
@@ -63,6 +63,25 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 	commandes.some((c) => c.mode && VARIANTES[c.mode].axe === axe),
 );
+
+// Article réseau (blocs <Sur appareil="…">) : le rappel range les commandes
+// par appareil, un groupe par appareil et par variante (le schéma 1 et le
+// schéma 2 ont chacun leur R1), dans l'ordre d'apparition. Le premier groupe
+// de chaque variante est ouvert, les autres repliés.
+type Groupe = { appareil: string; mode?: Variante; commandes: Commande[]; ouvert: boolean };
+const parAppareil = commandes.some((c) => c.appareil);
+const groupes: Groupe[] = [];
+if (parAppareil) {
+	for (const c of commandes) {
+		const appareil = c.appareil ?? 'autres commandes';
+		let groupe = groupes.find((g) => g.appareil === appareil && g.mode === c.mode);
+		if (!groupe) {
+			groupe = { appareil, mode: c.mode, commandes: [], ouvert: !groupes.some((g) => g.mode === c.mode) };
+			groupes.push(groupe);
+		}
+		groupe.commandes.push(c);
+	}
+}
 ---
 
 <!doctype html>
@@ -96,25 +115,63 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 									<summary class="commandes__titre">
 										<span><span class="commandes__diese">#</span> commandes</span>
 										<span class="commandes__compte">
-											{commandes.length}
+											<span class="commandes__nombre">{commandes.length}</span>
 											<span class="commandes__fleche" aria-hidden="true">▸</span>
 										</span>
 									</summary>
 									{axesFiltres.map((axe) => <FiltreMode axe={axe} compact />)}
-									<ol class="commandes__liste">
-										{commandes.map((c) => (
-											<li class="commande" data-mode={c.mode}>
-												<button class="commande__texte" type="button" data-cmd={c.texte} title="Aller à la commande dans l'article">
-													{c.langage === 'sql' && <span class="commande__langage">sql</span>}
-												{c.mode && <span class:list={['commande__mode', VARIANTES[c.mode].seconde && 'commande__mode--seconde']}>{VARIANTES[c.mode].libelle}</span>}
-													<code>{c.texte}</code>
-												</button>
-												<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
-													<span class="commande__icone" aria-hidden="true">⧉</span>
-												</button>
-											</li>
-										))}
-									</ol>
+									<div class="commandes__defilement">
+										{parAppareil ? (
+											groupes.map((g) => (
+												<div class="groupe" data-mode={g.mode} data-nombre={g.commandes.length}>
+													<details class="groupe__details" open={g.ouvert}>
+														<summary class="groupe__tete">
+															<span class="groupe__fleche" aria-hidden="true">▸</span>
+															<span class:list={['groupe__appareil', /^PC/i.test(g.appareil) && 'groupe__appareil--poste']}>{g.appareil}</span>
+															<span class="groupe__compte">{g.commandes.length}</span>
+														</summary>
+														<ol class="commandes__liste">
+															{g.commandes.map((c) => (
+																<li class="commande">
+																	<button class="commande__texte" type="button" data-cmd={c.texte} data-bloc={c.bloc} title="Aller à la commande dans l'article">
+																		<code>{c.texte}</code>
+																	</button>
+																	<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
+																		<span class="commande__icone" aria-hidden="true">⧉</span>
+																	</button>
+																</li>
+															))}
+														</ol>
+													</details>
+													{/* Hors du <summary> : un bouton n'a pas sa place dans ce qui
+													    ouvre et replie le groupe. */}
+													<button
+														class="groupe__copier"
+														type="button"
+														data-copier={g.commandes.map((c) => c.texte).join('\n') + '\n'}
+														aria-label={`Copier les ${g.commandes.length} commandes de ${g.appareil}`}
+													>
+														<span class="commande__icone" aria-hidden="true">⧉</span> tout
+													</button>
+												</div>
+											))
+										) : (
+											<ol class="commandes__liste">
+												{commandes.map((c) => (
+													<li class="commande" data-mode={c.mode}>
+														<button class="commande__texte" type="button" data-cmd={c.texte} data-bloc={c.bloc} title="Aller à la commande dans l'article">
+															{c.langage === 'sql' && <span class="commande__langage">sql</span>}
+														{c.mode && <span class:list={['commande__mode', VARIANTES[c.mode].seconde && 'commande__mode--seconde']}>{VARIANTES[c.mode].libelle}</span>}
+															<code>{c.texte}</code>
+														</button>
+														<button class="commande__copier" type="button" data-copier={c.texte} aria-label={`Copier : ${c.texte}`}>
+															<span class="commande__icone" aria-hidden="true">⧉</span>
+														</button>
+													</li>
+												))}
+											</ol>
+										)}
+									</div>
 								</details>
 							)}
 						</aside>
@@ -513,20 +570,114 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 		rotate: 90deg;
 	}
 
+	/* Le cadre qui défile : la liste, ou les groupes d'un article réseau. */
+	.commandes__defilement {
+		overflow-x: hidden;
+		overflow-y: auto;
+		/* Valeur de repli : le script ajuste la hauteur pour que la liste
+		   s'arrête au bas de l'écran. */
+		max-height: max(11rem, calc(100vh - var(--hauteur-barre, 4.5rem) - 29rem));
+		padding: 0 0.25rem 0 0;
+		scrollbar-width: thin;
+		scrollbar-color: var(--rule) transparent;
+	}
+
 	.commandes__liste {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0.3rem;
-		overflow-x: hidden;
-		/* Valeur de repli : le script ajuste la hauteur pour que la liste
-		   s'arrête au bas de l'écran. */
-		max-height: max(11rem, calc(100vh - var(--hauteur-barre, 4.5rem) - 29rem));
 		margin: 0;
-		padding: 0 0.25rem 0 0;
-		overflow-y: auto;
+		padding: 0;
 		list-style: none;
-		scrollbar-width: thin;
-		scrollbar-color: var(--rule) transparent;
+	}
+
+	/* ---------- Groupes par appareil (articles réseau) ---------- */
+	.groupe {
+		position: relative;
+		margin-bottom: 0.4rem;
+	}
+
+	.groupe__tete {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-height: 2.1rem;
+		/* À droite, la place du bouton « tout », posé par-dessus. */
+		padding: 0.3rem 4.4rem 0.3rem 0.65rem;
+		border: 1px solid var(--rule);
+		border-radius: 8px;
+		background: var(--panel);
+		font-family: var(--mono);
+		font-size: 0.76rem;
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.groupe__tete::-webkit-details-marker {
+		display: none;
+	}
+
+	.groupe__tete:hover,
+	.groupe__tete:focus-visible {
+		border-color: color-mix(in srgb, var(--signal) 55%, var(--rule));
+	}
+
+	.groupe__fleche {
+		color: var(--dim);
+		font-size: 0.7rem;
+		transition: rotate 0.15s ease;
+	}
+
+	.groupe__details[open] .groupe__fleche {
+		rotate: 90deg;
+	}
+
+	.groupe__appareil {
+		color: var(--signal);
+		font-weight: 600;
+	}
+
+	.groupe__appareil--poste {
+		color: var(--text);
+	}
+
+	.groupe__compte {
+		padding: 0 0.4rem;
+		border: 1px solid var(--rule);
+		border-radius: 999px;
+		color: var(--dim);
+		font-size: 0.64rem;
+	}
+
+	.groupe__details > .commandes__liste {
+		margin: 0.35rem 0 0.2rem 0.55rem;
+		padding-left: 0.55rem;
+		border-left: 1px solid var(--rule);
+	}
+
+	.groupe__copier {
+		position: absolute;
+		top: 1px;
+		right: 1px;
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		height: calc(2.1rem - 2px);
+		padding: 0 0.7rem;
+		border: 0;
+		border-left: 1px solid var(--rule);
+		border-radius: 0 7px 7px 0;
+		background: none;
+		color: var(--dim);
+		font-family: var(--mono);
+		font-size: 0.7rem;
+		cursor: pointer;
+	}
+
+	.groupe__copier:hover,
+	.groupe__copier:focus-visible,
+	.groupe__copier.est-copie {
+		color: var(--signal);
 	}
 
 	.commande {
@@ -640,7 +791,7 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 			margin-bottom: 2.5rem;
 		}
 
-		.commandes__liste {
+		.commandes__defilement {
 			max-height: 22rem;
 		}
 	}
@@ -653,9 +804,16 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 	document.querySelectorAll<HTMLButtonElement>('.commande__texte').forEach((bouton) => {
 		bouton.addEventListener('click', () => {
 			const cible = normaliser(bouton.dataset.cmd ?? '');
-			const bloc = [...document.querySelectorAll<HTMLElement>('.prose pre')].find((pre) =>
-				normaliser(pre.textContent ?? '').includes(cible),
-			);
+			const blocs = [...document.querySelectorAll<HTMLElement>('.prose pre')];
+			// Le bloc relevé avec la commande, s'il la contient bien ; sinon,
+			// le premier bloc qui la contient. Dans un article réseau, la même
+			// commande figure dans les blocs de plusieurs appareils.
+			const rang = Number(bouton.dataset.bloc);
+			const releve = Number.isInteger(rang) ? blocs[rang] : undefined;
+			const bloc =
+				releve && normaliser(releve.textContent ?? '').includes(cible)
+					? releve
+					: blocs.find((pre) => normaliser(pre.textContent ?? '').includes(cible));
 			if (!bloc) return;
 			bloc.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 			bloc.classList.add('est-vise');
@@ -663,7 +821,7 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 		});
 	});
 
-	document.querySelectorAll<HTMLButtonElement>('.commande__copier').forEach((bouton) => {
+	document.querySelectorAll<HTMLButtonElement>('.commande__copier, .groupe__copier').forEach((bouton) => {
 		const icone = bouton.querySelector<HTMLElement>('.commande__icone');
 		bouton.addEventListener('click', async () => {
 			try {
@@ -680,6 +838,24 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 		});
 	});
 
+	// Le compte du titre suit le filtre : les commandes des variantes masquées
+	// (schéma 2 quand le schéma 1 est choisi, BIOS en UEFI…) n'y entrent pas.
+	// Les filtres posent leur choix sur <html> : on recompte à chaque changement.
+	const nombre = document.querySelector<HTMLElement>('.commandes__nombre');
+	if (nombre) {
+		const affiche = (el: Element) => getComputedStyle(el).display !== 'none';
+		const recompter = () => {
+			const groupes = [...document.querySelectorAll<HTMLElement>('.commandes .groupe')];
+			nombre.textContent = String(
+				groupes.length
+					? groupes.filter(affiche).reduce((n, g) => n + Number(g.dataset.nombre ?? 0), 0)
+					: [...document.querySelectorAll('.commandes .commande')].filter(affiche).length,
+			);
+		};
+		recompter();
+		new MutationObserver(recompter).observe(document.documentElement, { attributes: true });
+	}
+
 	// Petit écran : le rappel passe au-dessus de l'article, replié.
 	const petitEcran = matchMedia('(max-width: 1000px)');
 	if (petitEcran.matches) {
@@ -688,7 +864,7 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 
 	// Grand écran : le rail ne bouge pas, la liste des commandes s'arrête au
 	// bas de l'écran (sa hauteur dépend de celle de la fiche unit au-dessus).
-	const liste = document.querySelector<HTMLElement>('.commandes__liste');
+	const liste = document.querySelector<HTMLElement>('.commandes__defilement');
 	const rail = document.querySelector<HTMLElement>('.rail--gauche');
 	if (liste && rail) {
 		const ajuster = () => {
