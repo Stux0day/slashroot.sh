@@ -2,6 +2,7 @@
 title: 'Configurer un routeur Cisco'
 description: "La configuration de base d'un routeur Cisco, dans Packet Tracer : nom et bannière, mot de passe du mode privilégié, compte local, console, interfaces, administration à distance par SSH, enregistrement et vérification."
 pubDate: 'Dec 10 2026'
+updatedDate: 'Dec 11 2026'
 ---
 
 import Replie from '../../../components/Replie.astro';
@@ -103,7 +104,7 @@ banner motd # Acces reserve aux personnes autorisees. #
 </Sur>
 
 - `hostname` : le nom du routeur. Il apparaît dans l'invite (`R1(config)#`), ce qui évite de taper une commande sur le mauvais routeur, et il entrera dans le nom de la clé SSH ;
-- `no ip domain-lookup` : IOS prend un mot qu'il ne connaît pas pour le nom d'une machine à joindre en Telnet, et cherche son adresse auprès d'un serveur DNS. Une faute de frappe, `shwo` au lieu de `show`, bloque alors la console plusieurs dizaines de secondes (« Translating "shwo"...domain server (255.255.255.255) »). Cette commande coupe la résolution de noms ;
+- `no ip domain-lookup` : IOS prend un mot qu'il ne connaît pas pour le nom d'une machine à joindre en Telnet, et cherche son adresse auprès d'un serveur DNS. Une faute de frappe, `shwo` au lieu de `show`, bloque alors la console plusieurs dizaines de secondes (`Translating "shwo"...domain server (255.255.255.255)`). Cette commande coupe la résolution de noms ;
 - `banner motd` : un message affiché à chaque connexion, entre deux délimiteurs, ici `#`, qui ne doivent pas apparaître dans le texte. Il rappelle que l'accès est réservé ; on évite les « Bienvenue », qui sonnent comme une invitation. On l'écrit sans accents, qu'IOS affiche mal.
 
 ## Protéger le mode privilégié
@@ -191,11 +192,11 @@ crypto key generate rsa
 
 </Sur>
 
-IOS demande la taille de la clé. Packet Tracer accepte jusqu'à 2048 bits, la valeur à prendre :
+IOS demande la taille de la clé, de 360 à 4096 bits dans Packet Tracer 9. On tape 2048, la taille courante aujourd'hui. Entrée seule garderait la valeur proposée, 512 bits, trop faible pour SSH version 2 :
 
 ```text
 The name for the keys will be: R1.lab.lan
-Choose the size of the key modulus in the range of 360 to 2048 for your
+Choose the size of the key modulus in the range of 360 to 4096 for your
   General Purpose Keys. Choosing a key modulus greater than 512 may take
   a few minutes.
 
@@ -203,7 +204,7 @@ How many bits in the modulus [512]: 2048
 % Generating 2048 bit RSA keys, keys will be non-exportable...[OK]
 ```
 
-Avec le nom par défaut, `Router`, ou sans nom de domaine, IOS refuse de créer la clé : `hostname` et `ip domain-name` viennent donc avant. Une fois la clé créée, SSH est actif.
+Avec le nom par défaut, `Router`, ou sans nom de domaine, IOS refuse de créer la clé (« % Please define a hostname other than Router. », « % Please define a domain-name first. ») : `hostname` et `ip domain-name` viennent donc avant. Une fois la clé créée, SSH est actif.
 
 ### N'accepter que SSH version 2
 
@@ -215,7 +216,7 @@ ip ssh version 2
 
 </Sur>
 
-SSH s'active dans ses deux versions à la fois (« SSH 1.99 has been enabled ») ; la version 1, ancienne, a des failles connues. La version 2 demande une clé d'au moins 768 bits : celle de 2048 bits convient.
+SSH s'active dans ses deux versions à la fois (« SSH 1.99 has been enabled ») ; la version 1, ancienne, a des failles connues. La version 2 demande une clé d'au moins 768 bits : celle de 2048 bits convient. Avec la clé de 512 bits proposée par défaut, IOS répondrait « Please create RSA keys (of at least 768 bits size) to enable SSH v2. ».
 
 ### Réserver les lignes VTY à SSH
 
@@ -310,6 +311,8 @@ line con 0
  logging synchronous
  login local
 !
+line aux 0
+!
 line vty 0 4
  exec-timeout 5 0
  login local
@@ -326,13 +329,14 @@ show ip interface brief
 
 </Sur>
 
-`GigabitEthernet0/0` doit porter son adresse et être `up` dans les deux dernières colonnes ; les deux autres restent `administratively down`, c'est-à-dire éteintes par configuration :
+`GigabitEthernet0/0` doit porter son adresse et être `up` dans les deux dernières colonnes. Les autres restent `administratively down`, c'est-à-dire éteintes par configuration, y compris `Vlan1`, une interface virtuelle que Packet Tracer ajoute au 2911 :
 
 ```text
 Interface              IP-Address      OK? Method Status                Protocol
 GigabitEthernet0/0     192.168.1.1     YES manual up                    up
 GigabitEthernet0/1     unassigned      YES unset  administratively down down
 GigabitEthernet0/2     unassigned      YES unset  administratively down down
+Vlan1                  unassigned      YES unset  administratively down down
 ```
 
 ### SSH
@@ -364,7 +368,7 @@ ssh -l admin 192.168.1.1
 
 </Sur>
 
-Après le mot de passe, l'invite `R1>` s'affiche ; `enable` et le mot de passe du mode privilégié mènent à `R1#`. `exit` ferme la session. Une connexion en Telnet, elle, est refusée :
+Après le mot de passe, la bannière s'affiche, puis l'invite `R1>` ; `enable` et le mot de passe du mode privilégié mènent à `R1#`. `exit` ferme la session. Une connexion en Telnet, elle, est refusée :
 
 <Sur appareil="PC1">
 
@@ -373,5 +377,7 @@ telnet 192.168.1.1
 ```
 
 </Sur>
+
+Packet Tracer affiche `Trying 192.168.1.1 ...Open`, puis aussitôt `[Connection to 192.168.1.1 closed by foreign host]` : la connexion s'ouvre, et le routeur la coupe dans l'instant.
 
 R1 a maintenant un nom, des accès fermés à clé et une administration à distance chiffrée : il est prêt à router, par exemple avec des [routes statiques](/blog/reseaux/routage-statique/).

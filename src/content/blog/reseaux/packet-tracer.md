@@ -88,7 +88,7 @@ Le fichier `.pts` est empaqueté, donc illisible ; sa source est publiée à cô
 
 ### Ouvrir le pont
 
-Le menu *Extensions* → *Packet Tracer MCP* ouvre la fenêtre du pont. Son indicateur passe à `connected` dès que l'assistant a lancé le serveur. Le pont vit dans cette fenêtre : on la laisse ouverte. Tant que le serveur est arrêté, elle retente la connexion toutes les quelques secondes, et se connecte d'elle-même à son démarrage.
+Le menu *Extensions* → *Packet Tracer MCP* ouvre la fenêtre du pont. Son indicateur passe à `connected` dès que l'assistant a lancé le serveur. Le pont vit dans cette fenêtre : on la laisse ouverte. Elle ne s'ouvre pas d'elle-même : on la rouvre à chaque lancement de Packet Tracer. Tant que le serveur est arrêté, elle retente la connexion toutes les quelques secondes, et se connecte d'elle-même à son démarrage.
 
 ## Vérifier
 

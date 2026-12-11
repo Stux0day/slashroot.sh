@@ -2,7 +2,7 @@
 title: 'Comprendre le routage statique'
 description: "Comprendre et configurer le routage statique sur des routeurs Cisco, dans Packet Tracer, en trois schémas de difficulté croissante et un exercice : table de routage, prochain saut, route de retour, route par défaut, route résumée et route flottante."
 pubDate: 'Aug 14 2026'
-updatedDate: 'Dec 10 2026'
+updatedDate: 'Dec 11 2026'
 ---
 
 import FiltreMode from '../../../components/FiltreMode.astro';
@@ -286,13 +286,13 @@ Après la légende des codes, on lit :
 ```text
 Gateway of last resort is not set
 
-      10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
-C        10.0.12.0/30 is directly connected, GigabitEthernet0/1
-L        10.0.12.1/32 is directly connected, GigabitEthernet0/1
-      192.168.1.0/24 is variably subnetted, 2 subnets, 2 masks
-C        192.168.1.0/24 is directly connected, GigabitEthernet0/0
-L        192.168.1.1/32 is directly connected, GigabitEthernet0/0
-S     192.168.2.0/24 [1/0] via 10.0.12.2
+     10.0.0.0/8 is variably subnetted, 2 subnets, 2 masks
+C       10.0.12.0/30 is directly connected, GigabitEthernet0/1
+L       10.0.12.1/32 is directly connected, GigabitEthernet0/1
+     192.168.1.0/24 is variably subnetted, 2 subnets, 2 masks
+C       192.168.1.0/24 is directly connected, GigabitEthernet0/0
+L       192.168.1.1/32 is directly connected, GigabitEthernet0/0
+S    192.168.2.0/24 [1/0] via 10.0.12.2
 ```
 
 - `C` : un réseau connecté, et l'interface qui y mène ;
@@ -313,7 +313,7 @@ ping 192.168.2.10
 
 </Sur>
 
-La première réponse peut manquer (« Request timed out. »), le temps que chaque équipement découvre l'adresse MAC de son voisin ; les suivantes arrivent :
+Les premières réponses peuvent manquer (« Request timed out. »), le temps que chaque équipement du chemin découvre l'adresse MAC de son voisin ; les suivantes arrivent :
 
 ```text
 Reply from 192.168.2.10: bytes=32 time<1ms TTL=126
@@ -411,7 +411,7 @@ end
 ```text
 Gateway of last resort is 10.0.12.2 to network 0.0.0.0
 
-S*    0.0.0.0/0 [1/0] via 10.0.12.2
+S*   0.0.0.0/0 [1/0] via 10.0.12.2
 ```
 
 R3 se configure de la même façon : ses interfaces, puis une route par défaut vers R2.
@@ -638,14 +638,14 @@ Sur SITE-A, deux routes couvrent `172.16.2.10` : la route par défaut et celle d
 
 ### Le routeur central
 
-Comme R2 au schéma 2, il a des réseaux de plusieurs côtés : une route précise vers chaque site, et une route par défaut vers le FAI pour tout le reste, c'est-à-dire Internet.
+Comme R2 au schéma 2, il a des réseaux de plusieurs côtés : une route précise vers chaque site, et une route par défaut vers le FAI pour tout le reste, c'est-à-dire Internet. Les routes vers les sites nomment, avant le prochain saut, l'interface de sortie : elles tombent alors avec elle. La section sur le lien de secours montre pourquoi CENTRAL en a besoin.
 
 <Sur appareil="CENTRAL">
 
 ```
 configure terminal
-ip route 172.16.1.0 255.255.255.0 172.16.101.2
-ip route 172.16.2.0 255.255.255.0 172.16.102.2
+ip route 172.16.1.0 255.255.255.0 GigabitEthernet0/1 172.16.101.2
+ip route 172.16.2.0 255.255.255.0 GigabitEthernet0/2 172.16.102.2
 ip route 0.0.0.0 0.0.0.0 198.51.100.1
 end
 ```
@@ -688,12 +688,13 @@ Que devient un paquet pour une adresse de l'entreprise qui n'existe pas, `172.16
 <Sur appareil="PC-A">
 
 ```
+ping 172.16.50.10
 tracert 172.16.50.10
 ```
 
 </Sur>
 
-Après `172.16.1.1` (SITE-A), `tracert` affiche en alternance `172.16.101.1` (CENTRAL) et `198.51.100.1` (FAI), jusqu'à sa limite de 30 sauts.
+Le ping n'obtient que des « Request timed out. ». Après `172.16.1.1` (SITE-A), `tracert` affiche en alternance `172.16.101.1` (CENTRAL) et `198.51.100.1` (FAI), jusqu'à sa limite de 30 sauts.
 
 La parade : une route vers `Null0`, une interface virtuelle qui jette tout ce qu'on lui envoie.
 
@@ -715,7 +716,7 @@ CENTRAL a maintenant trois routes qui se chevauchent, et la plus précise décid
 | `172.16.50.10` | `172.16.0.0/16`, vers Null0  | jeté     |
 | `203.0.113.10` | `0.0.0.0/0`, vers le FAI     | acheminé |
 
-Le même `tracert` s'arrête désormais sur CENTRAL, sans boucle.
+Le paquet ne quitte plus CENTRAL. Le même ping reçoit aussitôt « Reply from 172.16.101.1: Destination host unreachable. » : CENTRAL jette le paquet et prévient l'expéditeur. Le `tracert` n'alterne plus : après SITE-A, il n'affiche que CENTRAL, à chaque étape, jusqu'à sa limite de 30 sauts.
 
 ### Le lien de secours : des routes flottantes
 
@@ -758,6 +759,8 @@ end
 
 Sans ces deux dernières routes, les réponses venues d'Internet n'auraient plus de chemin vers le site coupé : un secours, comme toute route, doit exister dans les deux sens.
 
+Une route de secours ne sert que si la route normale disparaît. Or IOS garde une route statique tant qu'une autre route de sa table couvre son prochain saut, quelle qu'elle soit. Sur CENTRAL, la route vers `Null0` couvre `172.16.101.2` comme `172.16.102.2`. Une route vers le site A qui ne nommerait que son prochain saut resterait donc en place quand le lien tombe : CENTRAL enverrait les réponses vers le lien coupé, et la route de secours ne prendrait jamais le relais. C'est pourquoi ses routes vers les sites nomment leur interface : elles tombent avec elle.
+
 Entre routes statiques, n'importe quelle distance supérieure à 1 ferait l'affaire. 200 laisse en plus passer devant ces routes de secours celles qu'apprendrait plus tard un protocole de routage, comme OSPF (distance 110).
 
 ### Tester une panne
@@ -775,10 +778,10 @@ end
 
 </Sur>
 
-En face, l'interface de SITE-A tombe aussi. Les deux routeurs perdent le réseau `172.16.101.0/30`, et avec lui les routes qui passaient par ce lien : leur prochain saut n'est plus joignable. Les routes flottantes prennent leur place, avec leur distance de 200. Sur CENTRAL, `show ip route` montre :
+En face, la liaison de SITE-A tombe aussi. Les deux routeurs perdent le réseau `172.16.101.0/30`, et avec lui les routes qui passaient par ce lien : celle de CENTRAL tombe avec son interface, celle de SITE-A parce que plus rien ne couvre son prochain saut. Les routes flottantes prennent leur place, avec leur distance de 200. Packet Tracer met quelques secondes à faire basculer les routes : on attend un instant avant d'afficher les tables. Sur CENTRAL, `show ip route` montre :
 
 ```text
-S        172.16.1.0/24 [200/0] via 172.16.102.2
+S       172.16.1.0/24 [200/0] via 172.16.102.2
 ```
 
 Et sur SITE-A :
@@ -786,7 +789,7 @@ Et sur SITE-A :
 ```text
 Gateway of last resort is 172.16.103.2 to network 0.0.0.0
 
-S*    0.0.0.0/0 [200/0] via 172.16.103.2
+S*   0.0.0.0/0 [200/0] via 172.16.103.2
 ```
 
 Depuis PC-A, `tracert 203.0.113.10` passe maintenant par le site B : `172.16.1.1` (SITE-A), `172.16.103.2` (SITE-B), `172.16.102.1` (CENTRAL), puis `203.0.113.10`. En temps normal, il n'y a que trois étapes : `172.16.1.1`, `172.16.101.1`, `203.0.113.10`.
@@ -1017,7 +1020,7 @@ tracert 10.0.99.10
 
 </Sur>
 
-Le second `tracert` doit s'arrêter sur R1, sans alterner entre R1 et le FAI.
+Le second ne doit plus alterner entre R1 et le FAI : une fois arrivé à R1, il n'affiche plus que R1, à chaque étape, jusqu'à sa limite de 30 sauts. Un ping vers `10.0.99.10` reçoit la réponse de R1 : « Destination host unreachable ».
 
 ### La solution
 
