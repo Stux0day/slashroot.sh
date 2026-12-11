@@ -105,11 +105,9 @@ export const schema4 = {
   ],
 };
 
-Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il est branché ; pour joindre les autres, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**. Écrire une route n'a rien de compliqué. Savoir lesquelles écrire, et sur quel routeur, demande en revanche de raisonner comme lui.
+Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il est branché ; pour joindre les autres, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**. Écrire une route n'a rien de compliqué. Savoir lesquelles écrire, et sur quel routeur, demande en revanche de raisonner comme lui : que sait déjà chaque routeur, et que lui manque-t-il ?
 
-Cet article explique donc d'abord comment un routeur choisit où envoyer un paquet, puis applique ce raisonnement à trois schémas, du plus simple au plus difficile : deux routeurs, trois routeurs en ligne, puis deux sites reliés à Internet avec un lien de secours. Pour chacun, la même question : que sait déjà chaque routeur, et que lui manque-t-il ? Un quatrième schéma, quatre routeurs en anneau, sert d'exercice : on y écrit soi-même toutes les routes. Les maquettes se montent dans Cisco Packet Tracer (voir [Télécharger Cisco Packet Tracer](/blog/reseaux/packet-tracer/)).
-
-> **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3, R1 à R4 au schéma 4 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
+> **Matériel** : [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**, dont les trois ports, `Gi0/0` à `Gi0/2`, sont ceux qu'emploient les commandes. PC et routeurs se relient par des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
 
 ## Les quatre schémas
 
