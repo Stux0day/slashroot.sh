@@ -1,7 +1,7 @@
 // Variantes qu'un article MDX peut distinguer avec <Mode pour="."> et filtrer
 // avec <FiltreMode axe="." /> : des axes indépendants, chacun avec ses
-// variantes. Sur les axes à deux variantes, la seconde s'affiche en vert, la
-// première en rouge.
+// variantes. Sur les axes à deux variantes, la seconde s'affiche en vert
+// (seconde: true), la première en rouge.
 
 interface ConfigAxe {
   nom: string;
@@ -9,10 +9,11 @@ interface ConfigAxe {
   // Clé de localStorage et attribut posé sur <html> (data-filtre-…).
   cle: string;
   attribut: string;
-  /** Libellé du choix qui affiche toutes les variantes. */
-  tout: string;
+  /** Libellé du choix qui affiche toutes les variantes ; null pour un
+   *  interrupteur (afficher / masquer), qui n'a pas ce choix. */
+  tout: string | null;
   /** Version courte de `tout`, pour le sélecteur du rail. */
-  toutCourt: string;
+  toutCourt: string | null;
   /** Choix à la première visite : une variante, ou 'tout'. */
   defaut: string;
   /** Choix retenu article par article plutôt que pour tout le site : le
@@ -49,6 +50,22 @@ export const AXES = {
     parArticle: false,
     encadre: true,
   },
+  // Interrupteur : les passages <Mode pour="theorie"> s'affichent ou se
+  // masquent, quel que soit le schéma choisi. « pratique » n'a pas de passage :
+  // c'est l'état où la théorie est masquée.
+  theorie: {
+    nom: 'Théorie',
+    variantes: ['theorie', 'pratique'],
+    cle: 'filtre-theorie',
+    attribut: 'filtreTheorie',
+    tout: null,
+    toutCourt: null,
+    // À la première visite, la théorie précède le schéma ; une fois acquise,
+    // on la masque.
+    defaut: 'theorie',
+    parArticle: true,
+    encadre: false,
+  },
   schema: {
     nom: 'Schéma',
     variantes: ['schema1', 'schema2', 'schema3', 'schema4'],
@@ -72,6 +89,8 @@ export const VARIANTES: Record<Variante, { axe: Axe; libelle: string; court: str
   uefi: { axe: 'demarrage', libelle: 'UEFI', court: 'UEFI', seconde: true },
   openrc: { axe: 'init', libelle: 'OpenRC', court: 'OpenRC', seconde: false },
   systemd: { axe: 'init', libelle: 'systemd', court: 'systemd', seconde: true },
+  theorie: { axe: 'theorie', libelle: 'affichée', court: 'oui', seconde: false },
+  pratique: { axe: 'theorie', libelle: 'masquée', court: 'non', seconde: false },
   schema1: { axe: 'schema', libelle: 'Schéma 1', court: '1', seconde: false },
   schema2: { axe: 'schema', libelle: 'Schéma 2', court: '2', seconde: false },
   schema3: { axe: 'schema', libelle: 'Schéma 3', court: '3', seconde: false },

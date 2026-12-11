@@ -3,7 +3,9 @@
 //
 // Sélecteur de variante, pour les articles qui en traitent plusieurs sur un
 // même axe (src/lib/variantes.ts) : BIOS / UEFI / BIOS + UEFI, OpenRC /
-// systemd, ou les schémas d'un article réseau. Il peut figurer plusieurs fois
+// systemd, ou les schémas d'un article réseau. Un axe sans choix « tout »
+// devient un interrupteur : la théorie d'un article réseau, affichée ou
+// masquée. Il peut figurer plusieurs fois
 // dans une page (dans l'article et dans le rail des commandes) : ceux d'un
 // même axe restent synchronisés.
 //
@@ -41,13 +43,15 @@ const variantes = config.variantes as readonly Variante[];
 // Le rail est étroit : libellés courts (« 1 », « 2 »…), précédés du nom de
 // l'axe quand ils ne se suffisent pas.
 const courts = compact && variantes.some((v) => VARIANTES[v].court !== VARIANTES[v].libelle);
+// Libellé du choix « tout » ; null pour un interrupteur, qui ne l'a pas.
+const tout = compact ? config.toutCourt : config.tout;
 const choix = [
   ...variantes.map((v) => ({
     valeur: v as string,
     libelle: libelles[v] ?? (compact ? VARIANTES[v].court : VARIANTES[v].libelle),
     seconde: variantes.length === 2 && VARIANTES[v].seconde,
   })),
-  { valeur: 'tout', libelle: libelles.tout ?? (compact ? config.toutCourt : config.tout), seconde: false },
+  ...(tout === null ? [] : [{ valeur: 'tout', libelle: libelles.tout ?? tout, seconde: false }]),
 ];
 
 const reglage = {
@@ -55,7 +59,7 @@ const reglage = {
   attribut: config.attribut,
   defaut: config.defaut,
   parArticle: config.parArticle,
-  valides: [...variantes, 'tout'],
+  valides: [...variantes, ...(config.tout === null ? [] : ['tout'])],
 };
 ---
 

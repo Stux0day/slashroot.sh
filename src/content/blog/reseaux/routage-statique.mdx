@@ -2,10 +2,11 @@
 title: 'Comprendre le routage statique'
 description: "Comprendre et configurer le routage statique sur des routeurs Cisco, dans Packet Tracer, en trois schémas de difficulté croissante et un exercice : table de routage, prochain saut, route de retour, route par défaut, route résumée et route flottante."
 pubDate: 'Aug 14 2026'
-updatedDate: 'Dec 11 2026'
+updatedDate: 'Dec 12 2026'
 ---
 
 import FiltreMode from '../../../components/FiltreMode.astro';
+import Filtres from '../../../components/Filtres.astro';
 import Mode from '../../../components/Mode.astro';
 import Replie from '../../../components/Replie.astro';
 import Lab from '../../../components/reseau/Lab.astro';
@@ -114,13 +115,16 @@ Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il e
 
 ## Les quatre schémas
 
-Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le schéma 1 s'ouvre sur la théorie : [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route) ; les suivants la supposent acquise. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil. Chaque schéma a ses fichiers Packet Tracer : une maquette de départ, prête à configurer, et un corrigé ; l'exercice, une activité qui vérifie la solution.
+Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. La théorie, [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route), les précède : le filtre *Théorie* la masque une fois acquise. Le filtre *Schéma* affiche un schéma à la fois ; le rappel des commandes suit, rangé par appareil. Chaque schéma a ses fichiers Packet Tracer : une maquette de départ, prête à configurer, et un corrigé ; l'exercice, une activité qui vérifie la solution.
 
 </Mode>
 
+<Filtres>
+<FiltreMode axe="theorie" />
 <FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', schema4: '4 · exercice', tout: 'les quatre' }} />
+</Filtres>
 
-<Mode pour="schema1">
+<Mode pour="theorie">
 
 ## Comment un routeur choisit sa route
 
@@ -162,6 +166,10 @@ Entre deux routes vers le même réseau, avec le même masque, le routeur dépar
 ### La passerelle des PC
 
 Un PC raisonne comme un routeur réduit au minimum : il joint directement les adresses de son propre réseau, et confie tout le reste à sa **passerelle par défaut**, l'adresse du routeur sur ce réseau. Avec une passerelle fausse, le PC ne sort pas de son réseau, quelles que soient les routes des routeurs.
+
+</Mode>
+
+<Mode pour="schema1">
 
 ## Schéma 1 : deux routeurs
 
