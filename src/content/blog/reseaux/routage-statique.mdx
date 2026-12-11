@@ -111,6 +111,14 @@ Cet article explique donc d'abord comment un routeur choisit où envoyer un paqu
 
 > **Matériel** : des routeurs Cisco **2911**, qui ont trois ports GigabitEthernet (`Gi0/0` à `Gi0/2`) ; R2 au schéma 2, CENTRAL et les deux sites au schéma 3, R1 à R4 au schéma 4 les utilisent tous. Les PC se branchent directement sur les routeurs, et les routeurs entre eux, avec des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
 
+## Les quatre schémas
+
+Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le schéma 1 s'ouvre sur la théorie : [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route) ; les suivants la supposent acquise. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
+
+<FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', schema4: '4 · exercice', tout: 'les quatre' }} />
+
+<Mode pour="schema1">
+
 ## Comment un routeur choisit sa route
 
 ### Ce qu'il sait sans qu'on le lui dise
@@ -151,14 +159,6 @@ Entre deux routes vers le même réseau, avec le même masque, le routeur dépar
 ### La passerelle des PC
 
 Un PC raisonne comme un routeur réduit au minimum : il joint directement les adresses de son propre réseau, et confie tout le reste à sa **passerelle par défaut**, l'adresse du routeur sur ce réseau. Avec une passerelle fausse, le PC ne sort pas de son réseau, quelles que soient les routes des routeurs.
-
-## Les quatre schémas
-
-Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
-
-<FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', schema4: '4 · exercice', tout: 'les quatre' }} />
-
-<Mode pour="schema1">
 
 ## Schéma 1 : deux routeurs
 
