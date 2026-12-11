@@ -105,6 +105,8 @@ export const schema4 = {
   ],
 };
 
+<Mode pour="schema1">
+
 Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il est branché ; pour joindre les autres, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**. Écrire une route n'a rien de compliqué. Savoir lesquelles écrire, et sur quel routeur, demande en revanche de raisonner comme lui : que sait déjà chaque routeur, et que lui manque-t-il ?
 
 > **Matériel** : [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**, dont les trois ports, `Gi0/0` à `Gi0/2`, sont ceux qu'emploient les commandes. PC et routeurs se relient par des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
@@ -112,6 +114,8 @@ Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il e
 ## Les quatre schémas
 
 Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le schéma 1 s'ouvre sur la théorie : [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route) ; les suivants la supposent acquise. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
+
+</Mode>
 
 <FiltreMode axe="schema" libelles={{ schema1: '1 · deux routeurs', schema2: '2 · trois routeurs', schema3: '3 · secours et Internet', schema4: '4 · exercice', tout: 'les quatre' }} />
 
