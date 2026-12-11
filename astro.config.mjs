@@ -1,13 +1,24 @@
 // @ts-check
 
+import { rehypeHeadingIds, unified } from '@astrojs/markdown-remark';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import { defineConfig, fontProviders } from 'astro/config';
+import { rehypeEspacesInsecables } from './src/lib/typographie.ts';
 
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://sudo.servebeer.com',
 	integrations: [mdx(), sitemap()],
+	markdown: {
+		// Moteur unified (remark et rehype) plutôt que satteri, celui d'Astro 7
+		// par défaut : les plugins rehype de unified s'appliquent aussi aux
+		// articles MDX, qui ne passent pas par satteri. Le plugin rend
+		// insécables les espaces de la ponctuation française
+		// (src/lib/typographie.ts). Il vient après rehypeHeadingIds, pour que
+		// les identifiants des titres restent calculés sur le texte d'origine.
+		processor: unified({ rehypePlugins: [rehypeHeadingIds, rehypeEspacesInsecables] }),
+	},
 	// L'ancienne page /about ne contenait que du texte de démonstration :
 	// elle renvoie vers l'accueil, qui présente le profil.
 	redirects: {

@@ -14,6 +14,8 @@
 // écran, il garde une largeur minimale et défile à l'horizontale : réduit à la
 // largeur d'un téléphone, ses adresses deviendraient illisibles.
 
+import { espacesInsecables } from '../../lib/typographie';
+
 type Type = 'routeur' | 'pc' | 'nuage';
 type Place = 'dessous' | 'dessus' | 'gauche' | 'droite';
 type Ancre = 'start' | 'middle' | 'end';
@@ -273,7 +275,7 @@ const flechesRouteur = [
   <button type="button" class="topologie__agrandir" aria-label={`Agrandir : ${titre}`}>
     <span aria-hidden="true">⤢</span> agrandir
   </button>
-  {legende && <figcaption id={`${id}-legende`}>{legende}</figcaption>}
+  {legende && <figcaption id={`${id}-legende`}>{espacesInsecables(legende)}</figcaption>}
 </figure>
 
 <style>

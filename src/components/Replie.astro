@@ -21,13 +21,15 @@ interface Props {
   solution?: boolean;
 }
 
+import { espacesInsecables } from '../lib/typographie';
+
 const { titre, solution = false } = Astro.props;
 ---
 
 <details class="replie" data-solution={solution ? '' : undefined}>
   <summary class="replie__titre">
     <span class="replie__fleche" aria-hidden="true">▸</span>
-    {titre}
+    {espacesInsecables(titre)}
   </summary>
   <div class="replie__corps">
     <slot />

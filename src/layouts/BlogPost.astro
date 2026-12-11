@@ -9,6 +9,7 @@ import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
 import { SITE_TITLE } from '../consts';
 import type { Commande } from '../lib/commandes';
+import { espacesInsecables } from '../lib/typographie';
 import { AXES, VARIANTES, type Axe, type Variante } from '../lib/variantes';
 
 // ---------------------------------------------------------------------------
@@ -180,7 +181,7 @@ if (parAppareil) {
 
 				<div class="article__corps">
 					<header class="entete">
-						<h1>{title}</h1>
+						<h1>{espacesInsecables(title)}</h1>
 
 						{
 							DISPOSITION === 'sobre' && (

@@ -3,6 +3,7 @@
 // Partagée par l'index des articles (/blog/) et les pages de dossier.
 import type { CollectionEntry } from 'astro:content';
 import FormattedDate from './FormattedDate.astro';
+import { espacesInsecables } from '../lib/typographie';
 
 interface Props {
 	articles: CollectionEntry<'blog'>[];
@@ -23,7 +24,7 @@ const sousDossier = (id: string) => {
 			<li class="ligne">
 				<a href={`/blog/${article.id}/`}>
 					{sousDossier(article.id) && <span class="sous">{sousDossier(article.id)}</span>}
-					<span class="titre">{article.data.title}</span>
+					<span class="titre">{espacesInsecables(article.data.title)}</span>
 				</a>
 				<span class="date">
 					<FormattedDate date={article.data.pubDate} />

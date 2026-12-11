@@ -35,6 +35,11 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 - Blocs : `bash` pour les commandes (sans invite ni commentaire), `text` pour les sorties et les fichiers sans
   langage adapté. Le rappel des commandes (`src/lib/commandes.ts`) relève les blocs `bash` et sans langage, mais
   pas un script qui commence par `#!` ; les blocs de commandes Cisco IOS restent sans langage pour y figurer.
+- Ponctuation : espaces ordinaires avant `:` `;` `?` `!` `»` et après `«`. `src/lib/typographie.ts` les rend insécables
+  à la compilation (plugin rehype du moteur `unified`, déclaré dans `astro.config.mjs`), sans toucher au code ni aux
+  identifiants des titres. Un composant qui affiche un texte d'article hors du Markdown (titre, `<Replie titre>`,
+  légende d'un schéma) passe par `espacesInsecables()`. Après une modification d'un plugin Markdown, compiler avec
+  `npx astro build --force` : le cache des collections ne voit pas ce changement.
 - Articles réseau (`.mdx`, exemples : `reseaux/routage-statique.mdx`, `reseaux/configuration-de-base-routeur.mdx`) :
   - schémas : `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site, coordonnées données
     par l'article), avec toutes les adresses dessus (« Gi0/1\n10.0.12.1 », passerelle sous chaque PC) et un bouton
