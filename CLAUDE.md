@@ -47,8 +47,7 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
   - chaque bloc de commandes dans `<Sur appareil="R1">` (`src/components/reseau/Sur.astro`) : en-tête au nom de
     l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner ;
   - plusieurs maquettes : chacune dans `<Mode pour="schema1">` et un `<FiltreMode axe="schema" />` avant la première
-    (un schéma à la fois, choix retenu article par article ; le choisir mène au titre qui précède son dessin),
-    `<FiltreMode aller="schema2" />` en fin de schéma ; la
+    (un schéma à la fois, choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma ; la
     théorie du début va dans le passage du schéma 1, après le sélecteur : les schémas suivants la supposent acquise,
     et un lien vers son titre l'affiche ;
   - exercice (schéma 4 du routage statique) : indices dans des `<Replie>`, solution dans

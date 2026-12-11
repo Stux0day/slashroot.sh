@@ -16,9 +16,7 @@
 // affiché.
 //
 // Avec `aller`, le composant n'est qu'un bouton, « Passer au schéma 2 » par
-// exemple : il choisit cette variante et ramène au début de son passage. Sur
-// un axe à parties entières (`defiler` dans variantes.ts), tout choix d'une
-// variante, dans l'article comme dans le rail, mène aussi à son passage.
+// exemple : il choisit cette variante et ramène au début de son passage.
 
 import { AXES, VARIANTES, reglesDeMasquage, type Axe, type Variante } from '../lib/variantes';
 
@@ -57,7 +55,6 @@ const reglage = {
   attribut: config.attribut,
   defaut: config.defaut,
   parArticle: config.parArticle,
-  defiler: config.defiler,
   valides: [...variantes, 'tout'],
 };
 ---
@@ -216,7 +213,6 @@ const reglage = {
     attribut: string;
     defaut: string;
     parArticle: boolean;
-    defiler: boolean;
     valides: string[];
   }
 
@@ -272,22 +268,6 @@ const reglage = {
     montrer(location.hash, true);
     addEventListener('hashchange', () => montrer(location.hash, false));
 
-    // Mène au début d'un passage, dans l'article : le rail porte lui aussi
-    // des data-mode, et il vient avant dans la page. Le début, c'est le titre
-    // qui précède le premier dessin du passage, « Schéma 1 : deux routeurs »
-    // plutôt que la théorie qui l'ouvre ; à défaut, son premier titre. Les
-    // titres ont une marge de défilement qui les garde sous la barre du haut.
-    const allerAuPassage = (valeur: string) => {
-      const passage = document.querySelector<HTMLElement>(`.prose [data-mode="${valeur}"]`);
-      if (!passage) return;
-      const dessin = passage.querySelector('figure');
-      const avantLeDessin = dessin
-        ? [...passage.querySelectorAll<HTMLElement>('h2')].filter((h) => h.compareDocumentPosition(dessin) & Node.DOCUMENT_POSITION_FOLLOWING)
-        : [];
-      const cible = avantLeDessin.at(-1) ?? passage.querySelector<HTMLElement>('h2, h3') ?? passage;
-      cible.scrollIntoView({ block: 'start', behavior: reduit.matches ? 'auto' : 'smooth' });
-    };
-
     boutons.forEach((b) => {
       b.addEventListener('click', () => {
         const valeur = b.dataset.filtre ?? 'tout';
@@ -295,10 +275,16 @@ const reglage = {
         try {
           localStorage.setItem(cle, valeur);
         } catch {}
-        // Le bouton « Passer au schéma 2 », ou n'importe quel sélecteur d'un
-        // axe à parties entières : on va au passage choisi. « Tout » ne
-        // déplace pas la page.
-        if (b.hasAttribute('data-defiler') || (reglage.defiler && valeur !== 'tout')) allerAuPassage(valeur);
+        if (b.hasAttribute('data-defiler')) {
+          // Le premier titre du passage, dans l'article : le rail porte lui
+          // aussi des data-mode, et il vient avant dans la page. Les titres ont
+          // une marge de défilement qui les garde sous la barre du haut.
+          const passage = document.querySelector<HTMLElement>(`.prose [data-mode="${valeur}"]`);
+          (passage?.querySelector<HTMLElement>('h2, h3') ?? passage)?.scrollIntoView({
+            block: 'start',
+            behavior: reduit.matches ? 'auto' : 'smooth',
+          });
+        }
       });
     });
   });
