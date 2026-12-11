@@ -22,6 +22,10 @@ interface ConfigAxe {
    *  passage n'est qu'un bloc que le filtre affiche ou masque : pour des
    *  parties entières d'article, qui ont déjà leur titre. */
   encadre: boolean;
+  /** Choisir une variante mène à son passage, depuis n'importe quel
+   *  sélecteur : pour des parties entières d'article. Les petits passages
+   *  dispersés dans le texte (BIOS, UEFI) n'ont pas de début où aller. */
+  defiler: boolean;
 }
 
 export const AXES = {
@@ -37,6 +41,7 @@ export const AXES = {
     defaut: 'tout',
     parArticle: false,
     encadre: true,
+    defiler: false,
   },
   init: {
     nom: "Système d'initialisation",
@@ -48,6 +53,7 @@ export const AXES = {
     defaut: 'tout',
     parArticle: false,
     encadre: true,
+    defiler: false,
   },
   schema: {
     nom: 'Schéma',
@@ -61,6 +67,7 @@ export const AXES = {
     defaut: 'schema1',
     parArticle: true,
     encadre: false,
+    defiler: true,
   },
 } as const satisfies Record<string, ConfigAxe>;
 
