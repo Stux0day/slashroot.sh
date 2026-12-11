@@ -51,7 +51,14 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
     avant le sélecteur, et la théorie, après lui, vont dans les passages du schéma 1 : les autres schémas commencent
     directement sous le sélecteur, et supposent la théorie acquise ;
   - exercice (schéma 4 du routage statique) : indices dans des `<Replie>`, solution dans
-    `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs.
+    `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
+  - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`
+    (`src/components/reseau/Lab.astro`), qui lit leur taille à la compilation (un fichier absent fait échouer le
+    build). Par maquette, un départ et un corrigé (`.pkt`) ; pour l'exercice, une activité (`.pka`) dont
+    *Check Results* lance des pings et contrôle des lignes `ip route` de la configuration (repérées par leur texte,
+    donc dans n'importe quel ordre). Enregistrés avec Packet Tracer 9.0.1. Une activité se règle dans l'assistant
+    (*Extensions* → *Activity Wizard*) et s'enregistre par son bouton *Save* : enregistrée par script, elle perd ses
+    tests de connectivité et son arbre d'évaluation.
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 

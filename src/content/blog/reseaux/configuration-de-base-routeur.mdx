@@ -6,6 +6,7 @@ updatedDate: 'Dec 11 2026'
 ---
 
 import Replie from '../../../components/Replie.astro';
+import Lab from '../../../components/reseau/Lab.astro';
 import Sur from '../../../components/reseau/Sur.astro';
 import Topologie from '../../../components/reseau/Topologie.astro';
 
@@ -48,6 +49,13 @@ Cet article la détaille sur un routeur Cisco 2911, dans Packet Tracer (voir [T�
 - PC1, relié au port `Gi0/0` du routeur par un câble croisé (*Copper Cross-Over*) : il testera l'accès à distance.
 
 Sur PC1, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. PC-ADMIN n'a pas besoin d'adresse : le câble console n'est pas un lien réseau, il relie directement le poste à la ligne de commande du routeur.
+
+Le fichier de départ fournit la maquette montée : appareils câblés, PC1 adressé, routeur vierge. Le corrigé contient R1 configuré comme à la fin de cet article, avec les mots de passe des exemples : `mot_de_passe_admin` pour le compte `admin`, `mot_de_passe_enable` pour `enable`.
+
+<Lab fichiers={[
+  { nom: 'configurer-routeur-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC1 adressé, routeur vierge' },
+  { nom: 'configurer-routeur-corrige.pkt', titre: 'Corrigé', detail: 'R1 configuré comme à la fin de l’article' },
+]} />
 
 ## Ce qu'il faut protéger
 

@@ -1,0 +1,122 @@
+---
+// src/components/reseau/Lab.astro
+//
+// Fichiers Packet Tracer d'une maquette, à télécharger, dans un article MDX :
+//
+//   <Lab fichiers={[
+//     { nom: 'routage-schema1-depart.pkt', titre: 'Maquette de départ', detail: 'routeurs vierges' },
+//     { nom: 'routage-schema1-corrige.pkt', titre: 'Corrigé', detail: 'routeurs configurés' },
+//   ]} />
+//
+// Les fichiers sont rangés dans public/labs/. Leur taille est lue à la
+// compilation : un fichier absent fait échouer le build, plutôt que de publier
+// un lien mort. Ils sont enregistrés avec Packet Tracer 9.0.1, et une version
+// plus ancienne refuse de les ouvrir : le bloc le signale.
+
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { espacesInsecables } from '../../lib/typographie';
+
+interface Fichier {
+  /** Nom du fichier dans public/labs/. */
+  nom: string;
+  /** Ce qu'est le fichier : « Maquette de départ », « Corrigé ». */
+  titre: string;
+  /** Ce qu'il contient, en quelques mots. */
+  detail: string;
+}
+
+interface Props {
+  fichiers: Fichier[];
+}
+
+const { fichiers } = Astro.props;
+
+const liens = fichiers.map((f) => {
+  const octets = statSync(join(process.cwd(), 'public', 'labs', f.nom)).size;
+  return {
+    href: `/labs/${f.nom}`,
+    titre: espacesInsecables(f.titre),
+    detail: espacesInsecables(f.detail),
+    // Espace insécable entre le nombre et l'unité.
+    format: `.${f.nom.split('.').pop()} · ${Math.max(1, Math.round(octets / 1024))} Ko`,
+  };
+});
+---
+
+<div class="lab">
+  <p class="lab__entete"><span class="lab__fleche" aria-hidden="true">↓</span> Fichiers Packet Tracer</p>
+  <ul class="lab__liste">
+    {
+      liens.map((l) => (
+        <li class="lab__fichier">
+          <a class="lab__lien" href={l.href} download>
+            {l.titre}
+          </a>
+          <span class="lab__format">{l.format}</span>
+          <span class="lab__detail">{l.detail}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="lab__version">Packet Tracer 9.0.1 ou plus récent</p>
+</div>
+
+<style>
+  .lab {
+    margin: 1.5rem 0;
+    padding: 0.55rem 0.9rem 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  .lab__entete,
+  .lab__version {
+    margin: 0;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+  }
+
+  .lab__fleche {
+    color: var(--signal);
+  }
+
+  /* Plus précis que les listes de l'article (.prose ul, .prose li), qui
+     ajoutent un retrait et des puces. */
+  .lab .lab__liste {
+    margin: 0.35rem 0 0.45rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lab .lab__fichier {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.6rem;
+    margin: 0;
+    padding: 0.3rem 0;
+  }
+
+  .lab .lab__fichier + .lab__fichier {
+    border-top: 1px solid var(--rule);
+  }
+
+  .lab__lien {
+    font-weight: 600;
+  }
+
+  .lab__format {
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+  }
+
+  .lab__detail {
+    flex-basis: 100%;
+    color: var(--text);
+    font-size: 0.92rem;
+  }
+</style>

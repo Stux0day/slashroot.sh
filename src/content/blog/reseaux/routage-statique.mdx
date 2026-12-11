@@ -8,6 +8,7 @@ updatedDate: 'Dec 11 2026'
 import FiltreMode from '../../../components/FiltreMode.astro';
 import Mode from '../../../components/Mode.astro';
 import Replie from '../../../components/Replie.astro';
+import Lab from '../../../components/reseau/Lab.astro';
 import Sur from '../../../components/reseau/Sur.astro';
 import Topologie from '../../../components/reseau/Topologie.astro';
 
@@ -113,7 +114,7 @@ Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il e
 
 ## Les quatre schémas
 
-Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le schéma 1 s'ouvre sur la théorie : [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route) ; les suivants la supposent acquise. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil.
+Chaque schéma reprend ce que le précédent a montré, et y ajoute une difficulté ; le quatrième est un exercice, qui les réunit toutes. Le schéma 1 s'ouvre sur la théorie : [comment un routeur choisit sa route](#comment-un-routeur-choisit-sa-route) ; les suivants la supposent acquise. Le sélecteur en affiche un à la fois ; le rappel des commandes suit, rangé par appareil. Chaque schéma a ses fichiers Packet Tracer : une maquette de départ, prête à configurer, et un corrigé ; l'exercice, une activité qui vérifie la solution.
 
 </Mode>
 
@@ -183,7 +184,12 @@ Deux réseaux locaux, chacun derrière son routeur. Les deux routeurs sont reli�
 
 Le lien entre R1 et R2 est un réseau à part entière, mais il ne porte que deux adresses. Un masque `/30` (`255.255.255.252`) en fournit exactement deux : dans `10.0.12.0/30`, `10.0.12.0` désigne le réseau, `10.0.12.3` est l'adresse de diffusion, et il reste `10.0.12.1` et `10.0.12.2`. Le « 12 » rappelle que le lien relie R1 et R2.
 
-Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*.
+Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés ; le corrigé, les deux routeurs tels qu'à la fin du schéma.
+
+<Lab fichiers={[
+  { nom: 'routage-schema1-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
+  { nom: 'routage-schema1-corrige.pkt', titre: 'Corrigé', detail: 'R1 et R2 configurés, routes comprises' },
+]} />
 
 ### Ce que chaque routeur sait déjà
 
@@ -376,6 +382,11 @@ On ajoute R3, relié au troisième port de R2, avec son propre réseau local et 
 
 </Replie>
 
+<Lab fichiers={[
+  { nom: 'routage-schema2-depart.pkt', titre: 'Maquette de départ', detail: 'le schéma 1 terminé, R3 et PC3 branchés, PC3 adressé' },
+  { nom: 'routage-schema2-corrige.pkt', titre: 'Corrigé', detail: 'les trois routeurs configurés' },
+]} />
+
 Brancher R3 ne suffit pas : R1 n'a aucune route vers `192.168.3.0/24`. Un ping de PC1 vers PC3 reçoit « Destination host unreachable », de la part de `192.168.1.1` : R1.
 
 ### Ce qui manque à chaque routeur
@@ -509,6 +520,11 @@ Une entreprise a deux sites, A et B, chacun avec son réseau local. Les deux sit
 </Replie>
 
 Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les réseaux locaux en `/24`, les liens entre routeurs en `/30`. Le lien entre le routeur central et le FAI porte des adresses publiques. Internet est simulé par une interface de bouclage du FAI, `Loopback0`, d'adresse `203.0.113.10` : une adresse que le routeur porte sans câble, et qui répond au ping comme le ferait un serveur. Les plages `198.51.100.0/24` et `203.0.113.0/24` sont réservées à la documentation.
+
+<Lab fichiers={[
+  { nom: 'routage-schema3-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
+  { nom: 'routage-schema3-corrige.pkt', titre: 'Corrigé', detail: 'les quatre routeurs configurés, routes de secours comprises' },
+]} />
 
 ### Configurer les interfaces
 
@@ -861,6 +877,12 @@ Les adresses de l'entreprise sont toutes prises dans `10.0.0.0/16`. Chaque rése
 
 C'est une nouvelle maquette, dans un nouveau fichier Packet Tracer. L'exercice porte sur les routes : les interfaces se configurent comme aux schémas précédents, avec les blocs ci-dessous, et chaque PC reçoit son adresse, son masque et sa passerelle dans *Desktop* → *IP Configuration*.
 
+Le fichier d'activité fournit la maquette déjà montée, interfaces configurées : on passe alors directement à l'énoncé. Il s'ouvre sur une fenêtre de consignes, dont le bouton *Check Results* vérifie la solution.
+
+<Lab fichiers={[
+  { nom: 'routage-schema4-exercice.pka', titre: 'Exercice', detail: 'maquette montée, interfaces configurées, vérification par Check Results' },
+]} />
+
 <Sur appareil="FAI">
 
 ```
@@ -1023,6 +1045,8 @@ tracert 10.0.99.10
 </Sur>
 
 Le second ne doit plus alterner entre R1 et le FAI : une fois arrivé à R1, il n'affiche plus que R1, à chaque étape, jusqu'à sa limite de 30 sauts. Un ping vers `10.0.99.10` reçoit la réponse de R1 : « Destination host unreachable ».
+
+Dans le fichier d'activité, *Check Results* fait une partie de ces vérifications. Il lance six pings, entre les PC et vers le FAI, et contrôle les routes qui n'admettent qu'une réponse : celles du FAI, de R2, de R4, et trois des routes de R1. R3 a le choix de son côté de l'anneau, et R1 peut joindre les réseaux de R2 et de R3 par une route résumée ou par deux : ces routes-là, seuls les pings les vérifient. Une route qui manque s'affiche dans l'onglet *Assessment Items*, avec un indice. Un ping peut échouer au premier essai, le temps que les routeurs découvrent les adresses MAC de leurs voisins : on relance alors la vérification.
 
 ### La solution
 
