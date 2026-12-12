@@ -14,6 +14,50 @@ Sous Windows PowerShell, `npm run dev -- --host` échoue (le `--` est avalé par
 Un `astro build` peut échouer sur `EBUSY: resource busy or locked` (fichier de `dist/` verrouillé par l'antivirus) :
 supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
 
+## Publication
+
+- Serveur web : Debian 13 et Apache, à `192.168.1.253` sur le réseau local. Connexion en `root` par SSH, avec la clé
+  déjà chargée sur le poste, sans mot de passe : `ssh root@192.168.1.253` (de même pour `scp`).
+- Il sert le site en HTTP sur le réseau local (`http://192.168.1.253`) et en HTTPS sous `https://sudo.servebeer.com`
+  (certificat Let's Encrypt), depuis le même dossier (`/etc/apache2/sites-enabled/slashroot.conf`).
+- Une version par commit : `/var/www/slashroot.sh/releases/<empreinte complète du commit>/`, le contenu de `dist/`.
+  Le lien `/var/www/slashroot.sh/current`, racine d'Apache, désigne la version en ligne. Les anciennes versions
+  restent : revenir en arrière, c'est remettre `current` sur l'une d'elles. `/srv/slashroot.sh`, sur le serveur, est un
+  ancien clone (novembre 2026) : il ne sert pas à la publication.
+- Le serveur n'a pas Node : on construit sur le poste, à partir du commit, jamais de la copie de travail.
+  `src/pages/zz-test-poses.astro`, page d'essai non suivie par Git, partirait sinon en ligne et dans le plan du site.
+
+Publier le dernier commit, une fois poussé (`git push origin main`), sous PowerShell, depuis la racine du dépôt :
+
+```powershell
+$sha = git rev-parse HEAD
+$tmp = "$env:TEMP\slashroot-$($sha.Substring(0, 7))"
+git worktree add --detach $tmp $sha
+New-Item -ItemType Junction -Path "$tmp\node_modules" -Target "$PWD\node_modules" | Out-Null
+Push-Location $tmp; npx astro build; Pop-Location
+tar.exe -czf "$tmp.tgz" -C "$tmp\dist" .
+scp "$tmp.tgz" "root@192.168.1.253:/tmp/release-$sha.tgz"
+ssh root@192.168.1.253 "set -e; cd /var/www/slashroot.sh; R=releases/$sha; test ! -e `$R; mkdir `$R; tar --no-same-owner -xzf /tmp/release-$sha.tgz -C `$R; chmod -R u=rwX,go=rX `$R; ln -sfn `$R current.new; mv -T current.new current; rm /tmp/release-$sha.tgz; readlink current"
+cmd /c rmdir "$tmp\node_modules"
+git worktree remove $tmp
+Remove-Item "$tmp.tgz"
+```
+
+- Arbre de travail détaché : le build ne voit que les fichiers du commit. La jonction `node_modules` évite un
+  `npm ci` ; la retirer (`cmd /c rmdir`) avant `git worktree remove`, qui risquerait sinon de vider, à travers elle,
+  le `node_modules` du dépôt.
+- Archive écrite dans un fichier puis envoyée par `scp` : PowerShell 5.1 abîme les données binaires passées d'un
+  programme à l'autre par un tube (`tar | ssh`).
+- Dans la commande `ssh`, `$sha` est remplacé par PowerShell, `` `$R `` passe tel quel au shell du serveur.
+  `test ! -e` arrête tout si la version existe déjà (commit republié) : basculer alors seulement le lien.
+- Le lien bascule d'un coup (`ln -sfn` sur un lien neuf, puis `mv -T`) : aucune requête ne tombe entre deux versions.
+- Git écrit sa progression sur la sortie d'erreur : PowerShell 5.1 l'affiche en rouge (`NativeCommandError`), sans
+  que la commande ait échoué.
+- Vérifier : `curl.exe -s http://192.168.1.253/<page>/` ; comparer la liste des fichiers à celle de la version
+  précédente (sur le serveur, `find . -type f | grep -v '^./_astro/' | sort` dans chacune) : seules les ressources
+  de `_astro/`, nommées d'après leur contenu, changent d'une version à l'autre, sauf page ajoutée ou retirée.
+- Revenir à une version : `ssh root@192.168.1.253 "cd /var/www/slashroot.sh && ln -sfn releases/<commit> current.new && mv -T current.new current"`.
+
 ## Pages et polices
 
 - Toute page doit commencer par `<!doctype html>` : sans lui, le navigateur passe en mode de compatibilité
@@ -54,12 +98,18 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
     autres schémas commencent directement sous le titre (ou sous la théorie) ;
   - théorie : dans `<Mode pour="theorie">`, entre l'introduction et le premier schéma. Son filtre est un interrupteur
     (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à
-    la première visite ;
+    la première visite. Avec `railDroit: 'theorie'` dans le frontmatter (routage statique seulement), elle quitte
+    le texte au-delà de 1600 px pour le rail de droite, à la place du sommaire, dans un cadre qui défile seul ; son
+    filtre y disparaît et elle reste affichée. En deçà, ou sans JavaScript, elle reste dans le texte, avec son
+    filtre. C'est un script de `BlogPost.astro` qui la déplace, d'un côté ou de l'autre selon la largeur ;
   - filtres : l'article n'en place pas. Le rail de gauche (`src/layouts/BlogPost.astro`) pose ceux de la théorie et
     des schémas (axes `rail` de `src/lib/variantes.ts`), dans sa section « # filtres », entre la fiche unit et le
-    rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article ; la fiche s'y allège (ni
-    dossier, ni source, ni statistiques). Sur téléphone, le rail passe au-dessus de l'article, filtres compris. Les
-    articles d'installation (BIOS / UEFI, OpenRC / systemd) gardent leurs sélecteurs dans le texte ;
+    rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article. Sur téléphone, le rail passe
+    au-dessus de l'article, filtres compris. Les articles d'installation (BIOS / UEFI, OpenRC / systemd) gardent
+    leurs sélecteurs dans le texte ;
+  - fiche : `fiche: false` dans le frontmatter retire la fiche unit et son titre « # article » du rail de gauche,
+    qui commence alors aux filtres (routage statique seulement). Les deux champs sont déclarés dans
+    `src/content.config.ts` ;
   - exercice (schéma 4 du routage statique) : indices dans des `<Replie>`, solution dans
     `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`

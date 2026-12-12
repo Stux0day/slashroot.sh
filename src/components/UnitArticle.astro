@@ -20,13 +20,9 @@ interface Props {
   statistiques?: Statistiques;
   /** Nom du fichier source ; à défaut, « <fichier>.md ». */
   source?: string;
-  /** Fiche allégée, sans dossier, source ni statistiques : elle laisse la
-   *  place aux filtres de l'article, dans le rail. */
-  allegee?: boolean;
 }
 
-const { title, pubDate, updatedDate, id, statistiques, source, allegee = false } = Astro.props;
-const details = !allegee;
+const { title, pubDate, updatedDate, id, statistiques, source } = Astro.props;
 
 const formatDate = (d: Date | undefined) =>
   d ? d.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
@@ -53,9 +49,9 @@ const enKo = (octets: number) =>
 <span class="ln">  Active: <span class="live">active (published)</span></span>
 <span class="ln">   Since: <span class="v">{formatDate(pubDate)}</span></span>
 {updatedDate && <span class="ln"> Updated: <span class="v">{formatDate(updatedDate)}</span></span>}
-{details && dossier && <span class="ln">  Folder: <span class="v">{dossier}</span></span>}
-{details && fichier && <span class="ln">  Source: <span class="v">{source ?? `.md`}</span></span>}
-{details && statistiques && <span class="ln">   Words: <span class="v">{statistiques.mots}</span></span>}
-{details && statistiques && <span class="ln"> Reading: <span class="v">~{statistiques.lecture} min</span></span>}
-{details && statistiques && <span class="ln">    Size: <span class="v">{enKo(statistiques.taille)}</span></span>}</pre>
+{dossier && <span class="ln">  Folder: <span class="v">{dossier}</span></span>}
+{fichier && <span class="ln">  Source: <span class="v">{source ?? `.md`}</span></span>}
+{statistiques && <span class="ln">   Words: <span class="v">{statistiques.mots}</span></span>}
+{statistiques && <span class="ln"> Reading: <span class="v">~{statistiques.lecture} min</span></span>}
+{statistiques && <span class="ln">    Size: <span class="v">{enKo(statistiques.taille)}</span></span>}</pre>
 </div>

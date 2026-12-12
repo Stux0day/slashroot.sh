@@ -51,6 +51,8 @@ const {
 	commandes = [],
 	axes = [],
 	source,
+	fiche = true,
+	railDroit = 'sommaire',
 } = Astro.props;
 
 const formatDate = (d: Date | undefined) =>
@@ -64,9 +66,14 @@ const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
 // Filtres de l'article (théorie, schémas d'un article réseau : axes `rail`
 // de src/lib/variantes.ts) : leur propre section du rail, sous la fiche,
-// toujours visible, même rappel replié. La fiche s'allège pour leur faire
-// de la place.
+// toujours visible, même rappel replié.
 const axesRail = axes.filter((axe) => AXES[axe].rail);
+
+// Théorie dans le rail de droite (frontmatter `railDroit: 'theorie'`), à la
+// place du sommaire : seulement si l'article en a une. Elle n'y passe que sur
+// grand écran, là où ce rail existe (script après le rail) ; ailleurs, elle
+// reste dans le texte, avec son filtre.
+const theorieADroite = railDroit === 'theorie' && axes.includes('theorie');
 
 // Au-dessus du rappel, un sélecteur par autre axe (démarrage, init) dont
 // des commandes dépendent, dans l'ordre de src/lib/variantes.ts ; l'article
@@ -118,20 +125,29 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 	<body>
 		<Topbar />
 		<main>
-			<article class="article" data-disposition={DISPOSITION}>
+			<article class="article" data-disposition={DISPOSITION} data-theorie-droite={theorieADroite ? '' : undefined}>
+				{/* Avant le texte : la théorie, qui partira dans le rail de droite,
+				    est masquée dans le texte dès son arrivée (règle plus bas). Sans
+				    JavaScript, cette marque manque, et la théorie reste lisible. */}
+				{DISPOSITION === 'rails' && theorieADroite && (
+					<script is:inline>document.documentElement.dataset.theorieRail = '';</script>
+				)}
 				{
 					DISPOSITION === 'rails' && (
-						<aside class="rail rail--gauche" aria-label="Informations sur l'article">
-							<p class="rail__label"># article</p>
-							<UnitArticle
-								title={title}
-								pubDate={pubDate}
-								updatedDate={updatedDate}
-								id={id}
-								statistiques={statistiques}
-								source={source}
-								allegee={axesRail.length > 0}
-							/>
+						<aside class="rail rail--gauche" aria-label={fiche ? "Informations sur l'article" : "Filtres et commandes de l'article"}>
+							{fiche && (
+								<>
+									<p class="rail__label"># article</p>
+									<UnitArticle
+										title={title}
+										pubDate={pubDate}
+										updatedDate={updatedDate}
+										id={id}
+										statistiques={statistiques}
+										source={source}
+									/>
+								</>
+							)}
 							{axesRail.length > 0 && (
 								<section class="filtres" aria-label="Filtres de l'article">
 									<p class="rail__label filtres__titre"># filtres</p>
@@ -247,7 +263,39 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 				</div>
 
 				{
-					DISPOSITION === 'rails' && sommaire.length > 0 && (
+					DISPOSITION === 'rails' && theorieADroite && (
+						<>
+							<aside class="rail rail--droite rail--theorie" aria-label="Théorie">
+								<p class="rail__label"># théorie</p>
+								{/* Le passage <Mode pour="theorie"> du texte vient s'y loger
+								    (script ci-dessous) ; la classe prose lui garde les styles
+								    de l'article, resserrés plus bas. */}
+								<div class="prose theorie" data-theorie></div>
+							</aside>
+							{/* Grand écran : la théorie quitte le texte pour ce rail, et y
+							    retourne quand l'écran rétrécit (le rail disparaît sous
+							    1600 px). Lancé pendant la lecture de la page, sans attendre
+							    la fin du chargement ; d'ici là, une règle plus bas la masque
+							    dans le texte, qui ne bouge donc pas. Sans JavaScript, elle
+							    reste dans le texte. */}
+							<script is:inline>
+								(() => {
+									const cadre = document.querySelector('[data-theorie]');
+									const theorie = document.querySelector('.article__corps [data-mode="theorie"]');
+									if (!cadre || !theorie) return;
+									const repere = document.createComment(' théorie ');
+									theorie.before(repere);
+									const large = matchMedia('(width > 1600px)');
+									const placer = () => (large.matches ? cadre.append(theorie) : repere.after(theorie));
+									placer();
+									large.addEventListener('change', placer);
+								})();
+							</script>
+						</>
+					)
+				}
+				{
+					DISPOSITION === 'rails' && !theorieADroite && sommaire.length > 0 && (
 						<aside class="rail rail--droite" aria-label="Sommaire">
 							<p class="rail__label"># sommaire</p>
 							<nav class="sommaire">
@@ -347,6 +395,94 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 	.sommaire a:focus-visible {
 		color: var(--signal);
 		border-left-color: var(--signal);
+	}
+
+	/* Sans fiche (frontmatter `fiche: false`), le rail commence aux filtres :
+	   pas de marge au-dessus. */
+	.rail--gauche > :first-child {
+		margin-top: 0;
+	}
+
+	/* ---------- Théorie dans le rail de droite ----------
+	   Article à `railDroit: 'theorie'`, au-delà de 1600 px (en deçà, ce rail
+	   disparaît) et avec JavaScript (data-theorie-rail, posé en tête
+	   d'article) : la théorie remplace le sommaire. Le rail s'élargit pour la
+	   lire ; les deux rails ont des largeurs fixes, la colonne du texte prend
+	   le reste. Son filtre n'y sert plus : elle reste affichée. */
+	.rail--theorie {
+		display: none;
+	}
+
+	@media (width > 1600px) {
+		:global(html[data-theorie-rail]) .article[data-disposition='rails'][data-theorie-droite] {
+			/* 22 rem au moins à gauche : une commande comme
+			   « ip address 192.168.1.1 255.255.255.0 » y tient sans être coupée. */
+			grid-template-columns:
+				clamp(22rem, 21vw, 28rem)
+				minmax(0, 48rem)
+				clamp(22rem, 22vw, 30rem);
+		}
+
+		:global(html[data-theorie-rail]) .rail--theorie {
+			display: block;
+		}
+
+		/* Dans le texte, en attendant le script qui l'emmène dans le rail. */
+		:global(html[data-theorie-rail]) .article__corps :global([data-mode='theorie']) {
+			display: none;
+		}
+
+		/* Dans le rail, elle s'affiche quel que soit le choix de son filtre,
+		   qui disparaît (règle suivante). */
+		.rail--theorie :global([data-mode='theorie']) {
+			display: block !important;
+		}
+
+		:global(html[data-theorie-rail]) .filtres :global(.filtre-mode[data-axe='theorie']) {
+			display: none;
+		}
+	}
+
+	/* Un cadre qui défile seul, à la hauteur de l'écran, comme le rappel des
+	   commandes. Le texte garde les styles de l'article (classe prose), en
+	   plus petit. */
+	.rail--theorie .theorie {
+		max-height: calc(100vh - var(--hauteur-barre, 4.5rem) - var(--haut-article, 1.5rem) - 3.5rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 0 0.9rem 0 1.1rem;
+		border-left: 1px solid var(--rule);
+		font-size: 0.9rem;
+		line-height: 1.65;
+		scrollbar-width: thin;
+		scrollbar-color: var(--rule) transparent;
+	}
+
+	.rail--theorie .theorie :global(.partie > :first-child) {
+		margin-top: 0;
+	}
+
+	.rail--theorie .theorie :global(h2) {
+		margin: 0 0 1rem;
+		font-size: 1.2rem;
+	}
+
+	.rail--theorie .theorie :global(h3) {
+		margin: 1.75rem 0 0.5rem;
+		font-size: 1rem;
+	}
+
+	/* Les ancres visent le haut du cadre, pas le dessous de la barre. */
+	.rail--theorie .theorie :global(:is(h2, h3)) {
+		scroll-margin-top: 0.5rem;
+	}
+
+	.rail--theorie .theorie :global(table) {
+		font-size: 0.85em;
+	}
+
+	.rail--theorie .theorie :global(:is(th, td)) {
+		padding: 0.35rem 0.5rem;
 	}
 
 	/* ---------- En-tête ---------- */
@@ -875,6 +1011,28 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		};
 		recompter();
 		new MutationObserver(recompter).observe(document.documentElement, { attributes: true });
+	}
+
+	// Lien vers un titre de la théorie, quand elle est dans le rail de droite
+	// (« comment un routeur choisit sa route », dans l'introduction) : seul le
+	// cadre du rail défile. Laissé au navigateur, le lien faisait aussi
+	// défiler l'article, de toute la hauteur dont le rail collant ne peut
+	// plus monter.
+	const cadreTheorie = document.querySelector<HTMLElement>('[data-theorie]');
+	if (cadreTheorie) {
+		document.addEventListener('click', (e) => {
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			const lien = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+			const cible = lien && document.getElementById(decodeURIComponent(lien.hash.slice(1)));
+			if (!lien || !cible || !cadreTheorie.contains(cible)) return;
+			e.preventDefault();
+			history.pushState(null, '', lien.hash);
+			const haut = cible.getBoundingClientRect().top - cadreTheorie.getBoundingClientRect().top + cadreTheorie.scrollTop;
+			cadreTheorie.scrollTo({
+				top: haut - 8,
+				behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+			});
+		});
 	}
 
 	// Petit écran : le rappel passe au-dessus de l'article, replié.

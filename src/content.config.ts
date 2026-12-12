@@ -20,6 +20,13 @@ const blog = defineCollection({
 			// `coerce` comme pour pubDate : `ordre: '100'` entre guillemets est
 			// accepté au lieu de casser le build sur un détail de syntaxe YAML.
 			ordre: z.coerce.number().optional(),
+			// Rails de l'article (src/layouts/BlogPost.astro). `fiche: false`
+			// retire du rail de gauche la fiche unit et son titre « # article ».
+			fiche: z.boolean().optional(),
+			// Rail de droite, sur grand écran : le sommaire (par défaut), ou la
+			// théorie de l'article (passage <Mode pour="theorie">), qui quitte
+			// alors le fil du texte.
+			railDroit: z.enum(['sommaire', 'theorie']).optional(),
 		}),
 });
 
