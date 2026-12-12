@@ -25,12 +25,14 @@
 // « configure terminal » revient sans être la même commande, et la suite
 // d'un appareil doit rester complète pour être collée d'un coup.
 //
+// Un bloc pour « chaque routeur » (<Sur rappel="routeurs">) n'a pas
+// d'appareil à lui : ses commandes portent la marque `routeurs`, et le rappel
+// les range dans la liste de chaque routeur (src/layouts/BlogPost.astro).
+//
 // Les blocs de la solution d'un exercice (<Replie solution>,
 // src/components/Replie.astro) ne sont pas relevés : le rappel, ouvert à côté
-// de l'énoncé, la dévoilerait. Ceux d'un <Sur rappel={false}> non plus : un
-// bloc pour « chaque routeur » n'a pas d'appareil, et le rappel n'est rangé
-// que par appareil. Ils comptent tout de même dans le rang des blocs, qui
-// doit suivre l'ordre des blocs de la page.
+// de l'énoncé, la dévoilerait. Ils comptent tout de même dans le rang des
+// blocs, qui doit suivre l'ordre des blocs de la page.
 
 import { estVariante, type Variante } from './variantes';
 
@@ -45,6 +47,9 @@ export interface Commande {
   /** Appareil qui reçoit la commande, si elle figure dans un bloc
    *  <Sur appareil="…">. */
   appareil?: string;
+  /** Commande d'un bloc pour chaque routeur (<Sur rappel="routeurs">) : le
+   *  rappel la range dans la liste de chaque routeur. */
+  routeurs?: boolean;
   /** Rang, dans l'article, du bloc de code où figure la commande (la
    *  première fois) : 0 pour le premier bloc, tous langages confondus. Le
    *  rappel y ramène. */
@@ -109,13 +114,20 @@ export function releverCommandes(markdown: string): Commande[] {
   let modeCourant: Variante | undefined;
   let appareilCourant: string | undefined;
   let dansSolution = false;
-  let horsRappel = false;
+  let pourRouteurs = false;
   let rangBloc = -1;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
-    if (!t || dansSolution || horsRappel) return;
+    if (!t || dansSolution) return;
     if (appareilCourant) {
-      trouvees.push({ texte: t, langage, mode: modeCourant, appareil: appareilCourant, bloc: rangBloc });
+      trouvees.push({
+        texte: t,
+        langage,
+        mode: modeCourant,
+        appareil: appareilCourant,
+        bloc: rangBloc,
+        ...(pourRouteurs ? { routeurs: true } : {}),
+      });
       return;
     }
     const vus = modes.get(t);
@@ -137,10 +149,10 @@ export function releverCommandes(markdown: string): Commande[] {
       else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
       else if (sur) {
         appareilCourant = sur[1];
-        horsRappel = /\brappel=\{false\}/.test(sur[2]);
+        pourRouteurs = /\brappel="routeurs"/.test(sur[2]);
       } else if (/^\s*<\/Sur>/.test(lignes[i])) {
         appareilCourant = undefined;
-        horsRappel = false;
+        pourRouteurs = false;
       }
       // L'attribut solution, hors des guillemets : un titre peut contenir
       // le mot (« Afficher la solution »).

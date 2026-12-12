@@ -72,9 +72,11 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
 type Groupe = { appareil: string; mode?: Variante; commandes: Commande[]; ouvert: boolean };
 const parAppareil = commandes.some((c) => c.appareil);
 const groupes: Groupe[] = [];
+const AUTRES = 'autres commandes';
 if (parAppareil) {
 	for (const c of commandes) {
-		const appareil = c.appareil ?? 'autres commandes';
+		if (c.routeurs) continue;
+		const appareil = c.appareil ?? AUTRES;
 		let groupe = groupes.find((g) => g.appareil === appareil && g.mode === c.mode);
 		if (!groupe) {
 			groupe = { appareil, mode: c.mode, commandes: [], ouvert: !groupes.some((g) => g.mode === c.mode) };
@@ -82,7 +84,20 @@ if (parAppareil) {
 		}
 		groupe.commandes.push(c);
 	}
+	// Un bloc pour « chaque routeur » (<Sur rappel="routeurs">) n'a pas de
+	// groupe : ses commandes terminent la liste de chaque routeur, les PC
+	// exceptés. L'enregistrement (copy …) passe en dernier : collée d'un coup,
+	// la liste s'arrête sur sa question (« Destination filename »), au lieu
+	// de lui donner la ligne suivante pour réponse.
+	const pourRouteurs = commandes
+		.filter((c) => c.routeurs)
+		.sort((a, b) => Number(/^copy\b/.test(a.texte)) - Number(/^copy\b/.test(b.texte)));
+	for (const g of groupes) {
+		if (g.appareil !== AUTRES && !/^PC/i.test(g.appareil)) g.commandes.push(...pourRouteurs);
+	}
 }
+// Commandes affichées : une commande commune aux routeurs compte dans chaque liste.
+const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.length, 0) : commandes.length;
 ---
 
 <!doctype html>
@@ -116,7 +131,7 @@ if (parAppareil) {
 									<summary class="commandes__titre">
 										<span><span class="commandes__diese">#</span> commandes</span>
 										<span class="commandes__compte">
-											<span class="commandes__nombre">{commandes.length}</span>
+											<span class="commandes__nombre">{nombreCommandes}</span>
 											<span class="commandes__fleche" aria-hidden="true">▸</span>
 										</span>
 									</summary>
