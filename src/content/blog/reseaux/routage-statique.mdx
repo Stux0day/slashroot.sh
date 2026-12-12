@@ -119,11 +119,7 @@ export const schema4 = {
 
 ## Comment un routeur choisit sa route
 
-Un routeur relie des réseaux entre eux. Il connaît d'office ceux auxquels il est branché ; pour joindre les autres, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**.
-
-### Ce qu'il sait sans qu'on le lui dise
-
-Dès qu'une interface a une adresse IP et qu'elle est active, le routeur connaît le réseau sur lequel elle se trouve : c'est une route **connectée**. Il n'en sait pas davantage. Un routeur neuf ignore tout des réseaux situés derrière ses voisins, même à un seul câble de distance.
+Un routeur relie des réseaux entre eux. Dès qu'une de ses interfaces a une adresse IP et qu'elle est active, il connaît le réseau sur lequel elle se trouve : c'est une route **connectée**. Il n'en sait pas davantage : un routeur neuf ignore tout des réseaux situés derrière ses voisins, même à un seul câble de distance. Pour les joindre, il lui faut une route, apprise auprès de ses voisins par un protocole de routage, ou écrite à la main : une **route statique**.
 
 ### La table de routage
 

@@ -99,7 +99,8 @@ Remove-Item "$tmp.tgz"
     premier schéma va dans un passage du schéma 1 : les autres schémas commencent directement sous le titre (ou sous
     la théorie). Le routage statique n'en a plus : son matériel est un encart du rail de gauche (ci-dessous) ;
   - théorie : dans `<Mode pour="theorie">`, avant le premier schéma. Au routage statique, elle s'ouvre,
-    sous son titre, sur l'introduction de l'article, déplacée là à la demande. Son filtre est un interrupteur
+    sous son titre, sur un seul paragraphe : l'introduction de l'article, déplacée là, et « Ce qu'il sait sans qu'on
+    le lui dise », fondus ensemble à la demande. Son filtre est un interrupteur
     (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à
     la première visite. Avec `railDroit: 'theorie'` dans le frontmatter (routage statique seulement), elle quitte
     le texte au-delà de 1600 px pour le rail de droite, à la place du sommaire, dans un cadre qui défile seul ; son
