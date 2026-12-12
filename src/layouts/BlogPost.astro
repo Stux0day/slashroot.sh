@@ -417,7 +417,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 
 	/* ---------- Encarts (src/components/Encart.astro) ----------
 	   Un court passage de l'article, sous son titre : le texte de l'article
-	   (classe prose), en plus petit. */
+	   (classe prose), en plus petit, avec le filet rouge à gauche des
+	   encadrés du texte (blockquote), qu'il était avant de passer au rail. */
 	.encart {
 		margin-top: 1.5rem;
 	}
@@ -429,6 +430,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 	/* `.encart` devant : la règle .prose, plus bas dans la feuille, l'emporterait
 	   à égalité. */
 	.encart .encart__texte {
+		padding-left: 1rem;
+		border-left: 2px solid var(--signal);
 		font-size: 0.86rem;
 		line-height: 1.6;
 	}
