@@ -49,14 +49,17 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
     Un bloc commun à tous les routeurs (`<Sur appareil="chaque routeur" rappel="routeurs">`) n'a pas de groupe dans le
     rappel : ses commandes terminent la liste de chaque routeur (pas des PC), l'enregistrement (`copy …`) en dernier,
     après les vérifications. Dans le rappel, chaque commande a son bouton de copie ; une liste n'en a pas ;
-  - plusieurs maquettes : chacune dans `<Mode pour="schema1">` et un `<FiltreMode axe="schema" />` avant la première
-    (un schéma à la fois, choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma ;
-    l'introduction, avant les sélecteurs, va dans un passage du schéma 1 : les autres schémas commencent directement
-    sous eux ;
-  - théorie : dans `<Mode pour="theorie">`, entre les sélecteurs et le premier schéma, avec son propre filtre,
-    `<FiltreMode axe="theorie" />`, placé avant celui des schémas : un interrupteur (affichée ou masquée, sans choix
-    « tout »), indépendant du schéma choisi, retenu article par article, affichée à la première visite. Les deux
-    sélecteurs vont dans `<Filtres>` (`src/components/Filtres.astro`), qui les serre en un seul bloc ;
+  - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, choix retenu article par
+    article), `<FiltreMode aller="schema2" />` en fin de schéma ; l'introduction va dans un passage du schéma 1 : les
+    autres schémas commencent directement sous le titre (ou sous la théorie) ;
+  - théorie : dans `<Mode pour="theorie">`, entre l'introduction et le premier schéma. Son filtre est un interrupteur
+    (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à
+    la première visite ;
+  - filtres : l'article n'en place pas. Le rail de gauche (`src/layouts/BlogPost.astro`) pose ceux de la théorie et
+    des schémas (axes `rail` de `src/lib/variantes.ts`), dans sa section « # filtres », entre la fiche unit et le
+    rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article ; la fiche s'y allège (ni
+    dossier, ni source, ni statistiques). Sur téléphone, le rail passe au-dessus de l'article, filtres compris. Les
+    articles d'installation (BIOS / UEFI, OpenRC / systemd) gardent leurs sélecteurs dans le texte ;
   - exercice (schéma 4 du routage statique) : indices dans des `<Replie>`, solution dans
     `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`

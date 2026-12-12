@@ -2,6 +2,7 @@
 import { type CollectionEntry, getCollection, render } from 'astro:content';
 import BlogPost from '../../layouts/BlogPost.astro';
 import { releverCommandes } from '../../lib/commandes';
+import { axesDe } from '../../lib/variantes';
 
 export async function getStaticPaths() {
 	const posts = await getCollection('blog');
@@ -28,6 +29,8 @@ const mots = corps
 
 // Rappel des commandes de l'article, sous la fiche unit (src/lib/commandes.ts).
 const commandes = releverCommandes(corps);
+// Axes de ses passages <Mode> : ceux qui ont leur filtre dans le rail.
+const axes = axesDe(corps);
 
 const statistiques = {
 	mots,
@@ -36,6 +39,6 @@ const statistiques = {
 };
 ---
 
-<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes} source={post.filePath?.split('/').pop()}>
+<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes} axes={axes} source={post.filePath?.split('/').pop()}>
 	<Content />
 </BlogPost>

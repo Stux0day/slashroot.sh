@@ -35,6 +35,8 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	source?: string;
 	/** Commandes relevées dans l'article (src/lib/commandes.ts). */
 	commandes?: Commande[];
+	/** Axes des passages <Mode> de l'article (src/lib/variantes.ts). */
+	axes?: Axe[];
 };
 
 const {
@@ -47,6 +49,7 @@ const {
 	headings = [],
 	statistiques,
 	commandes = [],
+	axes = [],
 	source,
 } = Astro.props;
 
@@ -59,10 +62,17 @@ const dossier = (id?.split('/').slice(0, -1) ?? []).join('/');
 // détaillé, illisible dans un rail étroit.
 const sommaire = headings.filter((h) => h.depth === 2 || h.depth === 3);
 
-// Un sélecteur dans le rail par axe (démarrage, init) dont des commandes
-// dépendent, dans l'ordre de src/lib/variantes.ts.
-const axesFiltres = (Object.keys(AXES) as Axe[]).filter((axe) =>
-	commandes.some((c) => c.mode && VARIANTES[c.mode].axe === axe),
+// Filtres de l'article (théorie, schémas d'un article réseau : axes `rail`
+// de src/lib/variantes.ts) : leur propre section du rail, sous la fiche,
+// toujours visible, même rappel replié. La fiche s'allège pour leur faire
+// de la place.
+const axesRail = axes.filter((axe) => AXES[axe].rail);
+
+// Au-dessus du rappel, un sélecteur par autre axe (démarrage, init) dont
+// des commandes dépendent, dans l'ordre de src/lib/variantes.ts ; l'article
+// a le sien dans le texte.
+const axesFiltres = (Object.keys(AXES) as Axe[]).filter(
+	(axe) => !AXES[axe].rail && commandes.some((c) => c.mode && VARIANTES[c.mode].axe === axe),
 );
 
 // Article réseau (blocs <Sur appareil="…">) : le rappel range les commandes
@@ -120,7 +130,14 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 								id={id}
 								statistiques={statistiques}
 								source={source}
+								allegee={axesRail.length > 0}
 							/>
+							{axesRail.length > 0 && (
+								<section class="filtres" aria-label="Filtres de l'article">
+									<p class="rail__label filtres__titre"># filtres</p>
+									{axesRail.map((axe) => <FiltreMode axe={axe} compact />)}
+								</section>
+							)}
 							{/* Rappel des commandes : un clic sur une commande ramène à son
 							    bloc dans l'article, le bouton la copie. Ouvert sur
 							    ordinateur ; replié au-dessus de l'article sur petit écran
@@ -529,9 +546,35 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		line-height: 1.65;
 	}
 
+	/* ---------- Filtres de l'article ----------
+	   Entre la fiche et le rappel des commandes. Deux colonnes, le nom des
+	   axes puis leurs sélecteurs : ceux-ci s'alignent, quelle que soit la
+	   longueur du nom (« théorie », « schéma »). */
+	.filtres {
+		display: grid;
+		grid-template-columns: max-content minmax(0, 1fr);
+		gap: 0.5rem 0.75rem;
+		margin-top: 1.5rem;
+	}
+
+	.filtres__titre {
+		grid-column: 1 / -1;
+		margin-bottom: 0.2rem;
+	}
+
+	/* Chaque sélecteur reprend les deux colonnes de la section (subgrid), et
+	   leur écart (gap: normal). */
+	.rail .filtres :global(.filtre-mode) {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: subgrid;
+		gap: normal;
+		margin: 0;
+	}
+
 	/* ---------- Rappel des commandes ----------
-	   Sous la fiche unit. La liste défile dans son propre cadre : le rail
-	   est collant et doit tenir dans l'écran. */
+	   Sous la fiche unit et les filtres. La liste défile dans son propre
+	   cadre : le rail est collant et doit tenir dans l'écran. */
 	.commandes {
 		margin-top: 1.5rem;
 	}
@@ -841,7 +884,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 	}
 
 	// Grand écran : le rail ne bouge pas, la liste des commandes s'arrête au
-	// bas de l'écran (sa hauteur dépend de celle de la fiche unit au-dessus).
+	// bas de l'écran (sa hauteur dépend de ce qui la précède : la fiche unit,
+	// les filtres).
 	const liste = document.querySelector<HTMLElement>('.commandes__defilement');
 	const rail = document.querySelector<HTMLElement>('.rail--gauche');
 	if (liste && rail) {

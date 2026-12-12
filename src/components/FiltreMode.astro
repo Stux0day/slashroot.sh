@@ -5,9 +5,10 @@
 // même axe (src/lib/variantes.ts) : BIOS / UEFI / BIOS + UEFI, OpenRC /
 // systemd, ou les schémas d'un article réseau. Un axe sans choix « tout »
 // devient un interrupteur : la théorie d'un article réseau, affichée ou
-// masquée. Il peut figurer plusieurs fois
-// dans une page (dans l'article et dans le rail des commandes) : ceux d'un
-// même axe restent synchronisés.
+// masquée. Il peut figurer plusieurs fois dans une page (dans l'article,
+// dans le rail de gauche, en bouton « aller » en fin de passage) : ceux d'un
+// même axe restent synchronisés. Les axes `rail` (variantes.ts) n'en ont
+// que dans le rail, que la mise en page (BlogPost.astro) pose d'elle-même.
 //
 // Le choix est posé sur <html> (data-filtre-mode="bios|uefi|tout",
 // data-filtre-schema="schema1|…|tout"…) et gardé dans le navigateur
@@ -41,8 +42,10 @@ const config = AXES[axe];
 const variantes = config.variantes as readonly Variante[];
 
 // Le rail est étroit : libellés courts (« 1 », « 2 »…), précédés du nom de
-// l'axe quand ils ne se suffisent pas.
-const courts = compact && variantes.some((v) => VARIANTES[v].court !== VARIANTES[v].libelle);
+// l'axe quand ils ne se suffisent pas, comme ceux d'un interrupteur
+// (« affichée », « masquée »). « BIOS » et « UEFI » se passent du nom.
+const nomme =
+  !compact || config.tout === null || variantes.some((v) => VARIANTES[v].court !== VARIANTES[v].libelle);
 // Libellé du choix « tout » ; null pour un interrupteur, qui ne l'a pas.
 const tout = compact ? config.toutCourt : config.tout;
 const choix = [
@@ -92,7 +95,7 @@ const reglage = {
       data-axe={axe}
       data-reglage={JSON.stringify(reglage)}
     >
-      {(!compact || courts) && <span class="filtre-mode__libelle">{courts ? config.nom.toLowerCase() : config.nom}</span>}
+      {nomme && <span class="filtre-mode__libelle">{compact ? config.nom.toLowerCase() : config.nom}</span>}
       <div class="filtre-mode__boutons">
         {choix.map((c) => (
           <button

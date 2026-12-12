@@ -23,6 +23,11 @@ interface ConfigAxe {
    *  passage n'est qu'un bloc que le filtre affiche ou masque : pour des
    *  parties entières d'article, qui ont déjà leur titre. */
   encadre: boolean;
+  /** Sélecteur posé par la mise en page, dans la section « # filtres » du
+   *  rail de gauche, dès que l'article a un passage de l'axe : l'article
+   *  n'en place pas. Sinon, l'article place le sien dans le texte, et le rail
+   *  le reprend au-dessus du rappel quand des commandes en dépendent. */
+  rail: boolean;
 }
 
 export const AXES = {
@@ -38,6 +43,7 @@ export const AXES = {
     defaut: 'tout',
     parArticle: false,
     encadre: true,
+    rail: false,
   },
   init: {
     nom: "Système d'initialisation",
@@ -49,6 +55,7 @@ export const AXES = {
     defaut: 'tout',
     parArticle: false,
     encadre: true,
+    rail: false,
   },
   // Interrupteur : les passages <Mode pour="theorie"> s'affichent ou se
   // masquent, quel que soit le schéma choisi. « pratique » n'a pas de passage :
@@ -65,6 +72,7 @@ export const AXES = {
     defaut: 'theorie',
     parArticle: true,
     encadre: false,
+    rail: true,
   },
   schema: {
     nom: 'Schéma',
@@ -78,6 +86,7 @@ export const AXES = {
     defaut: 'schema1',
     parArticle: true,
     encadre: false,
+    rail: true,
   },
 } as const satisfies Record<string, ConfigAxe>;
 
@@ -89,8 +98,8 @@ export const VARIANTES: Record<Variante, { axe: Axe; libelle: string; court: str
   uefi: { axe: 'demarrage', libelle: 'UEFI', court: 'UEFI', seconde: true },
   openrc: { axe: 'init', libelle: 'OpenRC', court: 'OpenRC', seconde: false },
   systemd: { axe: 'init', libelle: 'systemd', court: 'systemd', seconde: true },
-  theorie: { axe: 'theorie', libelle: 'affichée', court: 'oui', seconde: false },
-  pratique: { axe: 'theorie', libelle: 'masquée', court: 'non', seconde: false },
+  theorie: { axe: 'theorie', libelle: 'affichée', court: 'affichée', seconde: false },
+  pratique: { axe: 'theorie', libelle: 'masquée', court: 'masquée', seconde: false },
   schema1: { axe: 'schema', libelle: 'Schéma 1', court: '1', seconde: false },
   schema2: { axe: 'schema', libelle: 'Schéma 2', court: '2', seconde: false },
   schema3: { axe: 'schema', libelle: 'Schéma 3', court: '3', seconde: false },
@@ -98,6 +107,16 @@ export const VARIANTES: Record<Variante, { axe: Axe; libelle: string; court: str
 };
 
 export const estVariante = (v: string): v is Variante => v in VARIANTES;
+
+/** Axes des passages <Mode pour="…"> d'un article (Markdown brut), dans
+ *  l'ordre de AXES. */
+export const axesDe = (markdown: string): Axe[] => {
+  const vus = new Set<Axe>();
+  for (const [, pour] of markdown.matchAll(/<Mode\s+pour="(\w+)"/g)) {
+    if (estVariante(pour)) vus.add(VARIANTES[pour].axe);
+  }
+  return (Object.keys(AXES) as Axe[]).filter((axe) => vus.has(axe));
+};
 
 /** Règles qui masquent, pour chaque choix d'un axe, les passages des autres
  *  variantes du même axe. Générées : un axe à trois variantes en demande six. */
