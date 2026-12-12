@@ -95,9 +95,11 @@ Remove-Item "$tmp.tgz"
     après les vérifications. Dans le rappel, tous les appareils sont repliés à l'arrivée (demandé : on ouvre celui
     qu'on configure) ; chaque commande a son bouton de copie ; une liste n'en a pas ;
   - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, sans choix « tous », retiré à la
-    demande ; choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma ; l'introduction va dans un passage du schéma 1 : les
-    autres schémas commencent directement sous le titre (ou sous la théorie) ;
-  - théorie : dans `<Mode pour="theorie">`, entre l'introduction et le premier schéma. Son filtre est un interrupteur
+    demande ; choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma. Ce qui précède le
+    premier schéma va dans un passage du schéma 1 : les autres schémas commencent directement sous le titre (ou sous
+    la théorie). Au routage statique, ce passage ne garde que l'encadré du matériel ;
+  - théorie : dans `<Mode pour="theorie">`, entre ce passage et le premier schéma. Au routage statique, elle s'ouvre,
+    sous son titre, sur l'introduction de l'article, déplacée là à la demande. Son filtre est un interrupteur
     (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à
     la première visite. Avec `railDroit: 'theorie'` dans le frontmatter (routage statique seulement), elle quitte
     le texte au-delà de 1600 px pour le rail de droite, à la place du sommaire, dans un cadre qui défile seul ; son
