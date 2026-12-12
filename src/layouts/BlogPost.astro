@@ -79,7 +79,16 @@ const theorieADroite = railDroit === 'theorie' && axes.includes('theorie');
 // src/components/Encart.astro) vont en tête du rail de gauche, qui le
 // précède dans la page. Ils arrivent par Astro.locals, propre à chaque page.
 const corps = await Astro.slots.render('default');
-const encarts = Astro.locals.encarts ?? [];
+// Les encarts d'un même titre (les fichiers de chaque schéma) se rangent
+// sous ce seul titre, dans l'ordre du texte, chacun marqué de sa variante :
+// le filtre n'affiche que celui du schéma choisi.
+type Encart = NonNullable<App.Locals['encarts']>[number];
+const encarts: { titre: string; parties: Encart[] }[] = [];
+for (const e of [...(Astro.locals.encarts ?? [])].sort((a, b) => a.rang - b.rang)) {
+	const groupe = encarts.find((g) => g.titre === e.titre);
+	if (groupe) groupe.parties.push(e);
+	else encarts.push({ titre: e.titre, parties: [e] });
+}
 
 // Au-dessus du rappel, un sélecteur par autre axe (démarrage, init) dont
 // des commandes dépendent, dans l'ordre de src/lib/variantes.ts ; l'article
@@ -155,10 +164,12 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 									/>
 								</>
 							)}
-							{encarts.map((e) => (
-								<section class="encart" aria-label={e.titre}>
-									<p class="rail__label encart__titre"># {espacesInsecables(e.titre)}</p>
-									<div class="prose encart__texte" set:html={e.html} />
+							{encarts.map((g) => (
+								<section class="encart" aria-label={g.titre}>
+									<p class="rail__label encart__titre"># {espacesInsecables(g.titre)}</p>
+									{g.parties.map((e) => (
+										<div class="prose encart__texte" data-mode={e.pour} set:html={e.html} />
+									))}
 								</section>
 							))}
 							{axesRail.length > 0 && (
@@ -417,8 +428,7 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 
 	/* ---------- Encarts (src/components/Encart.astro) ----------
 	   Un court passage de l'article, sous son titre : le texte de l'article
-	   (classe prose), en plus petit, avec le filet rouge à gauche des
-	   encadrés du texte (blockquote), qu'il était avant de passer au rail. */
+	   (classe prose), en plus petit. */
 	.encart {
 		margin-top: 1.5rem;
 	}
@@ -430,8 +440,6 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 	/* `.encart` devant : la règle .prose, plus bas dans la feuille, l'emporterait
 	   à égalité. */
 	.encart .encart__texte {
-		padding-left: 1rem;
-		border-left: 2px solid var(--signal);
 		font-size: 0.86rem;
 		line-height: 1.6;
 	}
@@ -442,6 +450,31 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 
 	.encart .encart__texte :global(p + p) {
 		margin-top: 0.6rem;
+	}
+
+	/* Un encadré du texte (blockquote, le matériel) garde son filet rouge à
+	   gauche, mais ni sa marge ni son italique. */
+	.encart .encart__texte :global(blockquote) {
+		margin: 0;
+		font-style: normal;
+	}
+
+	/* Les fichiers Packet Tracer (src/components/reseau/Lab.astro) : le titre
+	   de l'encart remplace celui du bloc. */
+	.rail .encart :global(.lab) {
+		margin: 0;
+	}
+
+	.rail .encart :global(.lab__entete) {
+		display: none;
+	}
+
+	.rail .encart :global(.lab .lab__liste) {
+		margin-top: 0;
+	}
+
+	.rail .encart :global(.lab__detail) {
+		font-size: 0.82rem;
 	}
 
 	/* ---------- Théorie dans le rail de droite ----------

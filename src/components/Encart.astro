@@ -7,7 +7,18 @@
 //
 //   <Encart titre="matériel">
 //
-//   [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**…
+//   > [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**…
+//
+//   </Encart>
+//
+// Les encarts d'un même titre se rangent sous un seul titre, dans l'ordre du
+// texte. Avec `pour`, l'encart est propre à une variante (les fichiers d'un
+// schéma, dans son passage <Mode pour="schema1">) : le filtre l'affiche ou le
+// masque dans le rail, comme le passage.
+//
+//   <Encart titre="fichiers" pour="schema1">
+//
+//   <Lab fichiers={[…]} />
 //
 //   </Encart>
 //
@@ -17,12 +28,19 @@
 // au-dessus de l'article, l'encart avec lui. Les lignes vides autour du
 // contenu sont nécessaires pour que MDX le lise comme du Markdown.
 
+import type { Variante } from '../lib/variantes';
+
 interface Props {
   /** Titre de l'encart dans le rail, sans le « # ». */
   titre: string;
+  /** Variante du passage d'où vient l'encart, s'il lui est propre. */
+  pour?: Variante;
 }
 
-const { titre } = Astro.props;
+const { titre, pour } = Astro.props;
+// Rang pris avant toute attente : Astro rend les composants voisins en
+// parallèle, et les encarts n'arrivent pas forcément dans l'ordre du texte.
+const rang = (Astro.locals.rangEncarts = (Astro.locals.rangEncarts ?? 0) + 1);
 const html = await Astro.slots.render('default');
-Astro.locals.encarts = [...(Astro.locals.encarts ?? []), { titre, html }];
+Astro.locals.encarts = [...(Astro.locals.encarts ?? []), { titre, html, pour, rang }];
 ---
