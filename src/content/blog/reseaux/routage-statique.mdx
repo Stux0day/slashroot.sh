@@ -181,13 +181,12 @@ Deux réseaux locaux, chacun derrière son routeur. Les deux routeurs sont reli�
 
 Le lien entre R1 et R2 est un réseau à part entière, mais il ne porte que deux adresses. Un masque `/30` (`255.255.255.252`) en fournit exactement deux : dans `10.0.12.0/30`, `10.0.12.0` désigne le réseau, `10.0.12.3` est l'adresse de diffusion, et il reste `10.0.12.1` et `10.0.12.2`. Le « 12 » rappelle que le lien relie R1 et R2.
 
-Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés ; le corrigé, les deux routeurs tels qu'à la fin du schéma.
+Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés.
 
 <Encart titre="matériel" pour="schema1">
 
 <Lab fichiers={[
   { nom: 'routage-schema1-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
-  { nom: 'routage-schema1-corrige.pkt', titre: 'Corrigé', detail: 'R1 et R2 configurés, routes comprises' },
 ]} />
 
 </Encart>
@@ -387,7 +386,6 @@ On ajoute R3, relié au troisième port de R2, avec son propre réseau local et 
 
 <Lab fichiers={[
   { nom: 'routage-schema2-depart.pkt', titre: 'Maquette de départ', detail: 'le schéma 1 terminé, R3 et PC3 branchés, PC3 adressé' },
-  { nom: 'routage-schema2-corrige.pkt', titre: 'Corrigé', detail: 'les trois routeurs configurés' },
 ]} />
 
 </Encart>
@@ -530,7 +528,6 @@ Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les rése
 
 <Lab fichiers={[
   { nom: 'routage-schema3-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
-  { nom: 'routage-schema3-corrige.pkt', titre: 'Corrigé', detail: 'les quatre routeurs configurés, routes de secours comprises' },
 ]} />
 
 </Encart>

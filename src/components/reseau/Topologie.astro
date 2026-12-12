@@ -13,7 +13,7 @@
 // un tableau visible. Le bouton « agrandir » l'ouvre en plein écran. Sur petit
 // écran, il garde une largeur minimale et défile à l'horizontale : réduit à la
 // largeur d'un téléphone, ses adresses deviendraient illisibles. Les
-// interrupteurs de la section « # affichage » du rail de gauche masquent
+// interrupteurs de la section « # filtres » du rail de gauche masquent
 // interfaces, adresses, réseaux ou passerelles (AffichageTopologie.astro).
 
 import { espacesInsecables } from '../../lib/typographie';
@@ -79,7 +79,7 @@ const INTERLIGNE = 15;
 // dimensionner le cartouche d'une adresse sans mesurer le texte.
 const largeurTexte = (s: string, taille: number) => s.length * taille * 0.6;
 
-// Éléments que les interrupteurs « # affichage » masquent
+// Éléments que les interrupteurs du rail masquent
 // (src/components/reseau/AffichageTopologie.astro) : chaque texte porte la
 // classe du sien. topologie__if : nom d'interface ; topologie__adresse :
 // adresse IP ; topologie__prefixe : adresse d'un réseau, sur son lien ;
@@ -439,7 +439,7 @@ const flechesRouteur = [
 </style>
 
 <style is:global>
-  /* Interrupteurs « # affichage » (src/components/reseau/AffichageTopologie.astro),
+  /* Interrupteurs du rail (src/components/reseau/AffichageTopologie.astro),
      posés sur <html> : un élément éteint s'efface à sa place, sans rien
      déplacer, dans le schéma comme dans sa copie agrandie. */
   html[data-topologie-masque~='interfaces'] .topologie__if,

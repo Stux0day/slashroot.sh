@@ -88,11 +88,12 @@ Remove-Item "$tmp.tgz"
   - schémas : `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site, coordonnées données
     par l'article), avec toutes les adresses dessus (« Gi0/1\n10.0.12.1 », passerelle sous chaque PC) et un bouton
     pour agrandir ; le tableau d'adressage reste, replié, dans `<Replie titre="Tableau d'adressage">`. Dans le
-    rail de gauche, sous « # filtres », une section « # affichage » (`src/components/reseau/AffichageTopologie.astro`,
-    posée par `BlogPost.astro` dès qu'un `<Topologie>` figure dans l'article) : un interrupteur par élément des
-    schémas, une ligne chacun (interfaces, adresses, réseaux, passerelles). Retenu après essais, à la demande : ni
-    cases dans « # filtres », ni barre au-dessus des schémas. Tous les schémas de l'article suivent le choix,
-    affiché à la première visite, retenu article par article. Les appareils, leurs noms et les liens restent. `Topologie.astro` marque chaque texte de sa classe ; seul ce qui a la forme d'une adresse IPv4 compte
+    rail de gauche, dans « # filtres », sous les sélecteurs et sans titre à eux, des interrupteurs
+    (`src/components/reseau/AffichageTopologie.astro`, posés par `BlogPost.astro` dès qu'un `<Topologie>` figure
+    dans l'article) : un par élément des schémas, une ligne chacun (interfaces, adresses, réseaux, passerelles).
+    Retenu après essais, à la demande : ni cases à cocher, ni barre au-dessus des schémas, ni titre « # affichage ».
+    Tous les schémas de l'article suivent le choix, affiché à la première visite, retenu article par article. Les
+    appareils, leurs noms et les liens restent. `Topologie.astro` marque chaque texte de sa classe ; seul ce qui a la forme d'une adresse IPv4 compte
     comme adresse ou réseau (« câble console », « sans adresse » restent) ;
   - chaque bloc de commandes dans `<Sur appareil="R1">` (`src/components/reseau/Sur.astro`) : en-tête au nom de
     l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner.
@@ -132,7 +133,8 @@ Remove-Item "$tmp.tgz"
     `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`
     (`src/components/reseau/Lab.astro`), qui lit leur taille à la compilation (un fichier absent fait échouer le
-    build). Par maquette, un départ et un corrigé (`.pkt`) ; pour l'exercice, une activité (`.pka`) dont
+    build). Par maquette, un fichier de départ (`.pkt`) ; plus de corrigé au routage statique (retiré à la demande :
+    les commandes sont dans l'article), un corrigé pour « Configurer un routeur » ; pour l'exercice, une activité (`.pka`) dont
     *Check Results* lance des pings et contrôle des lignes `ip route` de la configuration (repérées par leur texte,
     donc dans n'importe quel ordre). Enregistrés avec Packet Tracer 9.0.1. Une activité se règle dans l'assistant
     (*Extensions* → *Activity Wizard*) et s'enregistre par son bouton *Save* : enregistrée par script, elle perd ses

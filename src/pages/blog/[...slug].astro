@@ -31,7 +31,7 @@ const mots = corps
 const commandes = releverCommandes(corps);
 // Axes de ses passages <Mode> : ceux qui ont leur filtre dans le rail.
 const axes = axesDe(corps);
-// Schémas de réseau : leurs interrupteurs, dans la section « # affichage ».
+// Schémas de réseau : leurs interrupteurs, dans la section « # filtres ».
 const topologie = /<Topologie\b/.test(corps);
 
 const statistiques = {
