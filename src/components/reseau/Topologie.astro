@@ -12,11 +12,13 @@
 // Le schéma porte toutes les adresses : l'article n'a plus à les répéter dans
 // un tableau visible. Le bouton « agrandir » l'ouvre en plein écran. Sur petit
 // écran, il garde une largeur minimale et défile à l'horizontale : réduit à la
-// largeur d'un téléphone, ses adresses deviendraient illisibles. Les cases
-// « afficher » du rail de gauche masquent interfaces, adresses, réseaux ou
-// passerelles (AffichageTopologie.astro).
+// largeur d'un téléphone, ses adresses deviendraient illisibles. Au-dessus du
+// schéma, une barre : les cases « afficher », qui masquent interfaces,
+// adresses, réseaux ou passerelles (AffichageTopologie.astro), et le bouton
+// « agrandir ».
 
 import { espacesInsecables } from '../../lib/typographie';
+import AffichageTopologie from './AffichageTopologie.astro';
 
 type Type = 'routeur' | 'pc' | 'nuage';
 type Place = 'dessous' | 'dessus' | 'gauche' | 'droite';
@@ -79,7 +81,7 @@ const INTERLIGNE = 15;
 // dimensionner le cartouche d'une adresse sans mesurer le texte.
 const largeurTexte = (s: string, taille: number) => s.length * taille * 0.6;
 
-// Éléments que les cases « afficher » du rail masquent
+// Éléments que les cases « afficher » masquent
 // (src/components/reseau/AffichageTopologie.astro) : chaque texte porte la
 // classe du sien. topologie__if : nom d'interface ; topologie__adresse :
 // adresse IP ; topologie__prefixe : adresse d'un réseau, sur son lien ;
@@ -186,6 +188,12 @@ const flechesRouteur = [
 ---
 
 <figure class="topologie" data-topologie>
+  <div class="topologie__barre">
+    <AffichageTopologie />
+    <button type="button" class="topologie__agrandir" aria-label={`Agrandir : ${titre}`}>
+      <span aria-hidden="true">⤢</span> agrandir
+    </button>
+  </div>
   <div class="topologie__cadre">
     <svg
       viewBox={`0 0 ${largeur} ${hauteur}`}
@@ -301,16 +309,24 @@ const flechesRouteur = [
       }
     </svg>
   </div>
-  <button type="button" class="topologie__agrandir" aria-label={`Agrandir : ${titre}`}>
-    <span aria-hidden="true">⤢</span> agrandir
-  </button>
   {legende && <figcaption id={`${id}-legende`}>{espacesInsecables(legende)}</figcaption>}
 </figure>
 
 <style>
   .topologie {
-    position: relative;
     margin: 2rem 0;
+  }
+
+  /* Au-dessus du cadre, hors de son défilement horizontal : les cases à
+     gauche, « agrandir » à droite. Sur un écran étroit, les cases passent à
+     la ligne. */
+  .topologie__barre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.55rem;
   }
 
   .topologie__cadre {
@@ -338,9 +354,7 @@ const flechesRouteur = [
   }
 
   .topologie__agrandir {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
+    margin-left: auto;
     padding: 0.15rem 0.55rem;
     border: 1px solid var(--rule);
     border-radius: 6px;
@@ -439,7 +453,7 @@ const flechesRouteur = [
 </style>
 
 <style is:global>
-  /* Cases « afficher » du rail (src/components/reseau/AffichageTopologie.astro),
+  /* Cases « afficher » (src/components/reseau/AffichageTopologie.astro),
      posées sur <html> : un élément décoché s'efface à sa place, sans rien
      déplacer, dans le schéma comme dans sa copie agrandie. */
   html[data-topologie-masque~='interfaces'] .topologie__if,

@@ -87,12 +87,13 @@ Remove-Item "$tmp.tgz"
 - Articles réseau (`.mdx`, exemples : `reseaux/routage-statique.mdx`, `reseaux/configuration-de-base-routeur.mdx`) :
   - schémas : `src/components/reseau/Topologie.astro` (SVG aux couleurs et polices du site, coordonnées données
     par l'article), avec toutes les adresses dessus (« Gi0/1\n10.0.12.1 », passerelle sous chaque PC) et un bouton
-    pour agrandir ; le tableau d'adressage reste, replié, dans `<Replie titre="Tableau d'adressage">`. Dans le rail,
-    la ligne « afficher » de « # filtres » (`src/components/reseau/AffichageTopologie.astro`, posée par
-    `BlogPost.astro` dès qu'un `<Topologie>` figure dans l'article) a une case par élément des schémas :
-    interfaces, adresses, réseaux, passerelles ; cochées à la première visite, retenues article par article. Les
-    appareils, leurs noms et les liens restent. `Topologie.astro` marque chaque texte de sa classe ; seul ce qui a la
-    forme d'une adresse IPv4 compte comme adresse ou réseau (« câble console », « sans adresse » restent) ;
+    pour agrandir ; le tableau d'adressage reste, replié, dans `<Replie titre="Tableau d'adressage">`. Au-dessus de
+    chaque schéma, une barre : à gauche, les cases « afficher » (`src/components/reseau/AffichageTopologie.astro`),
+    une par élément : interfaces, adresses, réseaux, passerelles ; à droite, « agrandir ». Demandé : sur ou juste
+    au-dessus des schémas, pas dans le rail. Tous les schémas de l'article partagent le choix (leurs cases se
+    suivent), coché à la première visite, retenu article par article. Les appareils, leurs noms et les liens
+    restent. `Topologie.astro` marque chaque texte de sa classe ; seul ce qui a la forme d'une adresse IPv4 compte
+    comme adresse ou réseau (« câble console », « sans adresse » restent) ;
   - chaque bloc de commandes dans `<Sur appareil="R1">` (`src/components/reseau/Sur.astro`) : en-tête au nom de
     l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner.
     Un bloc commun à tous les routeurs (`<Sur appareil="chaque routeur" rappel="routeurs">`) n'a pas de groupe dans le
@@ -113,8 +114,7 @@ Remove-Item "$tmp.tgz"
     filtre. C'est un script de `BlogPost.astro` qui la déplace, d'un côté ou de l'autre selon la largeur ;
   - filtres : l'article n'en place pas. Le rail de gauche (`src/layouts/BlogPost.astro`) pose ceux de la théorie et
     des schémas (axes `rail` de `src/lib/variantes.ts`), dans sa section « # filtres », sous la fiche unit et les
-    encarts, au-dessus du rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article. La
-    section existe aussi pour les seules cases « afficher » des schémas (« Configurer un routeur »). Sur téléphone, le rail passe
+    encarts, au-dessus du rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article. Sur téléphone, le rail passe
     au-dessus de l'article, filtres compris. Les articles d'installation (BIOS / UEFI, OpenRC / systemd) gardent
     leurs sélecteurs dans le texte ;
   - fiche : `fiche: false` dans le frontmatter retire la fiche unit et son titre « # article » du rail de gauche,

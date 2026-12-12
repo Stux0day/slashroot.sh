@@ -1,12 +1,12 @@
 ---
 // src/components/reseau/AffichageTopologie.astro
 //
-// Cases à cocher des schémas de réseau (Topologie.astro), sur la ligne
-// « afficher » de la section « # filtres » du rail de gauche
-// (src/layouts/BlogPost.astro) : elles affichent ou masquent les interfaces,
-// les adresses, les réseaux et les passerelles de tous les schémas de
-// l'article. Les appareils, leurs noms et les liens restent. Tout est coché à
-// la première visite ; le choix est retenu article par article.
+// Cases à cocher d'un schéma de réseau, dans la barre au-dessus de lui
+// (Topologie.astro) : elles affichent ou masquent les interfaces, les
+// adresses, les réseaux et les passerelles. Les appareils, leurs noms et les
+// liens restent. Tous les schémas de l'article partagent le choix : leurs
+// cases se suivent. Tout est coché à la première visite ; le choix est retenu
+// article par article.
 //
 // Les éléments décochés sont posés sur <html>
 // (data-topologie-masque="adresses passerelles") ; les règles qui les
@@ -21,23 +21,21 @@ const ELEMENTS = [
 const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur) };
 ---
 
-<div class="affichage" role="group" aria-label="Éléments affichés sur les schémas" data-cle={reglage.cle}>
+<div class="affichage" role="group" aria-label="Éléments affichés sur le schéma" data-cle={reglage.cle}>
   <span class="affichage__libelle" aria-hidden="true">afficher</span>
-  <div class="affichage__cases">
-    {
-      ELEMENTS.map((e) => (
-        <label class="affichage__case">
-          <input type="checkbox" value={e.valeur} checked />
-          {e.libelle}
-        </label>
-      ))
-    }
-  </div>
+  {
+    ELEMENTS.map((e) => (
+      <label class="affichage__case">
+        <input type="checkbox" value={e.valeur} checked />
+        {e.libelle}
+      </label>
+    ))
+  }
 </div>
 
-{/* Juste après les cases, et avant les schémas dans la page : le choix
-    mémorisé est posé tout de suite, cases comprises, sans quoi les éléments
-    masqués apparaîtraient un instant. */}
+{/* Juste après les cases, et avant le schéma : le choix mémorisé est posé
+    tout de suite, cases comprises, sans quoi les éléments masqués
+    apparaîtraient un instant. Chaque schéma de la page le repose, sans mal. */}
 <script is:inline define:vars={{ reglage }}>
   (() => {
     let masques = [];
@@ -54,23 +52,17 @@ const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur
 </script>
 
 <style>
-  /* Une ligne de la grille des filtres (BlogPost.astro) : le libellé en face
-     de la première rangée de cases. */
   .affichage {
-    align-items: start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.95rem;
   }
 
   .affichage__libelle {
-    padding-top: 0.1rem;
     color: var(--dim);
     font-family: var(--mono);
-    font-size: 0.68rem;
-  }
-
-  .affichage__cases {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 0.35rem 1.2rem;
+    font-size: 0.7rem;
   }
 
   .affichage__case {
@@ -121,13 +113,18 @@ const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur
 </style>
 
 <script>
+  // Une fois pour toute la page, quel que soit le nombre de schémas : une case
+  // cochée ou décochée entraîne celles des autres schémas.
+  const cases = [...document.querySelectorAll<HTMLInputElement>('.affichage input[type="checkbox"]')];
   const groupe = document.querySelector<HTMLElement>('.affichage');
-  if (groupe) {
+  if (groupe && cases.length) {
     const cle = `${groupe.dataset.cle}:${location.pathname}`;
-    const cases = [...groupe.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     cases.forEach((c) =>
       c.addEventListener('change', () => {
-        const masques = cases.filter((x) => !x.checked).map((x) => x.value);
+        cases.forEach((x) => {
+          if (x.value === c.value) x.checked = c.checked;
+        });
+        const masques = [...new Set(cases.filter((x) => !x.checked).map((x) => x.value))];
         if (masques.length) document.documentElement.dataset.topologieMasque = masques.join(' ');
         else delete document.documentElement.dataset.topologieMasque;
         try {
