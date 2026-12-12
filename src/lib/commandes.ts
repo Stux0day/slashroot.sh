@@ -23,7 +23,7 @@
 // (<Sur appareil="R1">, src/components/reseau/Sur.astro) : leurs commandes
 // gardent cet appareil et ne sont pas dédoublonnées. D'un routeur à l'autre,
 // « configure terminal » revient sans être la même commande, et la suite
-// d'un appareil doit rester complète pour être collée d'un coup.
+// d'un appareil doit rester complète, dans l'ordre où on la tape.
 //
 // Un bloc pour « chaque routeur » (<Sur rappel="routeurs">) n'a pas
 // d'appareil à lui : ses commandes portent la marque `routeurs`, et le rappel

@@ -86,9 +86,8 @@ if (parAppareil) {
 	}
 	// Un bloc pour « chaque routeur » (<Sur rappel="routeurs">) n'a pas de
 	// groupe : ses commandes terminent la liste de chaque routeur, les PC
-	// exceptés. L'enregistrement (copy …) passe en dernier : collée d'un coup,
-	// la liste s'arrête sur sa question (« Destination filename »), au lieu
-	// de lui donner la ligne suivante pour réponse.
+	// exceptés. L'enregistrement (copy …) passe en dernier : on vérifie,
+	// puis on enregistre.
 	const pourRouteurs = commandes
 		.filter((c) => c.routeurs)
 		.sort((a, b) => Number(/^copy\b/.test(a.texte)) - Number(/^copy\b/.test(b.texte)));
@@ -159,16 +158,6 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 															))}
 														</ol>
 													</details>
-													{/* Hors du <summary> : un bouton n'a pas sa place dans ce qui
-													    ouvre et replie le groupe. */}
-													<button
-														class="groupe__copier"
-														type="button"
-														data-copier={g.commandes.map((c) => c.texte).join('\n') + '\n'}
-														aria-label={`Copier les ${g.commandes.length} commandes de ${g.appareil}`}
-													>
-														<span class="commande__icone" aria-hidden="true">⧉</span> tout
-													</button>
 												</div>
 											))
 										) : (
@@ -609,7 +598,6 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 
 	/* ---------- Groupes par appareil (articles réseau) ---------- */
 	.groupe {
-		position: relative;
 		margin-bottom: 0.4rem;
 	}
 
@@ -618,8 +606,7 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		align-items: center;
 		gap: 0.5rem;
 		min-height: 2.1rem;
-		/* À droite, la place du bouton « tout », posé par-dessus. */
-		padding: 0.3rem 4.4rem 0.3rem 0.65rem;
+		padding: 0.3rem 0.65rem;
 		border: 1px solid var(--rule);
 		border-radius: 8px;
 		background: var(--panel);
@@ -669,31 +656,6 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		margin: 0.35rem 0 0.2rem 0.55rem;
 		padding-left: 0.55rem;
 		border-left: 1px solid var(--rule);
-	}
-
-	.groupe__copier {
-		position: absolute;
-		top: 1px;
-		right: 1px;
-		display: flex;
-		align-items: center;
-		gap: 0.3rem;
-		height: calc(2.1rem - 2px);
-		padding: 0 0.7rem;
-		border: 0;
-		border-left: 1px solid var(--rule);
-		border-radius: 0 7px 7px 0;
-		background: none;
-		color: var(--dim);
-		font-family: var(--mono);
-		font-size: 0.7rem;
-		cursor: pointer;
-	}
-
-	.groupe__copier:hover,
-	.groupe__copier:focus-visible,
-	.groupe__copier.est-copie {
-		color: var(--signal);
 	}
 
 	.commande {
@@ -837,7 +799,7 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		});
 	});
 
-	document.querySelectorAll<HTMLButtonElement>('.commande__copier, .groupe__copier').forEach((bouton) => {
+	document.querySelectorAll<HTMLButtonElement>('.commande__copier').forEach((bouton) => {
 		const icone = bouton.querySelector<HTMLElement>('.commande__icone');
 		bouton.addEventListener('click', async () => {
 			try {
