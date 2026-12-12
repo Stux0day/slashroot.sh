@@ -181,12 +181,12 @@ Deux réseaux locaux, chacun derrière son routeur. Les deux routeurs sont reli�
 
 Le lien entre R1 et R2 est un réseau à part entière, mais il ne porte que deux adresses. Un masque `/30` (`255.255.255.252`) en fournit exactement deux : dans `10.0.12.0/30`, `10.0.12.0` désigne le réseau, `10.0.12.3` est l'adresse de diffusion, et il reste `10.0.12.1` et `10.0.12.2`. Le « 12 » rappelle que le lien relie R1 et R2.
 
-Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés.
+Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés. C'est une activité Packet Tracer, comme pour chaque schéma : elle s'ouvre sur une fenêtre de consignes, dont le bouton *Check Results* contrôle la configuration des routeurs, noms, adresses et routes, et lance des pings entre les PC. Une ligne fausse ou absente s'y affiche avec un indice.
 
 <Encart titre="matériel" pour="schema1">
 
 <Lab fichiers={[
-  { nom: 'routage-schema1-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
+  { nom: 'routage-schema1-depart.pka', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges, vérification par Check Results' },
 ]} />
 
 </Encart>
@@ -385,7 +385,7 @@ On ajoute R3, relié au troisième port de R2, avec son propre réseau local et 
 <Encart titre="matériel" pour="schema2">
 
 <Lab fichiers={[
-  { nom: 'routage-schema2-depart.pkt', titre: 'Maquette de départ', detail: 'le schéma 1 terminé, R3 et PC3 branchés, PC3 adressé' },
+  { nom: 'routage-schema2-depart.pka', titre: 'Maquette de départ', detail: 'le schéma 1 terminé, R3 et PC3 branchés, PC3 adressé, vérification par Check Results' },
 ]} />
 
 </Encart>
@@ -527,7 +527,7 @@ Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les rése
 <Encart titre="matériel" pour="schema3">
 
 <Lab fichiers={[
-  { nom: 'routage-schema3-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
+  { nom: 'routage-schema3-depart.pka', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges, vérification par Check Results' },
 ]} />
 
 </Encart>

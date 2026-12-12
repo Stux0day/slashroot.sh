@@ -133,12 +133,23 @@ Remove-Item "$tmp.tgz"
     `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`
     (`src/components/reseau/Lab.astro`), qui lit leur taille à la compilation (un fichier absent fait échouer le
-    build). Par maquette, un fichier de départ (`.pkt`) ; plus de corrigé au routage statique (retiré à la demande :
-    les commandes sont dans l'article), un corrigé pour « Configurer un routeur » ; pour l'exercice, une activité (`.pka`) dont
-    *Check Results* lance des pings et contrôle des lignes `ip route` de la configuration (repérées par leur texte,
-    donc dans n'importe quel ordre). Enregistrés avec Packet Tracer 9.0.1. Une activité se règle dans l'assistant
-    (*Extensions* → *Activity Wizard*) et s'enregistre par son bouton *Save* : enregistrée par script, elle perd ses
-    tests de connectivité et son arbre d'évaluation. Au routage statique, chaque `<Lab>` est dans un
+    build). Au routage statique, une activité (`.pka`) par schéma, sans corrigé (retiré à la demande : les commandes
+    sont dans l'article). Schémas 1 à 3, `routage-schemaN-depart.pka` (réseau initial : la maquette de départ ;
+    réseau de réponse : la configuration de l'article) : *Check Results* contrôle des lignes de la configuration des
+    routeurs (`hostname`, adresses d'interface, routes), chacune avec un indice, et lance des pings entre les PC (et
+    vers le FAI au schéma 3). Schéma 4, l'exercice (`routage-schema4-exercice.pka`, interfaces déjà configurées) :
+    des pings, et les seules routes à solution unique. Vérifiées à 100 % avec la solution de l'article, et, pour les
+    schémas 1 et 4, en dessous avec une solution incomplète. « Configurer un routeur » garde un départ et un corrigé
+    (`.pkt`). Enregistrés avec Packet Tracer 9.0.1. Copiés aussi, avec un README, dans le dépôt GitHub
+    `Stux0day/Packet-Tracer-labs` (un dossier par article) : l'y mettre à jour avec le site. Une activité se règle
+    dans l'assistant (*Extensions* → *Activity Wizard*) et s'enregistre par son bouton *Save* : enregistrée par
+    script, elle perd ses tests de connectivité et son arbre d'évaluation ; enregistrée depuis la vue de l'élève (à
+    la fermeture de Packet Tracer, par exemple), elle garde le travail de l'élève : ne publier que le fichier sorti
+    de l'assistant, et vérifier, une fois rouvert, que le réseau de l'élève est bien la maquette de départ. Dans
+    l'arbre, une ligne de configuration est repérée par son texte (donc dans n'importe quel ordre), et une ligne
+    d'interface par son interface et son texte (« interface GigabitEthernet0/0 ip address 192.168.1.1
+    255.255.255.0 ») ; les tests de connectivité n'y apparaissent qu'à la réouverture de l'activité dans
+    l'assistant, après un premier *Save*. Au routage statique, chaque `<Lab>` est dans un
     `<Encart titre="matériel" pour="schema1">`, dans le passage de son schéma : le rail montre, sous « # matériel »,
     après son texte, ceux du schéma choisi (le titre de l'encart y remplace celui du bloc).
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
