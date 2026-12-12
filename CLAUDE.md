@@ -97,8 +97,8 @@ Remove-Item "$tmp.tgz"
   - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, sans choix « tous », retiré à la
     demande ; choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma. Ce qui précède le
     premier schéma va dans un passage du schéma 1 : les autres schémas commencent directement sous le titre (ou sous
-    la théorie). Au routage statique, ce passage ne garde que l'encadré du matériel ;
-  - théorie : dans `<Mode pour="theorie">`, entre ce passage et le premier schéma. Au routage statique, elle s'ouvre,
+    la théorie). Le routage statique n'en a plus : son matériel est un encart du rail de gauche (ci-dessous) ;
+  - théorie : dans `<Mode pour="theorie">`, avant le premier schéma. Au routage statique, elle s'ouvre,
     sous son titre, sur l'introduction de l'article, déplacée là à la demande. Son filtre est un interrupteur
     (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à
     la première visite. Avec `railDroit: 'theorie'` dans le frontmatter (routage statique seulement), elle quitte
@@ -106,13 +106,18 @@ Remove-Item "$tmp.tgz"
     filtre y disparaît et elle reste affichée. En deçà, ou sans JavaScript, elle reste dans le texte, avec son
     filtre. C'est un script de `BlogPost.astro` qui la déplace, d'un côté ou de l'autre selon la largeur ;
   - filtres : l'article n'en place pas. Le rail de gauche (`src/layouts/BlogPost.astro`) pose ceux de la théorie et
-    des schémas (axes `rail` de `src/lib/variantes.ts`), dans sa section « # filtres », entre la fiche unit et le
-    rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article. Sur téléphone, le rail passe
+    des schémas (axes `rail` de `src/lib/variantes.ts`), dans sa section « # filtres », sous la fiche unit et les
+    encarts, au-dessus du rappel des commandes, dès qu'un passage `<Mode>` de l'axe figure dans l'article. Sur téléphone, le rail passe
     au-dessus de l'article, filtres compris. Les articles d'installation (BIOS / UEFI, OpenRC / systemd) gardent
     leurs sélecteurs dans le texte ;
   - fiche : `fiche: false` dans le frontmatter retire la fiche unit et son titre « # article » du rail de gauche,
-    qui commence alors aux filtres (routage statique seulement). Les deux champs sont déclarés dans
+    qui commence alors aux encarts ou aux filtres (routage statique seulement). Les deux champs sont déclarés dans
     `src/content.config.ts` ;
+  - encarts : `<Encart titre="matériel">` (`src/components/Encart.astro`) met un court passage de l'article en tête
+    du rail de gauche, sous « # matériel », au lieu du texte, pour tous les schémas (routage statique : le
+    matériel). Sur téléphone, il passe au-dessus de l'article avec le rail. Sans script : `BlogPost.astro` rend le
+    texte d'avance (`Astro.slots.render`), et l'encart lui remet son contenu par `Astro.locals` (typé dans
+    `src/env.d.ts`), propre à chaque page ;
   - exercice (schéma 4 du routage statique) : indices dans des `<Replie>`, solution dans
     `<Replie titre="Afficher la solution" solution>`, dont le rappel des commandes ne relève pas les blocs ;
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`

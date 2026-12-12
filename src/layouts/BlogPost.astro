@@ -75,6 +75,12 @@ const axesRail = axes.filter((axe) => AXES[axe].rail);
 // reste dans le texte, avec son filtre.
 const theorieADroite = railDroit === 'theorie' && axes.includes('theorie');
 
+// Le texte est rendu d'avance : ses encarts (<Encart titre="matériel">,
+// src/components/Encart.astro) vont en tête du rail de gauche, qui le
+// précède dans la page. Ils arrivent par Astro.locals, propre à chaque page.
+const corps = await Astro.slots.render('default');
+const encarts = Astro.locals.encarts ?? [];
+
 // Au-dessus du rappel, un sélecteur par autre axe (démarrage, init) dont
 // des commandes dépendent, dans l'ordre de src/lib/variantes.ts ; l'article
 // a le sien dans le texte.
@@ -149,6 +155,12 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 									/>
 								</>
 							)}
+							{encarts.map((e) => (
+								<section class="encart" aria-label={e.titre}>
+									<p class="rail__label encart__titre"># {espacesInsecables(e.titre)}</p>
+									<div class="prose encart__texte" set:html={e.html} />
+								</section>
+							))}
 							{axesRail.length > 0 && (
 								<section class="filtres" aria-label="Filtres de l'article">
 									<p class="rail__label filtres__titre"># filtres</p>
@@ -258,9 +270,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 						)
 					}
 
-					<div class="prose">
-						<slot />
-					</div>
+					{/* Le texte, rendu d'avance plus haut (encarts). */}
+					<div class="prose" set:html={corps} />
 				</div>
 
 				{
@@ -398,10 +409,36 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		border-left-color: var(--signal);
 	}
 
-	/* Sans fiche (frontmatter `fiche: false`), le rail commence aux filtres :
-	   pas de marge au-dessus. */
+	/* Sans fiche (frontmatter `fiche: false`), le rail commence à l'encart ou
+	   aux filtres : pas de marge au-dessus. */
 	.rail--gauche > :first-child {
 		margin-top: 0;
+	}
+
+	/* ---------- Encarts (src/components/Encart.astro) ----------
+	   Un court passage de l'article, sous son titre : le texte de l'article
+	   (classe prose), en plus petit. */
+	.encart {
+		margin-top: 1.5rem;
+	}
+
+	.encart__titre {
+		margin-bottom: 0.7rem;
+	}
+
+	/* `.encart` devant : la règle .prose, plus bas dans la feuille, l'emporterait
+	   à égalité. */
+	.encart .encart__texte {
+		font-size: 0.86rem;
+		line-height: 1.6;
+	}
+
+	.encart .encart__texte :global(p) {
+		margin: 0;
+	}
+
+	.encart .encart__texte :global(p + p) {
+		margin-top: 0.6rem;
 	}
 
 	/* ---------- Théorie dans le rail de droite ----------

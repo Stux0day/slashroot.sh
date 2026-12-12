@@ -7,6 +7,7 @@ fiche: false
 railDroit: 'theorie'
 ---
 
+import Encart from '../../../components/Encart.astro';
 import FiltreMode from '../../../components/FiltreMode.astro';
 import Mode from '../../../components/Mode.astro';
 import Replie from '../../../components/Replie.astro';
@@ -108,11 +109,11 @@ export const schema4 = {
   ],
 };
 
-<Mode pour="schema1">
+<Encart titre="matériel">
 
-> **Matériel** : [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**, dont les trois ports, `Gi0/0` à `Gi0/2`, sont ceux qu'emploient les commandes. PC et routeurs se relient par des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
+[Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**, dont les trois ports, `Gi0/0` à `Gi0/2`, sont ceux qu'emploient les commandes. PC et routeurs se relient par des câbles croisés (*Copper Cross-Over*), sur les ports indiqués par les schémas.
 
-</Mode>
+</Encart>
 
 <Mode pour="theorie">
 

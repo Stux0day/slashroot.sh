@@ -1,0 +1,28 @@
+---
+// src/components/Encart.astro
+//
+// Encart du rail de gauche, dans un article MDX : un passage court que la
+// mise en page (src/layouts/BlogPost.astro) affiche en tête du rail, sous
+// son titre (« # matériel »), au lieu du fil du texte.
+//
+//   <Encart titre="matériel">
+//
+//   [Cisco Packet Tracer](/blog/reseaux/packet-tracer/) et des routeurs **2911**…
+//
+//   </Encart>
+//
+// Rien n'est rendu ici : le passage est remis à la mise en page par
+// Astro.locals, qu'elle lit une fois le texte rendu. Le rail le reçoit donc
+// dès la page construite, sans script. Sur téléphone, le rail passe
+// au-dessus de l'article, l'encart avec lui. Les lignes vides autour du
+// contenu sont nécessaires pour que MDX le lise comme du Markdown.
+
+interface Props {
+  /** Titre de l'encart dans le rail, sans le « # ». */
+  titre: string;
+}
+
+const { titre } = Astro.props;
+const html = await Astro.slots.render('default');
+Astro.locals.encarts = [...(Astro.locals.encarts ?? []), { titre, html }];
+---
