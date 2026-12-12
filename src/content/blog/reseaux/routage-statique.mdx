@@ -183,7 +183,7 @@ Le lien entre R1 et R2 est un réseau à part entière, mais il ne porte que deu
 
 Sur chaque PC, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. Le fichier de départ fournit la maquette montée, PC adressés ; le corrigé, les deux routeurs tels qu'à la fin du schéma.
 
-<Encart titre="fichiers" pour="schema1">
+<Encart titre="matériel" pour="schema1">
 
 <Lab fichiers={[
   { nom: 'routage-schema1-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
@@ -383,7 +383,7 @@ On ajoute R3, relié au troisième port de R2, avec son propre réseau local et 
 
 </Replie>
 
-<Encart titre="fichiers" pour="schema2">
+<Encart titre="matériel" pour="schema2">
 
 <Lab fichiers={[
   { nom: 'routage-schema2-depart.pkt', titre: 'Maquette de départ', detail: 'le schéma 1 terminé, R3 et PC3 branchés, PC3 adressé' },
@@ -526,7 +526,7 @@ Une entreprise a deux sites, A et B, chacun avec son réseau local. Les deux sit
 
 Toutes les adresses de l'entreprise sont prises dans `172.16.0.0/16` : les réseaux locaux en `/24`, les liens entre routeurs en `/30`. Le lien entre le routeur central et le FAI porte des adresses publiques. Internet est simulé par une interface de bouclage du FAI, `Loopback0`, d'adresse `203.0.113.10` : une adresse que le routeur porte sans câble, et qui répond au ping comme le ferait un serveur. Les plages `198.51.100.0/24` et `203.0.113.0/24` sont réservées à la documentation.
 
-<Encart titre="fichiers" pour="schema3">
+<Encart titre="matériel" pour="schema3">
 
 <Lab fichiers={[
   { nom: 'routage-schema3-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC adressés, routeurs vierges' },
@@ -888,7 +888,7 @@ C'est une nouvelle maquette, dans un nouveau fichier Packet Tracer. L'exercice p
 
 Le fichier d'activité fournit la maquette déjà montée, interfaces configurées : on passe alors directement à l'énoncé. Il s'ouvre sur une fenêtre de consignes, dont le bouton *Check Results* vérifie la solution.
 
-<Encart titre="fichiers" pour="schema4">
+<Encart titre="matériel" pour="schema4">
 
 <Lab fichiers={[
   { nom: 'routage-schema4-exercice.pka', titre: 'Exercice', detail: 'maquette montée, interfaces configurées, vérification par Check Results' },

@@ -79,9 +79,9 @@ const theorieADroite = railDroit === 'theorie' && axes.includes('theorie');
 // src/components/Encart.astro) vont en tête du rail de gauche, qui le
 // précède dans la page. Ils arrivent par Astro.locals, propre à chaque page.
 const corps = await Astro.slots.render('default');
-// Les encarts d'un même titre (les fichiers de chaque schéma) se rangent
-// sous ce seul titre, dans l'ordre du texte, chacun marqué de sa variante :
-// le filtre n'affiche que celui du schéma choisi.
+// Les encarts d'un même titre (le matériel, puis les fichiers de chaque
+// schéma) se rangent sous ce seul titre, dans l'ordre du texte, chacun marqué
+// de sa variante : le filtre n'affiche que les fichiers du schéma choisi.
 type Encart = NonNullable<App.Locals['encarts']>[number];
 const encarts: { titre: string; parties: Encart[] }[] = [];
 for (const e of [...(Astro.locals.encarts ?? [])].sort((a, b) => a.rang - b.rang)) {
@@ -452,6 +452,13 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		margin-top: 0.6rem;
 	}
 
+	/* Plusieurs encarts sous un même titre : le texte du matériel, puis les
+	   fichiers du schéma choisi. Ceux des autres schémas, masqués, restent
+	   dans la page : l'écart vaut pour chacun. */
+	.encart .encart__texte + .encart__texte {
+		margin-top: 0.9rem;
+	}
+
 	/* Un encadré du texte (blockquote, le matériel) garde son filet rouge à
 	   gauche, mais ni sa marge ni son italique. */
 	.encart .encart__texte :global(blockquote) {
@@ -459,8 +466,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		font-style: normal;
 	}
 
-	/* Les fichiers Packet Tracer (src/components/reseau/Lab.astro) : le titre
-	   de l'encart remplace celui du bloc. */
+	/* Les fichiers Packet Tracer (src/components/reseau/Lab.astro), sous le
+	   matériel : le titre de l'encart remplace celui du bloc. */
 	.rail .encart :global(.lab) {
 		margin: 0;
 	}

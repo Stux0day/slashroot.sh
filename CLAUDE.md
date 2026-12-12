@@ -117,8 +117,8 @@ Remove-Item "$tmp.tgz"
   - encarts : `<Encart titre="matériel">` (`src/components/Encart.astro`) met un court passage de l'article en tête
     du rail de gauche, sous « # matériel », au lieu du texte. Les encarts d'un même titre se rangent sous ce seul
     titre, dans l'ordre du texte ; avec `pour="schema1"`, l'encart suit le filtre comme son passage. Au routage
-    statique : le matériel, en citation (`>`, qui garde son filet rouge à gauche), puis « # fichiers » (ci-dessous),
-    avant les filtres. Sur téléphone, ils passent au-dessus de l'article avec le rail. Sans script :
+    statique : le matériel, en citation (`>`, qui garde son filet rouge à gauche), puis, sous le même titre
+    « # matériel » (demandé : pas de titre « # fichiers »), les fichiers Packet Tracer (ci-dessous), avant les filtres. Sur téléphone, ils passent au-dessus de l'article avec le rail. Sans script :
     `BlogPost.astro` rend le texte d'avance (`Astro.slots.render`), et l'encart lui remet son contenu par
     `Astro.locals` (typé dans `src/env.d.ts`), propre à chaque page, avec un rang pris avant toute attente (Astro rend
     les composants voisins en parallèle) ;
@@ -131,8 +131,8 @@ Remove-Item "$tmp.tgz"
     donc dans n'importe quel ordre). Enregistrés avec Packet Tracer 9.0.1. Une activité se règle dans l'assistant
     (*Extensions* → *Activity Wizard*) et s'enregistre par son bouton *Save* : enregistrée par script, elle perd ses
     tests de connectivité et son arbre d'évaluation. Au routage statique, chaque `<Lab>` est dans un
-    `<Encart titre="fichiers" pour="schema1">`, dans le passage de son schéma : le rail montre, sous « # fichiers »,
-    ceux du schéma choisi (le titre de l'encart y remplace celui du bloc).
+    `<Encart titre="matériel" pour="schema1">`, dans le passage de son schéma : le rail montre, sous « # matériel »,
+    après son texte, ceux du schéma choisi (le titre de l'encart y remplace celui du bloc).
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 
