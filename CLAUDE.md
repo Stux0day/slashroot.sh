@@ -94,8 +94,8 @@ Remove-Item "$tmp.tgz"
     rappel : ses commandes terminent la liste de chaque routeur (pas des PC), l'enregistrement (`copy …`) en dernier,
     après les vérifications. Dans le rappel, tous les appareils sont repliés à l'arrivée (demandé : on ouvre celui
     qu'on configure) ; chaque commande a son bouton de copie ; une liste n'en a pas ;
-  - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, choix retenu article par
-    article), `<FiltreMode aller="schema2" />` en fin de schéma ; l'introduction va dans un passage du schéma 1 : les
+  - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, sans choix « tous », retiré à la
+    demande ; choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma ; l'introduction va dans un passage du schéma 1 : les
     autres schémas commencent directement sous le titre (ou sous la théorie) ;
   - théorie : dans `<Mode pour="theorie">`, entre l'introduction et le premier schéma. Son filtre est un interrupteur
     (affichée ou masquée, sans choix « tout »), indépendant du schéma choisi, retenu article par article, affichée à

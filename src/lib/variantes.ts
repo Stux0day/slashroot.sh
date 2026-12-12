@@ -9,8 +9,9 @@ interface ConfigAxe {
   // Clé de localStorage et attribut posé sur <html> (data-filtre-…).
   cle: string;
   attribut: string;
-  /** Libellé du choix qui affiche toutes les variantes ; null pour un
-   *  interrupteur (afficher / masquer), qui n'a pas ce choix. */
+  /** Libellé du choix qui affiche toutes les variantes ; null pour un axe
+   *  qui n'a pas ce choix : un interrupteur (afficher / masquer), ou les
+   *  schémas d'un article réseau, un à la fois. */
   tout: string | null;
   /** Version courte de `tout`, pour le sélecteur du rail. */
   toutCourt: string | null;
@@ -79,10 +80,11 @@ export const AXES = {
     variantes: ['schema1', 'schema2', 'schema3', 'schema4'],
     cle: 'filtre-schema',
     attribut: 'filtreSchema',
-    tout: 'Tous',
-    toutCourt: 'tous',
-    // Un schéma à la fois : l'article entier, avec toutes ses maquettes,
-    // décourage avant la première commande.
+    // Un schéma à la fois, sans choix « tous » (retiré à la demande) :
+    // l'article entier, avec toutes ses maquettes, décourage avant la
+    // première commande.
+    tout: null,
+    toutCourt: null,
     defaut: 'schema1',
     parArticle: true,
     encadre: false,

@@ -3,15 +3,16 @@
 //
 // Sélecteur de variante, pour les articles qui en traitent plusieurs sur un
 // même axe (src/lib/variantes.ts) : BIOS / UEFI / BIOS + UEFI, OpenRC /
-// systemd, ou les schémas d'un article réseau. Un axe sans choix « tout »
-// devient un interrupteur : la théorie d'un article réseau, affichée ou
-// masquée. Il peut figurer plusieurs fois dans une page (dans l'article,
-// dans le rail de gauche, en bouton « aller » en fin de passage) : ceux d'un
-// même axe restent synchronisés. Les axes `rail` (variantes.ts) n'en ont
-// que dans le rail, que la mise en page (BlogPost.astro) pose d'elle-même.
+// systemd, ou les schémas d'un article réseau. Un axe peut se passer du
+// choix « tout » : les schémas, un à la fois, ou la théorie d'un article
+// réseau, affichée ou masquée (un interrupteur). Il peut figurer plusieurs
+// fois dans une page (dans l'article, dans le rail de gauche, en bouton
+// « aller » en fin de passage) : ceux d'un même axe restent synchronisés.
+// Les axes `rail` (variantes.ts) n'en ont que dans le rail, que la mise en
+// page (BlogPost.astro) pose d'elle-même.
 //
 // Le choix est posé sur <html> (data-filtre-mode="bios|uefi|tout",
-// data-filtre-schema="schema1|…|tout"…) et gardé dans le navigateur
+// data-filtre-schema="schema1|…|schema4"…) et gardé dans le navigateur
 // (localStorage), d'un article à l'autre, ou article par article pour les
 // axes qui le demandent. Les règles générées par reglesDeMasquage() masquent
 // alors tout élément marqué data-mode d'une autre variante : passages <Mode>,
@@ -46,7 +47,8 @@ const variantes = config.variantes as readonly Variante[];
 // (« affichée », « masquée »). « BIOS » et « UEFI » se passent du nom.
 const nomme =
   !compact || config.tout === null || variantes.some((v) => VARIANTES[v].court !== VARIANTES[v].libelle);
-// Libellé du choix « tout » ; null pour un interrupteur, qui ne l'a pas.
+// Libellé du choix « tout » ; null pour un axe qui ne l'a pas (théorie,
+// schémas).
 const tout = compact ? config.toutCourt : config.tout;
 const choix = [
   ...variantes.map((v) => ({
