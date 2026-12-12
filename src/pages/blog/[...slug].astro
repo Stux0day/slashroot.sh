@@ -31,6 +31,8 @@ const mots = corps
 const commandes = releverCommandes(corps);
 // Axes de ses passages <Mode> : ceux qui ont leur filtre dans le rail.
 const axes = axesDe(corps);
+// Schémas de réseau : leurs interrupteurs, dans la section « # affichage ».
+const topologie = /<Topologie\b/.test(corps);
 
 const statistiques = {
 	mots,
@@ -39,6 +41,6 @@ const statistiques = {
 };
 ---
 
-<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes} axes={axes} source={post.filePath?.split('/').pop()}>
+<BlogPost {...post.data} id={post.id} headings={headings} statistiques={statistiques} commandes={commandes} axes={axes} topologie={topologie} source={post.filePath?.split('/').pop()}>
 	<Content />
 </BlogPost>

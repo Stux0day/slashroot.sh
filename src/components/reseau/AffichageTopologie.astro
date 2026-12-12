@@ -1,14 +1,16 @@
 ---
 // src/components/reseau/AffichageTopologie.astro
 //
-// Cases à cocher d'un schéma de réseau, dans la barre au-dessus de lui
-// (Topologie.astro) : elles affichent ou masquent les interfaces, les
-// adresses, les réseaux et les passerelles. Les appareils, leurs noms et les
-// liens restent. Tous les schémas de l'article partagent le choix : leurs
-// cases se suivent. Tout est coché à la première visite ; le choix est retenu
-// article par article.
+// Interrupteurs des schémas de réseau (Topologie.astro), dans la section
+// « # affichage » du rail de gauche (src/layouts/BlogPost.astro), sous les
+// filtres : un par élément, qui l'affiche ou le masque sur tous les schémas
+// de l'article. Interfaces, adresses, réseaux, passerelles ; les appareils,
+// leurs noms et les liens restent. Tout est affiché à la première visite ; le
+// choix est retenu article par article.
 //
-// Les éléments décochés sont posés sur <html>
+// Chaque interrupteur est une case à cocher (role="switch"), masquée à l'œil
+// mais pas au clavier ni aux lecteurs d'écran, suivie de son dessin. Les
+// éléments éteints sont posés sur <html>
 // (data-topologie-masque="adresses passerelles") ; les règles qui les
 // masquent sont dans Topologie.astro. Sans JavaScript, tout reste affiché.
 
@@ -21,21 +23,21 @@ const ELEMENTS = [
 const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur) };
 ---
 
-<div class="affichage" role="group" aria-label="Éléments affichés sur le schéma" data-cle={reglage.cle}>
-  <span class="affichage__libelle" aria-hidden="true">afficher</span>
+<div class="affichage" role="group" aria-label="Éléments affichés sur les schémas" data-cle={reglage.cle}>
   {
     ELEMENTS.map((e) => (
-      <label class="affichage__case">
-        <input type="checkbox" value={e.valeur} checked />
-        {e.libelle}
+      <label class="affichage__ligne">
+        <span class="affichage__libelle">{e.libelle}</span>
+        <input class="affichage__case" type="checkbox" role="switch" value={e.valeur} checked />
+        <span class="affichage__interrupteur" aria-hidden="true" />
       </label>
     ))
   }
 </div>
 
-{/* Juste après les cases, et avant le schéma : le choix mémorisé est posé
-    tout de suite, cases comprises, sans quoi les éléments masqués
-    apparaîtraient un instant. Chaque schéma de la page le repose, sans mal. */}
+{/* Juste après les interrupteurs, et avant les schémas dans la page : le
+    choix mémorisé est posé tout de suite, interrupteurs compris, sans quoi
+    les éléments masqués apparaîtraient un instant. */}
 <script is:inline define:vars={{ reglage }}>
   (() => {
     let masques = [];
@@ -54,67 +56,83 @@ const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur
 <style>
   .affichage {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.95rem;
-  }
-
-  .affichage__libelle {
-    color: var(--dim);
-    font-family: var(--mono);
-    font-size: 0.7rem;
-  }
-
-  .affichage__case {
-    display: inline-flex;
-    align-items: center;
+    flex-direction: column;
     gap: 0.45rem;
+  }
+
+  .affichage__ligne {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
     color: var(--dim);
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     cursor: pointer;
   }
 
-  .affichage__case:has(input:checked) {
+  .affichage__ligne:has(input:checked),
+  .affichage__ligne:hover {
     color: var(--text);
   }
 
-  /* Case dessinée aux couleurs du site : bord --dim (contraste suffisant sur
-     le fond), carré rouge en retrait une fois cochée. */
-  .affichage__case input {
-    flex: none;
-    width: 0.8rem;
-    height: 0.8rem;
+  /* La vraie case : invisible, mais à sa place pour le clavier, les lecteurs
+     d'écran et le clic. */
+  .affichage__case {
+    position: absolute;
+    right: 0;
+    width: 1.7rem;
+    height: 0.95rem;
     margin: 0;
-    border: 1px solid var(--dim);
-    border-radius: 3px;
-    background: var(--panel);
-    appearance: none;
+    opacity: 0;
     cursor: pointer;
+  }
+
+  /* Son dessin : une glissière, et un curseur qui passe à droite, en rouge,
+     quand l'élément est affiché. */
+  .affichage__interrupteur {
+    position: relative;
+    flex: none;
+    width: 1.7rem;
+    height: 0.95rem;
+    border-radius: 999px;
+    background: var(--rule);
+    transition: background-color 0.15s ease;
+  }
+
+  .affichage__interrupteur::after {
+    content: '';
+    position: absolute;
+    top: 0.15rem;
+    left: 0.15rem;
+    width: 0.65rem;
+    height: 0.65rem;
+    border-radius: 50%;
+    background: var(--dim);
     transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease;
+      transform 0.15s ease,
+      background-color 0.15s ease;
   }
 
-  .affichage__case input:checked {
-    border-color: var(--signal);
+  .affichage__case:checked + .affichage__interrupteur {
+    background: color-mix(in srgb, var(--signal) 35%, transparent);
+  }
+
+  .affichage__case:checked + .affichage__interrupteur::after {
     background: var(--signal);
-    box-shadow: inset 0 0 0 2px var(--panel);
+    transform: translateX(0.75rem);
   }
 
-  .affichage__case:hover input {
-    border-color: var(--signal);
-  }
-
-  .affichage__case input:focus-visible {
+  .affichage__case:focus-visible + .affichage__interrupteur {
     outline: 2px solid var(--signal);
     outline-offset: 2px;
   }
 </style>
 
 <script>
-  // Une fois pour toute la page, quel que soit le nombre de schémas : une case
-  // cochée ou décochée entraîne celles des autres schémas.
+  // Une case allumée ou éteinte entraîne celles de même valeur, s'il y en a
+  // plusieurs dans la page, et pose le choix sur <html>.
   const cases = [...document.querySelectorAll<HTMLInputElement>('.affichage input[type="checkbox"]')];
   const groupe = document.querySelector<HTMLElement>('.affichage');
   if (groupe && cases.length) {

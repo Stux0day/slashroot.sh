@@ -7,6 +7,7 @@ import FiltreMode from '../components/FiltreMode.astro';
 import Footer from '../components/Footer.astro';
 import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
+import AffichageTopologie from '../components/reseau/AffichageTopologie.astro';
 import { SITE_TITLE } from '../consts';
 import type { Commande } from '../lib/commandes';
 import { espacesInsecables } from '../lib/typographie';
@@ -37,6 +38,8 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	commandes?: Commande[];
 	/** Axes des passages <Mode> de l'article (src/lib/variantes.ts). */
 	axes?: Axe[];
+	/** L'article a des schémas de réseau (<Topologie>) : section « # affichage ». */
+	topologie?: boolean;
 };
 
 const {
@@ -50,6 +53,7 @@ const {
 	statistiques,
 	commandes = [],
 	axes = [],
+	topologie = false,
 	source,
 	fiche = true,
 	railDroit = 'sommaire',
@@ -176,6 +180,14 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 								<section class="filtres" aria-label="Filtres de l'article">
 									<p class="rail__label filtres__titre"># filtres</p>
 									{axesRail.map((axe) => <FiltreMode axe={axe} compact />)}
+								</section>
+							)}
+							{/* Schémas de réseau : un interrupteur par élément
+							    (interfaces, adresses, réseaux, passerelles). */}
+							{topologie && (
+								<section class="affichage-schemas" aria-label="Affichage des schémas">
+									<p class="rail__label affichage-schemas__titre"># affichage</p>
+									<AffichageTopologie />
 								</section>
 							)}
 							{/* Rappel des commandes : un clic sur une commande ramène à son
@@ -787,6 +799,17 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		grid-template-columns: subgrid;
 		gap: normal;
 		margin: 0;
+	}
+
+	/* ---------- Affichage des schémas ----------
+	   Sous les filtres : les interrupteurs des schémas de réseau
+	   (src/components/reseau/AffichageTopologie.astro). */
+	.affichage-schemas {
+		margin-top: 1.5rem;
+	}
+
+	.affichage-schemas__titre {
+		margin-bottom: 0.7rem;
 	}
 
 	/* ---------- Rappel des commandes ----------
