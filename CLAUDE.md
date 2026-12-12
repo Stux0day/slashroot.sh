@@ -92,7 +92,8 @@ Remove-Item "$tmp.tgz"
     l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner.
     Un bloc commun à tous les routeurs (`<Sur appareil="chaque routeur" rappel="routeurs">`) n'a pas de groupe dans le
     rappel : ses commandes terminent la liste de chaque routeur (pas des PC), l'enregistrement (`copy …`) en dernier,
-    après les vérifications. Dans le rappel, chaque commande a son bouton de copie ; une liste n'en a pas ;
+    après les vérifications. Dans le rappel, tous les appareils sont repliés à l'arrivée (demandé : on ouvre celui
+    qu'on configure) ; chaque commande a son bouton de copie ; une liste n'en a pas ;
   - plusieurs maquettes : chacune dans `<Mode pour="schema1">` (un schéma à la fois, choix retenu article par
     article), `<FiltreMode aller="schema2" />` en fin de schéma ; l'introduction va dans un passage du schéma 1 : les
     autres schémas commencent directement sous le titre (ou sous la théorie) ;

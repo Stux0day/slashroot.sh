@@ -84,9 +84,10 @@ const axesFiltres = (Object.keys(AXES) as Axe[]).filter(
 
 // Article réseau (blocs <Sur appareil="…">) : le rappel range les commandes
 // par appareil, un groupe par appareil et par variante (le schéma 1 et le
-// schéma 2 ont chacun leur R1), dans l'ordre d'apparition. Le premier groupe
-// de chaque variante est ouvert, les autres repliés.
-type Groupe = { appareil: string; mode?: Variante; commandes: Commande[]; ouvert: boolean };
+// schéma 2 ont chacun leur R1), dans l'ordre d'apparition. Tous repliés à
+// l'arrivée : le rappel tient en une liste d'appareils, et on ouvre celui
+// qu'on configure.
+type Groupe = { appareil: string; mode?: Variante; commandes: Commande[] };
 const parAppareil = commandes.some((c) => c.appareil);
 const groupes: Groupe[] = [];
 const AUTRES = 'autres commandes';
@@ -96,7 +97,7 @@ if (parAppareil) {
 		const appareil = c.appareil ?? AUTRES;
 		let groupe = groupes.find((g) => g.appareil === appareil && g.mode === c.mode);
 		if (!groupe) {
-			groupe = { appareil, mode: c.mode, commandes: [], ouvert: !groupes.some((g) => g.mode === c.mode) };
+			groupe = { appareil, mode: c.mode, commandes: [] };
 			groupes.push(groupe);
 		}
 		groupe.commandes.push(c);
@@ -172,7 +173,7 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 										{parAppareil ? (
 											groupes.map((g) => (
 												<div class="groupe" data-mode={g.mode} data-nombre={g.commandes.length}>
-													<details class="groupe__details" open={g.ouvert}>
+													<details class="groupe__details">
 														<summary class="groupe__tete">
 															<span class="groupe__fleche" aria-hidden="true">▸</span>
 															<span class:list={['groupe__appareil', /^PC/i.test(g.appareil) && 'groupe__appareil--poste']}>{g.appareil}</span>
