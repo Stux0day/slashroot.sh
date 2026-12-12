@@ -1014,9 +1014,8 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		new MutationObserver(recompter).observe(document.documentElement, { attributes: true });
 	}
 
-	// Lien vers un titre de la théorie, quand elle est dans le rail de droite
-	// (« comment un routeur choisit sa route », dans l'introduction) : seul le
-	// cadre du rail défile. Laissé au navigateur, le lien faisait aussi
+	// Lien vers un titre de la théorie, quand elle est dans le rail de droite :
+	// seul le cadre du rail défile. Laissé au navigateur, le lien ferait aussi
 	// défiler l'article, de toute la hauteur dont le rail collant ne peut
 	// plus monter.
 	const cadreTheorie = document.querySelector<HTMLElement>('[data-theorie]');
