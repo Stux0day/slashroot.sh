@@ -45,7 +45,9 @@ supprimer `dist/` (sortie générée, ignorée par Git) et relancer le build.
     par l'article), avec toutes les adresses dessus (« Gi0/1\n10.0.12.1 », passerelle sous chaque PC) et un bouton
     pour agrandir ; le tableau d'adressage reste, replié, dans `<Replie titre="Tableau d'adressage">` ;
   - chaque bloc de commandes dans `<Sur appareil="R1">` (`src/components/reseau/Sur.astro`) : en-tête au nom de
-    l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner ;
+    l'appareil, bouton qui copie le bloc ; le rappel des commandes les range alors par appareil, sans dédoublonner.
+    Un bloc commun à plusieurs appareils (`<Sur appareil="chaque routeur" rappel={false}>`) reste hors du rappel,
+    qui ne range que de vrais appareils ;
   - plusieurs maquettes : chacune dans `<Mode pour="schema1">` et un `<FiltreMode axe="schema" />` avant la première
     (un schéma à la fois, choix retenu article par article), `<FiltreMode aller="schema2" />` en fin de schéma ;
     l'introduction, avant les sélecteurs, va dans un passage du schéma 1 : les autres schémas commencent directement

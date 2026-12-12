@@ -1182,7 +1182,7 @@ end
 
 La configuration ne vit pour l'instant qu'en mémoire (`running-config`) : elle serait perdue au redémarrage du routeur. Sur chaque routeur, en mode privilégié, on l'enregistre comme configuration de démarrage (`startup-config`) :
 
-<Sur appareil="chaque routeur">
+<Sur appareil="chaque routeur" rappel={false}>
 
 ```
 copy running-config startup-config
@@ -1204,7 +1204,7 @@ Quand un ping échoue, on remonte le chemin, routeur par routeur, à l'aller pui
 
 En mode privilégié, l'état des interfaces, puis les routes statiques configurées :
 
-<Sur appareil="chaque routeur">
+<Sur appareil="chaque routeur" rappel={false}>
 
 ```
 show ip interface brief

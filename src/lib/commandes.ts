@@ -27,8 +27,10 @@
 //
 // Les blocs de la solution d'un exercice (<Replie solution>,
 // src/components/Replie.astro) ne sont pas relevés : le rappel, ouvert à côté
-// de l'énoncé, la dévoilerait. Ils comptent tout de même dans le rang des
-// blocs, qui doit suivre l'ordre des blocs de la page.
+// de l'énoncé, la dévoilerait. Ceux d'un <Sur rappel={false}> non plus : un
+// bloc pour « chaque routeur » n'a pas d'appareil, et le rappel n'est rangé
+// que par appareil. Ils comptent tout de même dans le rang des blocs, qui
+// doit suivre l'ordre des blocs de la page.
 
 import { estVariante, type Variante } from './variantes';
 
@@ -107,10 +109,11 @@ export function releverCommandes(markdown: string): Commande[] {
   let modeCourant: Variante | undefined;
   let appareilCourant: string | undefined;
   let dansSolution = false;
+  let horsRappel = false;
   let rangBloc = -1;
   const ajouter = (texte: string, langage: Commande['langage']) => {
     const t = texte.trim();
-    if (!t || dansSolution) return;
+    if (!t || dansSolution || horsRappel) return;
     if (appareilCourant) {
       trouvees.push({ texte: t, langage, mode: modeCourant, appareil: appareilCourant, bloc: rangBloc });
       return;
@@ -129,11 +132,16 @@ export function releverCommandes(markdown: string): Commande[] {
     const ouverture = lignes[i].match(/^\s*(`{3,}|~{3,})\s*([\w+-]*)/);
     if (!ouverture) {
       const balise = lignes[i].match(/^\s*<Mode\s+pour="(\w+)"\s*>/);
-      const sur = lignes[i].match(/^\s*<Sur\s+appareil="([^"]+)"\s*>/);
+      const sur = lignes[i].match(/^\s*<Sur\s+appareil="([^"]+)"([^>]*)>/);
       if (balise && estVariante(balise[1])) modeCourant = balise[1];
       else if (/^\s*<\/Mode>/.test(lignes[i])) modeCourant = undefined;
-      else if (sur) appareilCourant = sur[1];
-      else if (/^\s*<\/Sur>/.test(lignes[i])) appareilCourant = undefined;
+      else if (sur) {
+        appareilCourant = sur[1];
+        horsRappel = /\brappel=\{false\}/.test(sur[2]);
+      } else if (/^\s*<\/Sur>/.test(lignes[i])) {
+        appareilCourant = undefined;
+        horsRappel = false;
+      }
       // L'attribut solution, hors des guillemets : un titre peut contenir
       // le mot (« Afficher la solution »).
       else if (/^\s*<Replie\b/.test(lignes[i])) dansSolution = /\bsolution\b/.test(lignes[i].replace(/"[^"]*"/g, '""'));

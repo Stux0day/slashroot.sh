@@ -19,10 +19,16 @@
 // rappel des commandes (src/lib/commandes.ts) range lui aussi les commandes
 // par appareil. Les lignes vides autour du bloc sont nécessaires pour que
 // MDX le lise comme du Markdown.
+//
+// Un bloc commun à plusieurs appareils (« chaque routeur ») n'a pas sa place
+// dans le rappel, rangé par appareil : rappel={false} l'en écarte, il reste
+// dans l'article.
 
 interface Props {
   /** Nom de l'appareil, tel qu'il figure sur le schéma (« R1 », « PC1 »). */
   appareil: string;
+  /** false : bloc absent du rappel des commandes (lu par src/lib/commandes.ts). */
+  rappel?: boolean;
 }
 
 const { appareil } = Astro.props;
