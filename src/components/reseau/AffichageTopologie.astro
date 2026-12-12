@@ -1,0 +1,139 @@
+---
+// src/components/reseau/AffichageTopologie.astro
+//
+// Cases à cocher des schémas de réseau (Topologie.astro), sur la ligne
+// « afficher » de la section « # filtres » du rail de gauche
+// (src/layouts/BlogPost.astro) : elles affichent ou masquent les interfaces,
+// les adresses, les réseaux et les passerelles de tous les schémas de
+// l'article. Les appareils, leurs noms et les liens restent. Tout est coché à
+// la première visite ; le choix est retenu article par article.
+//
+// Les éléments décochés sont posés sur <html>
+// (data-topologie-masque="adresses passerelles") ; les règles qui les
+// masquent sont dans Topologie.astro. Sans JavaScript, tout reste affiché.
+
+const ELEMENTS = [
+  { valeur: 'interfaces', libelle: 'interfaces' },
+  { valeur: 'adresses', libelle: 'adresses' },
+  { valeur: 'reseaux', libelle: 'réseaux' },
+  { valeur: 'passerelles', libelle: 'passerelles' },
+];
+const reglage = { cle: 'topologie-masque', valides: ELEMENTS.map((e) => e.valeur) };
+---
+
+<div class="affichage" role="group" aria-label="Éléments affichés sur les schémas" data-cle={reglage.cle}>
+  <span class="affichage__libelle" aria-hidden="true">afficher</span>
+  <div class="affichage__cases">
+    {
+      ELEMENTS.map((e) => (
+        <label class="affichage__case">
+          <input type="checkbox" value={e.valeur} checked />
+          {e.libelle}
+        </label>
+      ))
+    }
+  </div>
+</div>
+
+{/* Juste après les cases, et avant les schémas dans la page : le choix
+    mémorisé est posé tout de suite, cases comprises, sans quoi les éléments
+    masqués apparaîtraient un instant. */}
+<script is:inline define:vars={{ reglage }}>
+  (() => {
+    let masques = [];
+    try {
+      masques = JSON.parse(localStorage.getItem(reglage.cle + ':' + location.pathname) ?? '[]');
+    } catch {}
+    if (!Array.isArray(masques)) masques = [];
+    masques = masques.filter((m) => reglage.valides.includes(m));
+    if (masques.length) document.documentElement.dataset.topologieMasque = masques.join(' ');
+    document.querySelectorAll('.affichage input[type="checkbox"]').forEach((c) => {
+      c.checked = !masques.includes(c.value);
+    });
+  })();
+</script>
+
+<style>
+  /* Une ligne de la grille des filtres (BlogPost.astro) : le libellé en face
+     de la première rangée de cases. */
+  .affichage {
+    align-items: start;
+  }
+
+  .affichage__libelle {
+    padding-top: 0.1rem;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+  }
+
+  .affichage__cases {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0.35rem 1.2rem;
+  }
+
+  .affichage__case {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .affichage__case:has(input:checked) {
+    color: var(--text);
+  }
+
+  /* Case dessinée aux couleurs du site : bord --dim (contraste suffisant sur
+     le fond), carré rouge en retrait une fois cochée. */
+  .affichage__case input {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    margin: 0;
+    border: 1px solid var(--dim);
+    border-radius: 3px;
+    background: var(--panel);
+    appearance: none;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .affichage__case input:checked {
+    border-color: var(--signal);
+    background: var(--signal);
+    box-shadow: inset 0 0 0 2px var(--panel);
+  }
+
+  .affichage__case:hover input {
+    border-color: var(--signal);
+  }
+
+  .affichage__case input:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+</style>
+
+<script>
+  const groupe = document.querySelector<HTMLElement>('.affichage');
+  if (groupe) {
+    const cle = `${groupe.dataset.cle}:${location.pathname}`;
+    const cases = [...groupe.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    cases.forEach((c) =>
+      c.addEventListener('change', () => {
+        const masques = cases.filter((x) => !x.checked).map((x) => x.value);
+        if (masques.length) document.documentElement.dataset.topologieMasque = masques.join(' ');
+        else delete document.documentElement.dataset.topologieMasque;
+        try {
+          localStorage.setItem(cle, JSON.stringify(masques));
+        } catch {}
+      }),
+    );
+  }
+</script>

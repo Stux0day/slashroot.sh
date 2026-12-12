@@ -7,6 +7,7 @@ import FiltreMode from '../components/FiltreMode.astro';
 import Footer from '../components/Footer.astro';
 import Topbar from '../components/Topbar.astro';
 import UnitArticle, { type Statistiques } from '../components/UnitArticle.astro';
+import AffichageTopologie from '../components/reseau/AffichageTopologie.astro';
 import { SITE_TITLE } from '../consts';
 import type { Commande } from '../lib/commandes';
 import { espacesInsecables } from '../lib/typographie';
@@ -37,6 +38,8 @@ type Props = CollectionEntry<'blog'>['data'] & {
 	commandes?: Commande[];
 	/** Axes des passages <Mode> de l'article (src/lib/variantes.ts). */
 	axes?: Axe[];
+	/** L'article a des schémas de réseau (<Topologie>) : cases « afficher ». */
+	topologie?: boolean;
 };
 
 const {
@@ -50,6 +53,7 @@ const {
 	statistiques,
 	commandes = [],
 	axes = [],
+	topologie = false,
 	source,
 	fiche = true,
 	railDroit = 'sommaire',
@@ -172,10 +176,11 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 									))}
 								</section>
 							))}
-							{axesRail.length > 0 && (
+							{(axesRail.length > 0 || topologie) && (
 								<section class="filtres" aria-label="Filtres de l'article">
 									<p class="rail__label filtres__titre"># filtres</p>
 									{axesRail.map((axe) => <FiltreMode axe={axe} compact />)}
+									{topologie && <AffichageTopologie />}
 								</section>
 							)}
 							{/* Rappel des commandes : un clic sur une commande ramène à son
@@ -779,9 +784,10 @@ const nombreCommandes = parAppareil ? groupes.reduce((n, g) => n + g.commandes.l
 		margin-bottom: 0.2rem;
 	}
 
-	/* Chaque sélecteur reprend les deux colonnes de la section (subgrid), et
-	   leur écart (gap: normal). */
-	.rail .filtres :global(.filtre-mode) {
+	/* Chaque sélecteur, et les cases « afficher » des schémas
+	   (AffichageTopologie.astro), reprend les deux colonnes de la section
+	   (subgrid), et leur écart (gap: normal). */
+	.rail .filtres :global(:is(.filtre-mode, .affichage)) {
 		display: grid;
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;

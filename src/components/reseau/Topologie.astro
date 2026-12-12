@@ -12,7 +12,9 @@
 // Le schéma porte toutes les adresses : l'article n'a plus à les répéter dans
 // un tableau visible. Le bouton « agrandir » l'ouvre en plein écran. Sur petit
 // écran, il garde une largeur minimale et défile à l'horizontale : réduit à la
-// largeur d'un téléphone, ses adresses deviendraient illisibles.
+// largeur d'un téléphone, ses adresses deviendraient illisibles. Les cases
+// « afficher » du rail de gauche masquent interfaces, adresses, réseaux ou
+// passerelles (AffichageTopologie.astro).
 
 import { espacesInsecables } from '../../lib/typographie';
 
@@ -77,6 +79,28 @@ const INTERLIGNE = 15;
 // dimensionner le cartouche d'une adresse sans mesurer le texte.
 const largeurTexte = (s: string, taille: number) => s.length * taille * 0.6;
 
+// Éléments que les cases « afficher » du rail masquent
+// (src/components/reseau/AffichageTopologie.astro) : chaque texte porte la
+// classe du sien. topologie__if : nom d'interface ; topologie__adresse :
+// adresse IP ; topologie__prefixe : adresse d'un réseau, sur son lien ;
+// topologie__passerelle : passerelle d'un PC. Seul ce qui a la forme d'une
+// adresse compte comme telle : « câble console » ou « sans adresse » restent.
+const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}(?:\/\d{1,2})?$/;
+/** Une ligne sous un appareil, en morceaux : « Lo0 203.0.113.10 » donne
+ *  l'interface puis l'adresse ; « passerelle … », une passerelle. */
+const morceaux = (ligne: string): { texte: string; classe?: string }[] => {
+  if (/^passerelle\b/.test(ligne)) return [{ texte: ligne, classe: 'topologie__passerelle' }];
+  if (IPV4.test(ligne)) return [{ texte: ligne, classe: 'topologie__adresse' }];
+  const m = ligne.match(/^(\S+) (\S+)$/);
+  if (m && IPV4.test(m[2])) {
+    return [
+      { texte: `${m[1]} `, classe: 'topologie__if' },
+      { texte: m[2], classe: 'topologie__adresse' },
+    ];
+  }
+  return [{ texte: ligne }];
+};
+
 const traces = liens.map((l) => {
   const p = parId.get(l.de)!;
   const q = parId.get(l.a)!;
@@ -114,7 +138,7 @@ const traces = liens.map((l) => {
     const cx = (p.x + q.x) / 2 + d.dx;
     const cy = (p.y + q.y) / 2 + d.dy;
     const w = largeurTexte(t, TAILLE_RESEAU) + 16;
-    reseau = { texte: t, cx, cy, w };
+    reseau = { texte: t, cx, cy, w, prefixe: IPV4.test(t) };
   }
 
   return {
@@ -214,14 +238,19 @@ const flechesRouteur = [
             {t.reseau && (
               <g>
                 <rect
-                  class="topologie__cartouche"
+                  class:list={['topologie__cartouche', { topologie__prefixe: t.reseau.prefixe }]}
                   x={t.reseau.cx - t.reseau.w / 2}
                   y={t.reseau.cy - 11}
                   width={t.reseau.w}
                   height="22"
                   rx="3"
                 />
-                <text class="topologie__reseau" x={t.reseau.cx} y={t.reseau.cy + 4.5} text-anchor="middle">
+                <text
+                  class:list={['topologie__reseau', { topologie__prefixe: t.reseau.prefixe }]}
+                  x={t.reseau.cx}
+                  y={t.reseau.cy + 4.5}
+                  text-anchor="middle"
+                >
                   {t.reseau.texte}
                 </text>
                 {t.note && (
@@ -236,7 +265,7 @@ const flechesRouteur = [
                 e && (
                   <text class="topologie__interface" x={e.x} y={e.y} text-anchor={e.ancre}>
                     {e.lignes.map((ligne, i) => (
-                      <tspan x={e.x} dy={i === 0 ? 0 : INTERLIGNE} class={i > 0 ? 'topologie__adresse' : undefined}>
+                      <tspan x={e.x} dy={i === 0 ? 0 : INTERLIGNE} class={i > 0 ? 'topologie__adresse' : 'topologie__if'}>
                         {ligne}
                       </tspan>
                     ))}
@@ -263,7 +292,7 @@ const flechesRouteur = [
                   y={pos.ySous + i * INTERLIGNE}
                   text-anchor={pos.ancre}
                 >
-                  {ligne}
+                  {morceaux(ligne).map((m) => (m.classe ? <tspan class={m.classe}>{m.texte}</tspan> : m.texte))}
                 </text>
               ))}
             </>
@@ -410,6 +439,16 @@ const flechesRouteur = [
 </style>
 
 <style is:global>
+  /* Cases « afficher » du rail (src/components/reseau/AffichageTopologie.astro),
+     posées sur <html> : un élément décoché s'efface à sa place, sans rien
+     déplacer, dans le schéma comme dans sa copie agrandie. */
+  html[data-topologie-masque~='interfaces'] .topologie__if,
+  html[data-topologie-masque~='adresses'] .topologie__adresse,
+  html[data-topologie-masque~='reseaux'] .topologie__prefixe,
+  html[data-topologie-masque~='passerelles'] .topologie__passerelle {
+    visibility: hidden;
+  }
+
   /* Le schéma agrandi : une copie du SVG dans une fenêtre modale, en plein
      écran. Les classes du schéma suivent la copie, ses couleurs aussi. */
   .topologie-dialogue {
