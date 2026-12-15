@@ -141,7 +141,10 @@ Remove-Item "$tmp.tgz"
       (demandé) : une page de consignes, en français puis en anglais, avec le tableau d'adressage, assez précises
       pour atteindre 100 % sans le site (formes de route attendues, distance 200…), signée « GARIN Théophile », le
       cours en lecture facultative ; un indice par élément évalué, « français | anglais » ; des messages de fin dans
-      les deux langues, séparés par `<br>`.
+      les deux langues, séparés par `<br>`. Au routage statique seulement (demandé), tout se fait en ligne de
+      commande : l'onglet *Config* des appareils est verrouillé (*Use Config Tab* et *Router/Switch Config Tab*,
+      sous *Topology* → *Global*), le *CLI* des routeurs et le *Desktop* des PC restent ouverts, et les consignes le
+      disent.
     - Évalué par *Check Results* : schémas 1 à 3 (`routage-schemaN-depart.pka`), les lignes `hostname`, les
       adresses d'interface et les routes, des pings entre les PC (et vers le FAI au schéma 3) ; schéma 4, l'exercice
       (`routage-schema4-exercice.pka`, interfaces déjà configurées), les routes à solution unique et six pings ;
@@ -160,7 +163,10 @@ Remove-Item "$tmp.tgz"
       dans n'importe quel ordre), une ligne d'interface ou de ligne de terminal par son en-tête et son texte
       (« interface GigabitEthernet0/0 ip address 192.168.1.1 255.255.255.0 », « line vty 0 4 transport input
       ssh ») ; les tests de connectivité n'y apparaissent qu'à la réouverture de l'activité dans l'assistant, après
-      un premier *Save*.
+      un premier *Save*. Verrous : `getLockingTree().setLock(élément, 'Global', '', true)`, avant d'ouvrir
+      l'assistant, puis son *Save* ; un élément s'y nomme par son libellé anglais, sauf *Use Router/Switch Config
+      Tab*, nommé `Router/Switch Config Tab`. Les relire par `LockingTree.isLocked` : `AppWindow.isInterfaceLocked`
+      affiche, comme l'interface, la fenêtre « Interface Locked », qui bloque le script jusqu'à un clic.
     - Au routage statique, chaque `<Lab>` est dans un `<Encart titre="matériel" pour="schema1">`, dans le passage
       de son schéma : le rail montre, sous « # matériel », après son texte, ceux du schéma choisi (le titre de
       l'encart y remplace celui du bloc).
