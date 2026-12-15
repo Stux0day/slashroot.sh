@@ -134,7 +134,8 @@ Remove-Item "$tmp.tgz"
   - fichiers Packet Tracer : dans `public/labs/`, proposés par `<Lab fichiers={[…]} />`
     (`src/components/reseau/Lab.astro`), qui lit leur taille à la compilation (un fichier absent fait échouer le
     build). Enregistrés avec Packet Tracer 9.0.1. Copiés aussi, avec un README bilingue, dans le dépôt GitHub
-    `Stux0day/Packet-Tracer-labs` (un dossier par article) : l'y mettre à jour avec le site. Ce dépôt a en plus, à la
+    `Stux0day/Packet-Tracer-labs` (un dossier par article, au nom anglais : `static-routing`,
+    `basic-router-configuration`) : l'y mettre à jour avec le site. Ce dépôt a en plus, à la
     demande, des corrigés que le site n'a pas : `routage-schemaN-corrige.pkt` (maquette de départ de l'activité,
     solution de l'article, note signée qui renvoie au fichier de solution) et, par exercice, un fichier de solution
     nommé comme lui (`routage-schemaN-solution.md`, `configurer-routeur-solution.md` : commandes à taper, routeur par
