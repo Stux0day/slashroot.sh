@@ -2,7 +2,7 @@
 title: 'Configurer un routeur Cisco'
 description: "La configuration de base d'un routeur Cisco, dans Packet Tracer : nom et bannière, mot de passe du mode privilégié, compte local, console, interfaces, administration à distance par SSH, enregistrement et vérification."
 pubDate: 'Dec 10 2026'
-updatedDate: 'Dec 11 2026'
+updatedDate: 'Dec 15 2026'
 ---
 
 import Replie from '../../../components/Replie.astro';
@@ -50,10 +50,10 @@ Cet article la détaille sur un routeur Cisco 2911, dans Packet Tracer (voir [T�
 
 Sur PC1, on saisit l'adresse, le masque et la passerelle dans *Desktop* → *IP Configuration*. PC-ADMIN n'a pas besoin d'adresse : le câble console n'est pas un lien réseau, il relie directement le poste à la ligne de commande du routeur.
 
-Le fichier de départ fournit la maquette montée : appareils câblés, PC1 adressé, routeur vierge. Le corrigé contient R1 configuré comme à la fin de cet article, avec les mots de passe des exemples : `mot_de_passe_admin` pour le compte `admin`, `mot_de_passe_enable` pour `enable`.
+Le fichier de départ est une activité Packet Tracer : la maquette montée (appareils câblés, PC1 adressé, routeur vierge) s'ouvre sur une fenêtre de consignes, en français et en anglais, avec le tableau d'adressage. Son bouton *Check Results* contrôle la configuration de R1, avec un indice pour chaque ligne fausse ou absente, et lance un ping de PC1 vers R1. Les mots de passe, la bannière et la description, propres à chacun, n'y sont pas contrôlés. Le corrigé contient R1 configuré comme à la fin de cet article, avec les mots de passe des exemples, rappelés dans une note sur le schéma : `mot_de_passe_admin` pour le compte `admin`, `mot_de_passe_enable` pour `enable`.
 
 <Lab fichiers={[
-  { nom: 'configurer-routeur-depart.pkt', titre: 'Maquette de départ', detail: 'appareils câblés, PC1 adressé, routeur vierge' },
+  { nom: 'configurer-routeur-depart.pka', titre: 'Maquette de départ', detail: 'appareils câblés, PC1 adressé, routeur vierge, vérification par Check Results' },
   { nom: 'configurer-routeur-corrige.pkt', titre: 'Corrigé', detail: 'R1 configuré comme à la fin de l’article' },
 ]} />
 
