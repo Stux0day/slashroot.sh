@@ -177,6 +177,11 @@ Remove-Item "$tmp.tgz"
     - Au routage statique, chaque `<Lab>` est dans un `<Encart titre="matériel" pour="schema1">`, dans le passage
       de son schéma : le rail montre, sous « # matériel », après son texte, ceux du schéma choisi (le titre de
       l'encart y remplace celui du bloc).
+    - Le dépôt a aussi des sujets sans article ni fichier sur le site (demandé) : VLAN, OSPF, DHCP, NAT, ACL, RIP,
+      EIGRP, HSRP, EtherChannel, STP, sécurité des ports, GRE, IPv6…, un dossier anglais et une section bilingue du
+      README chacun, avec les mêmes exigences (consignes, indices, *Check Results*, corrigés). Ils sont fabriqués et
+      publiés par les outils de `C:\Users\flynn\.claude\packet-tracer\` (voir son `README.md`) et ne touchent pas au
+      site.
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 
