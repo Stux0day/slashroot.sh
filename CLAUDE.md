@@ -182,6 +182,10 @@ Remove-Item "$tmp.tgz"
       README chacun, avec les mêmes exigences (consignes, indices, *Check Results*, corrigés). Ils sont fabriqués et
       publiés par les outils de `C:\Users\flynn\.claude\packet-tracer\` (voir son `README.md`) et ne touchent pas au
       site.
+    - **Plus aucun nouveau TP Packet Tracer sur le site** (décision du 2026-12-19, jusqu'à nouvel ordre) : ni
+      fichier dans `public/labs/`, ni article, ni `<Lab>` pour les sujets propres au dépôt ou de nouveaux sujets ;
+      ils restent sur GitHub seulement. Seuls les TP déjà publiés (routage statique, configuration d'un routeur) sont
+      tenus à jour sur le site et dans le dépôt.
 - Noms de fichiers en minuscules, sans espace ni accent. Renommer ou supprimer un article publié : ajouter une
   redirection de l'ancienne adresse dans `astro.config.mjs`.
 
